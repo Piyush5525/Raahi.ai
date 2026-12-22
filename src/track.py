@@ -17,6 +17,7 @@ from ultralytics import YOLO
 
 from detect import COLORS, NMS_IOU, ROOT, WEIGHTS
 from group_nms import dedupe_result
+from track_fixes import group_tracks, merge_cross_group, rejoin
 from tracking_logic import bottom_centre, majority_group
 from vehicle_groups import group_of
 
@@ -68,7 +69,7 @@ def video_writer(path, fps, size):
     return writer
 
 
-def track_frames(path, imgsz):
+def track_frames(path, imgsz, tracker=TRACKER):
     """Run ByteTrack over one video. Returns (observations, frame count, processing FPS)."""
     model = YOLO(WEIGHTS)  # a new model per video, so the tracker and its IDs start fresh
     # Registered before the first track() call, so it runs before the tracker's own callback.
@@ -76,7 +77,7 @@ def track_frames(path, imgsz):
     device = 0 if torch.cuda.is_available() else "cpu"
 
     def step(frame):
-        return model.track(frame, persist=True, tracker=str(TRACKER), conf=TRACK_CONF, iou=NMS_IOU,
+        return model.track(frame, persist=True, tracker=str(tracker), conf=TRACK_CONF, iou=NMS_IOU,
                            imgsz=imgsz, device=device, quantize=16 if device == 0 else None, verbose=False)[0]
 
     observations, seconds, count = [], 0.0, 0
@@ -138,17 +139,31 @@ def write_annotated(path, observations, target, line=None):
     writer.release()
 
 
-def run(path, imgsz):
-    """Track one clip, write its CSV and video, and return summary numbers."""
-    path = Path(path)
+def video_info(path):
     capture = open_video(path)
     fps = capture.get(cv2.CAP_PROP_FPS)
     width, height = (int(capture.get(k)) for k in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT))
     capture.release()
+    return fps, width, height
 
-    observations, frames, speed = track_frames(path, imgsz)
+
+def track_stats(observations, fps):
+    """Number of tracks and how many span less than 0.5 s."""
+    spans = [(min(t), max(t)) for t in group_tracks(observations).values()]
+    return {"tracks": len(spans), "short_tracks": sum((b - a + 1) / fps < 0.5 for a, b in spans)}
+
+
+def apply_fixes(observations, fps):
+    """Vote a group per track, merge double tracks, then rejoin broken ones."""
     vote_groups(observations)
+    observations, merges = merge_cross_group(observations)
+    observations, joins = rejoin(observations, fps)
+    return observations, merges, joins
 
+
+def write_outputs(path, imgsz, observations):
+    """Track CSV and annotated video for one clip."""
+    fps, width, height = video_info(path)
     csv_path = ROOT / "results" / "tracks" / f"{path.stem}_{imgsz}.csv"
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
@@ -162,14 +177,18 @@ def run(path, imgsz):
     line = line_pixels(config, width, height) if config and "line" in config else None
     video_path = ROOT / "results" / "videos" / f"{path.stem}_{imgsz}.mp4"
     write_annotated(path, observations, video_path, line)
+    return csv_path, video_path
 
-    spans = {}
-    for o in observations:
-        first, _ = spans.setdefault(o["track_id"], (o["frame"], o["frame"]))
-        spans[o["track_id"]] = (first, o["frame"])
-    return {"frames": frames, "fps": speed, "tracks": len(spans),
-            "short_tracks": sum((last - first + 1) / fps < 0.5 for first, last in spans.values()),
-            "csv": csv_path, "video": video_path}
+
+def run(path, imgsz):
+    """Track one clip, write its CSV and video, and return summary numbers."""
+    path = Path(path)
+    fps = video_info(path)[0]
+    observations, frames, speed = track_frames(path, imgsz)
+    observations, merges, joins = apply_fixes(observations, fps)
+    csv_path, video_path = write_outputs(path, imgsz, observations)
+    return {"frames": frames, "fps": speed, **track_stats(observations, fps),
+            "merged": len(merges), "rejoined": len(joins), "csv": csv_path, "video": video_path}
 
 
 def main():

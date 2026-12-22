@@ -18,7 +18,7 @@ from vehicle_groups import group_of
 
 ROOT = Path(__file__).resolve().parents[1]
 WEIGHTS = ROOT / "models" / "UVH-26-MV-YOLOv11-S.pt"
-IMGSZ = 1280
+IMGSZ = 960  # provisional default
 CONF = 0.25
 NMS_IOU = 0.5  # Ultralytics predict default
 BATCH = 4

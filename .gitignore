@@ -12,3 +12,6 @@ runs/
 results/videos/
 results/clip_previews/
 results/tracks/
+results/crossings/
+results/rejoins/
+results/lost_crossings/

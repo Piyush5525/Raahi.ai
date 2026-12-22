@@ -39,10 +39,16 @@ Put videos in `data/clips/`, then:
 
 - Duplicate boxes are removed with NMS inside each group (IoU 0.5), before tracking
   ([comparison](results/duplicate_fix.md)).
-- ByteTrack settings are in `config/bytetrack.yaml`.
+- Provisional default: `imgsz 960`, group NMS 0.5, `track_buffer` 30 (`config/bytetrack.yaml`).
 - A track's group is the majority vote over all its frames.
+- After tracking: double tracks of one vehicle are merged and broken tracks are rejoined
+  (`src/track_fixes.py`). A crossing counts only for tracks of 0.5 s or more that start on one side
+  of the line and end on the other.
+- `src/review_fixes.py` reruns every clip step by step ([review](results/review_960.md)) and saves one
+  crop per counted vehicle in `results/crossings/`.
 - Counting accuracy is **not yet measured**: fill `results/manual_count.csv` by watching
-  `results/videos/*_line_only.mp4`.
+  `results/videos/*_line_only.mp4`, then run `src/compare_counts.py`.
+- `results/size_comparison.md` predates these fixes.
 
 ## Groups
 
@@ -61,8 +67,8 @@ Put videos in `data/clips/`, then:
 
 See [results/summary.md](results/summary.md) and `results/metrics.csv`.
 
-The default is `imgsz 1280`. On the 100 test images, `imgsz 640` (the training size) scored a higher
-mAP, with higher precision but lower two-wheeler and bicycle recall. Compare both before relying on one.
+The Part A results are at `imgsz 1280`. On the 100 test images, `imgsz 640` (the training size) scored a
+higher mAP, with higher precision but lower two-wheeler and bicycle recall. The current default is 960.
 
 ## Limits of the test
 

@@ -19,7 +19,7 @@ from pycocotools.coco import COCO
 from pycocotools.cocoeval import COCOeval
 from ultralytics import __version__ as ultralytics_version
 
-from detect import CONF, IMGSZ, NMS_IOU, ROOT, WEIGHTS, Detector, draw, read_image, to_detections
+from detect import CONF, NMS_IOU, ROOT, WEIGHTS, Detector, draw, read_image, to_detections
 from matching import iou, match
 from vehicle_groups import COCO_TO_GROUP, GROUPS, group_of, normalize
 
@@ -28,6 +28,7 @@ RESULTS = ROOT / "results"
 MAP_CONF, MAP_NMS_IOU = 0.001, 0.7  # Ultralytics validation defaults
 MATCH_IOU = 0.5
 WARMUP = 10
+EVAL_IMGSZ = 1280  # Part A's reported size
 COMPARE_GROUPS = list(COCO_TO_GROUP.values())
 
 
@@ -189,11 +190,11 @@ def main():
     frames = [read_image(p) for p in paths]
     classes = [class_names[i] for i in sorted(class_names)]
 
-    detector = Detector(WEIGHTS)
+    detector = Detector(WEIGHTS, imgsz=EVAL_IMGSZ)
     model_names = {normalize(n) for n in detector.model.names.values()}
     if model_names != {normalize(n) for n in classes}:
         raise ValueError(f"Model and label class names differ: {model_names} vs {classes}")
-    coco = Detector(ROOT / "models" / "yolo11s.pt")
+    coco = Detector(ROOT / "models" / "yolo11s.pt", imgsz=EVAL_IMGSZ)
     coco_ids = [i for i, n in coco.model.names.items() if n in COCO_TO_GROUP]
 
     low = predict_all(detector, frames, images, MAP_CONF, MAP_NMS_IOU)

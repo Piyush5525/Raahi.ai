@@ -1,5 +1,6 @@
 """Pure logic for tracking and counting: majority vote and line crossing."""
 import math
+import statistics
 
 _MOVES = {"down": (0, 1), "up": (0, -1), "right": (1, 0), "left": (-1, 0)}
 
@@ -14,6 +15,16 @@ def majority_group(observations):
         count, total = votes.get(group, (0, 0.0))
         votes[group] = (count + 1, total + conf)
     return max(votes, key=votes.get)
+
+
+def smooth(points, window=5):
+    """Centred moving median of (x, y) points; removes single jumps of the box edge."""
+    half = window // 2
+    out = []
+    for i in range(len(points)):
+        near = points[max(i - half, 0):i + half + 1]
+        out.append(tuple(statistics.median(p[axis] for p in near) for axis in (0, 1)))
+    return out
 
 
 def bottom_centre(box):
@@ -56,6 +67,19 @@ class LineCounter:
             return None
         self.counted.add(track_id)
         return side
+
+    def crossed_side(self, points, min_travel):
+        """+1/-1 if a whole track went from one side of the line to the other, else None.
+
+        Compares the average of the first and last few points, so a box that
+        jumps over the line and back cannot create a crossing.
+        """
+        k = max(1, min(5, len(points) // 2))
+        start, end = (_cross(self.p1, self.p2, tuple(sum(p[axis] for p in part) / k for axis in (0, 1)))
+                      / self.length for part in (points[:k], points[-k:]))
+        if start * end >= 0 or abs(end - start) < min_travel:
+            return None
+        return 1 if end > 0 else -1
 
     def direction_name(self, side, labels):
         """Turn +1/-1 into a label. labels maps "down"/"up"/"left"/"right" to text."""

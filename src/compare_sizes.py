@@ -10,11 +10,12 @@ import csv
 import cv2
 
 import track
-from count import SIZES, count_all, frame_size, usable_clips
+from count import count_all, frame_size, usable_clips
 from evaluate import md_table
 from vehicle_groups import GROUPS
 
 RESULTS = track.ROOT / "results"
+SIZES = [640, 960, 1280]
 
 
 def write_line_only(path, config):
@@ -53,7 +54,7 @@ def main():
         for size in SIZES:
             stats[name, size] = track.run(path, size)
             print(name, size, {k: stats[name, size][k] for k in ("fps", "tracks", "short_tracks")})
-    crossings = count_all()
+    crossings = count_all(SIZES)
     write_manual_sheet(clips)
 
     header = ["clip", "imgsz", "FPS", "tracks", "tracks < 0.5 s", "direction", *GROUPS, "total"]

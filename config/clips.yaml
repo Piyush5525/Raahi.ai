@@ -11,8 +11,9 @@ clips:
   5009674-hd_1920_1080_25fps.mp4:
     verdict: USABLE
     reason: Delhi, camera still, but the very low viewpoint hides vehicles and much traffic only queues.
-    line: [[0.0, 0.70], [1.0, 0.70]]
-    direction: {down: towards camera, up: away from camera}
+    # Vertical line across the moving cross traffic, left of the stopped queue.
+    line: [[0.18, 0.63], [0.18, 0.78]]
+    direction: {left: right to left, right: left to right}
   853908-hd_1920_1080_25fps.mp4:
     verdict: GOOD
     reason: Elevated view with little overlap and only slight shake (but short, and filmed in Thailand).
