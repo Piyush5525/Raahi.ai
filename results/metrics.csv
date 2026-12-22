@@ -1,0 +1,165 @@
+section,model,name,metric,value
+overall,UVH-26,all classes,mAP50,0.45308713639589765
+overall,UVH-26,all classes,mAP50-95,0.33531576951728315
+overall,UVH-26,all classes,mAP50 at imgsz 640,0.56072017828777
+overall,UVH-26,all classes,mAP50-95 at imgsz 640,0.45610187539430014
+per_class,UVH-26,Hatchback,AP50,0.4569905296611418
+per_class,UVH-26,Hatchback,AP50-95,0.36066273079859884
+per_class,UVH-26,Sedan,AP50,0.5154152502611687
+per_class,UVH-26,Sedan,AP50-95,0.43607005730899745
+per_class,UVH-26,SUV,AP50,0.28478466980315936
+per_class,UVH-26,SUV,AP50-95,0.22264916136863072
+per_class,UVH-26,MUV,AP50,0.49832204273058894
+per_class,UVH-26,MUV,AP50-95,0.4280788853321423
+per_class,UVH-26,Bus,AP50,0.4116971408018717
+per_class,UVH-26,Bus,AP50-95,0.2583983888593768
+per_class,UVH-26,Truck,AP50,0.24041482194379107
+per_class,UVH-26,Truck,AP50-95,0.12832689901678462
+per_class,UVH-26,Three-wheeler,AP50,0.6456928836550961
+per_class,UVH-26,Three-wheeler,AP50-95,0.4745927525774157
+per_class,UVH-26,Two-wheeler,AP50,0.8684238670174866
+per_class,UVH-26,Two-wheeler,AP50-95,0.6259421743714375
+per_class,UVH-26,LCV,AP50,0.5529838716843277
+per_class,UVH-26,LCV,AP50-95,0.40790595164017585
+per_class,UVH-26,Tempo-traveller,AP50,0.49661978374849647
+per_class,UVH-26,Tempo-traveller,AP50-95,0.2863085509620163
+per_class,UVH-26,Bicycle,AP50,0.6118572187702345
+per_class,UVH-26,Bicycle,AP50-95,0.4942288574296976
+per_class,UVH-26,Van,AP50,0.3069306930693069
+per_class,UVH-26,Van,AP50-95,0.23594059405940596
+per_class,UVH-26,Others,AP50,0.0
+per_class,UVH-26,Others,AP50-95,0.0
+per_group,UVH-26,car,precision,0.6134969325153374
+per_group,UVH-26,car,recall,0.8438818565400844
+per_group,UVH-26,car,real,237
+per_group,UVH-26,car,pred,326
+per_group,UVH-26,car,tp,200
+per_group,UVH-26,two_wheeler,precision,0.7913907284768212
+per_group,UVH-26,two_wheeler,recall,0.8255613126079447
+per_group,UVH-26,two_wheeler,real,579
+per_group,UVH-26,two_wheeler,pred,604
+per_group,UVH-26,two_wheeler,tp,478
+per_group,UVH-26,auto,precision,0.8260869565217391
+per_group,UVH-26,auto,recall,0.8423645320197044
+per_group,UVH-26,auto,real,203
+per_group,UVH-26,auto,pred,207
+per_group,UVH-26,auto,tp,171
+per_group,UVH-26,bus,precision,0.45454545454545453
+per_group,UVH-26,bus,recall,0.5769230769230769
+per_group,UVH-26,bus,real,26
+per_group,UVH-26,bus,pred,33
+per_group,UVH-26,bus,tp,15
+per_group,UVH-26,truck,precision,0.4692737430167598
+per_group,UVH-26,truck,recall,0.672
+per_group,UVH-26,truck,real,125
+per_group,UVH-26,truck,pred,179
+per_group,UVH-26,truck,tp,84
+per_group,UVH-26,van,precision,0.45
+per_group,UVH-26,van,recall,0.47368421052631576
+per_group,UVH-26,van,real,19
+per_group,UVH-26,van,pred,20
+per_group,UVH-26,van,tp,9
+per_group,UVH-26,bicycle,precision,0.5384615384615384
+per_group,UVH-26,bicycle,recall,0.5833333333333334
+per_group,UVH-26,bicycle,real,12
+per_group,UVH-26,bicycle,pred,13
+per_group,UVH-26,bicycle,tp,7
+per_group,UVH-26,other,precision,
+per_group,UVH-26,other,recall,0.0
+per_group,UVH-26,other,real,1
+per_group,UVH-26,other,pred,0
+per_group,UVH-26,other,tp,0
+per_group at imgsz 640,UVH-26,car,precision,0.7083333333333334
+per_group at imgsz 640,UVH-26,car,recall,0.7890295358649789
+per_group at imgsz 640,UVH-26,car,real,237
+per_group at imgsz 640,UVH-26,car,pred,264
+per_group at imgsz 640,UVH-26,car,tp,187
+per_group at imgsz 640,UVH-26,two_wheeler,precision,0.8727634194831014
+per_group at imgsz 640,UVH-26,two_wheeler,recall,0.7582037996545768
+per_group at imgsz 640,UVH-26,two_wheeler,real,579
+per_group at imgsz 640,UVH-26,two_wheeler,pred,503
+per_group at imgsz 640,UVH-26,two_wheeler,tp,439
+per_group at imgsz 640,UVH-26,auto,precision,0.9265536723163842
+per_group at imgsz 640,UVH-26,auto,recall,0.8078817733990148
+per_group at imgsz 640,UVH-26,auto,real,203
+per_group at imgsz 640,UVH-26,auto,pred,177
+per_group at imgsz 640,UVH-26,auto,tp,164
+per_group at imgsz 640,UVH-26,bus,precision,0.6
+per_group at imgsz 640,UVH-26,bus,recall,0.6923076923076923
+per_group at imgsz 640,UVH-26,bus,real,26
+per_group at imgsz 640,UVH-26,bus,pred,30
+per_group at imgsz 640,UVH-26,bus,tp,18
+per_group at imgsz 640,UVH-26,truck,precision,0.7226277372262774
+per_group at imgsz 640,UVH-26,truck,recall,0.792
+per_group at imgsz 640,UVH-26,truck,real,125
+per_group at imgsz 640,UVH-26,truck,pred,137
+per_group at imgsz 640,UVH-26,truck,tp,99
+per_group at imgsz 640,UVH-26,van,precision,0.7333333333333333
+per_group at imgsz 640,UVH-26,van,recall,0.5789473684210527
+per_group at imgsz 640,UVH-26,van,real,19
+per_group at imgsz 640,UVH-26,van,pred,15
+per_group at imgsz 640,UVH-26,van,tp,11
+per_group at imgsz 640,UVH-26,bicycle,precision,0.8333333333333334
+per_group at imgsz 640,UVH-26,bicycle,recall,0.4166666666666667
+per_group at imgsz 640,UVH-26,bicycle,real,12
+per_group at imgsz 640,UVH-26,bicycle,pred,6
+per_group at imgsz 640,UVH-26,bicycle,tp,5
+per_group at imgsz 640,UVH-26,other,precision,
+per_group at imgsz 640,UVH-26,other,recall,0.0
+per_group at imgsz 640,UVH-26,other,real,1
+per_group at imgsz 640,UVH-26,other,pred,0
+per_group at imgsz 640,UVH-26,other,tp,0
+comparison at imgsz 640,UVH-26,car,AP50,0.8230211150319882
+comparison at imgsz 640,UVH-26,car,AP50-95,0.6907316566453641
+comparison at imgsz 640,UVH-26,two_wheeler,AP50,0.874280803300384
+comparison at imgsz 640,UVH-26,two_wheeler,AP50-95,0.615861503354154
+comparison at imgsz 640,UVH-26,bus,AP50,0.6239500992813106
+comparison at imgsz 640,UVH-26,bus,AP50-95,0.5244684953994037
+comparison at imgsz 640,UVH-26,truck,AP50,0.6588398068326817
+comparison at imgsz 640,UVH-26,truck,AP50-95,0.48356222922724756
+comparison at imgsz 640,COCO yolo11s,car,AP50,0.7488456762785063
+comparison at imgsz 640,COCO yolo11s,car,AP50-95,0.5742715335247361
+comparison at imgsz 640,COCO yolo11s,two_wheeler,AP50,0.3642481269157627
+comparison at imgsz 640,COCO yolo11s,two_wheeler,AP50-95,0.14070707767076573
+comparison at imgsz 640,COCO yolo11s,bus,AP50,0.5057571308613085
+comparison at imgsz 640,COCO yolo11s,bus,AP50-95,0.4051379881977658
+comparison at imgsz 640,COCO yolo11s,truck,AP50,0.5537148106694576
+comparison at imgsz 640,COCO yolo11s,truck,AP50-95,0.4246537080767575
+speed,UVH-26,all,ms_per_image at imgsz 640,20.36571299948264
+comparison,UVH-26,car,precision,0.6134969325153374
+comparison,UVH-26,car,recall,0.8438818565400844
+comparison,UVH-26,car,AP50,0.7596723321510989
+comparison,UVH-26,car,AP50-95,0.6125340921678462
+comparison,UVH-26,two_wheeler,precision,0.7913907284768212
+comparison,UVH-26,two_wheeler,recall,0.8255613126079447
+comparison,UVH-26,two_wheeler,AP50,0.8684238670174866
+comparison,UVH-26,two_wheeler,AP50-95,0.6259421743714375
+comparison,UVH-26,bus,precision,0.45454545454545453
+comparison,UVH-26,bus,recall,0.5769230769230769
+comparison,UVH-26,bus,AP50,0.41087823867727785
+comparison,UVH-26,bus,AP50-95,0.2586497480767803
+comparison,UVH-26,truck,precision,0.4692737430167598
+comparison,UVH-26,truck,recall,0.672
+comparison,UVH-26,truck,AP50,0.46215093659580736
+comparison,UVH-26,truck,AP50-95,0.30993201436276513
+comparison,COCO yolo11s,car,precision,0.5093457943925234
+comparison,COCO yolo11s,car,recall,0.919831223628692
+comparison,COCO yolo11s,car,AP50,0.8149365584411173
+comparison,COCO yolo11s,car,AP50-95,0.6441522084456701
+comparison,COCO yolo11s,two_wheeler,precision,0.7104377104377104
+comparison,COCO yolo11s,two_wheeler,recall,0.3644214162348877
+comparison,COCO yolo11s,two_wheeler,AP50,0.4880819415672748
+comparison,COCO yolo11s,two_wheeler,AP50-95,0.17646778092596327
+comparison,COCO yolo11s,bus,precision,0.4090909090909091
+comparison,COCO yolo11s,bus,recall,0.6923076923076923
+comparison,COCO yolo11s,bus,AP50,0.6217823886284036
+comparison,COCO yolo11s,bus,AP50-95,0.5041827605765358
+comparison,COCO yolo11s,truck,precision,0.453551912568306
+comparison,COCO yolo11s,truck,recall,0.664
+comparison,COCO yolo11s,truck,AP50,0.6444326098983018
+comparison,COCO yolo11s,truck,AP50-95,0.4809002328650146
+speed,UVH-26,all,ms_per_image,23.302299000206403
+speed,COCO yolo11s,all,ms_per_image,23.426800000452204
+errors,UVH-26,all,missed_vehicles,238
+errors,UVH-26,all,missed_with_no_box_of_any_group,213
+errors,UVH-26,all,duplicate_boxes,88

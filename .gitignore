@@ -1,0 +1,11 @@
+.venv/
+data/
+models/
+*.pt
+__pycache__/
+.pytest_cache/
+
+# Annotated media is large and can be regenerated
+results/detect/
+results/annotated/
+runs/
