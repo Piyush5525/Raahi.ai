@@ -1,7 +1,7 @@
 # Raahi.ai
 
-Traffic-aware ambulance routing for Delhi. This folder holds **System 1, Part A: vehicle detection**
-(no tracking, training or API yet).
+Traffic-aware ambulance routing for Delhi. This folder holds **System 1: vehicle detection (Part A)
+and tracking + line counting (Part B)**. No training or API yet.
 
 ## Setup (Windows, PowerShell)
 
@@ -24,6 +24,25 @@ The full UVH-26 dataset is about 90 GB. The script downloads only the files it n
 
 `detect.py` writes annotated media and `detections.csv`
 (`frame, class, group, confidence, x1, y1, x2, y2`). For images, `frame` is the file name.
+
+## Tracking and counting
+
+Put videos in `data/clips/`, then:
+
+```powershell
+.\.venv\Scripts\python.exe src\check_clips.py                      # resolution, FPS, camera motion, previews
+# add each clip's line, direction and verdict to config\clips.yaml
+.\.venv\Scripts\python.exe src\track.py data\clips\x.mp4 --imgsz 960  # annotated video + track CSV
+.\.venv\Scripts\python.exe src\count.py                            # results\counts.csv + line previews
+.\.venv\Scripts\python.exe src\compare_sizes.py                    # every usable clip at 640, 960, 1280
+```
+
+- Duplicate boxes are removed with NMS inside each group (IoU 0.5), before tracking
+  ([comparison](results/duplicate_fix.md)).
+- ByteTrack settings are in `config/bytetrack.yaml`.
+- A track's group is the majority vote over all its frames.
+- Counting accuracy is **not yet measured**: fill `results/manual_count.csv` by watching
+  `results/videos/*_line_only.mp4`.
 
 ## Groups
 

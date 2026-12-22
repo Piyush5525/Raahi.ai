@@ -1,0 +1,4 @@
+clip,width,height,fps,frames,duration_s,median_step_shift_px,max_step_shift_px,max_drift_from_start_px,unmatched_steps,verdict,reason
+13028616_1920_1080_30fps.mp4,1920,1080,30.0,928,30.9,1.95,7.35,86.76,0/61,USABLE,"Dense Mumbai traffic, but the hand-held camera drifts and near vehicles hide others."
+5009674-hd_1920_1080_25fps.mp4,1920,1080,25.0,525,21.0,0.43,1.28,2.83,0/43,USABLE,"Delhi, camera still, but the very low viewpoint hides vehicles and much traffic only queues."
+853908-hd_1920_1080_25fps.mp4,1920,1080,25.0,362,14.5,1.86,9.15,19.0,0/30,GOOD,"Elevated view with little overlap and only slight shake (but short, and filmed in Thailand)."

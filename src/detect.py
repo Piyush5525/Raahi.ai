@@ -13,6 +13,7 @@ import cv2
 import torch
 from ultralytics import YOLO
 
+from group_nms import dedupe_result
 from vehicle_groups import group_of
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -100,7 +101,7 @@ def run_images(detector, paths, out_dir, writer):
         chunk = paths[i:i + BATCH]
         images = [read_image(p) for p in chunk]
         for path, image, result in zip(chunk, images, detector.raw(images)):
-            detections = to_detections(result)
+            detections = to_detections(dedupe_result(result))
             writer.writerows(rows(path.name, detections))
             cv2.imwrite(str(out_dir / f"{path.stem}_det.jpg"), draw(image, detections))
 
@@ -123,7 +124,7 @@ def run_video(detector, path, out_dir, writer):
         if not frames:
             break
         for frame, result in zip(frames, detector.raw(frames)):
-            detections = to_detections(result)
+            detections = to_detections(dedupe_result(result))
             writer.writerows(rows(index, detections))
             video.write(draw(frame, detections))
             index += 1

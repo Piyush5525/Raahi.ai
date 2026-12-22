@@ -1,0 +1,20 @@
+# One entry per clip in data/clips/.
+# line:      two points as fractions of frame width and height: [[x1, y1], [x2, y2]]
+# direction: label for each way a vehicle can cross the line
+# verdict:   GOOD, USABLE or REJECT (REJECT clips are not tracked or counted)
+clips:
+  13028616_1920_1080_30fps.mp4:
+    verdict: USABLE
+    reason: Dense Mumbai traffic, but the hand-held camera drifts and near vehicles hide others.
+    line: [[0.42, 0.74], [0.99, 0.74]]
+    direction: {down: towards camera, up: away from camera}
+  5009674-hd_1920_1080_25fps.mp4:
+    verdict: USABLE
+    reason: Delhi, camera still, but the very low viewpoint hides vehicles and much traffic only queues.
+    line: [[0.0, 0.70], [1.0, 0.70]]
+    direction: {down: towards camera, up: away from camera}
+  853908-hd_1920_1080_25fps.mp4:
+    verdict: GOOD
+    reason: Elevated view with little overlap and only slight shake (but short, and filmed in Thailand).
+    line: [[0.08, 0.45], [0.98, 0.45]]
+    direction: {down: towards camera, up: away from camera}

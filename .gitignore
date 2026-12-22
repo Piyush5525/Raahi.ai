@@ -9,3 +9,6 @@ __pycache__/
 results/detect/
 results/annotated/
 runs/
+results/videos/
+results/clip_previews/
+results/tracks/

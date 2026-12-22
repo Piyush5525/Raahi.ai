@@ -1,0 +1,185 @@
+"""Part B stage 3: detect and track vehicles in a video with ByteTrack.
+
+    python src/track.py data/clips/clip.mp4 --imgsz 960
+
+Writes results/tracks/<clip>_<imgsz>.csv and results/videos/<clip>_<imgsz>.mp4.
+The group of a vehicle is decided by majority vote over its whole track.
+"""
+import argparse
+import csv
+import time
+from pathlib import Path
+
+import cv2
+import torch
+import yaml
+from ultralytics import YOLO
+
+from detect import COLORS, NMS_IOU, ROOT, WEIGHTS
+from group_nms import dedupe_result
+from tracking_logic import bottom_centre, majority_group
+from vehicle_groups import group_of
+
+TRACKER = ROOT / "config" / "bytetrack.yaml"
+CLIPS_CONFIG = ROOT / "config" / "clips.yaml"
+TRACK_CONF = 0.1  # ByteTrack uses the low-confidence boxes in its second matching step
+TRAIL_FRAMES = 30
+WARMUP = 5
+CSV_COLUMNS = ["frame", "time_s", "track_id", "group", "confidence", "x1", "y1", "x2", "y2"]
+
+
+def clip_config(name):
+    if not CLIPS_CONFIG.exists():
+        return None
+    return yaml.safe_load(CLIPS_CONFIG.read_text(encoding="utf-8"))["clips"].get(name)
+
+
+def line_pixels(config, width, height):
+    """The configured line (fractions of the frame) in pixels."""
+    return [(x * width, y * height) for x, y in config["line"]]
+
+
+def apply_group_nms(predictor):
+    predictor.results = [dedupe_result(r) for r in predictor.results]
+
+
+def open_video(path):
+    capture = cv2.VideoCapture(str(path))
+    if not capture.isOpened():
+        raise ValueError(f"Cannot open video: {path}")
+    return capture
+
+
+def frames_of(path):
+    capture = open_video(path)
+    while True:
+        ok, frame = capture.read()
+        if not ok:
+            break
+        yield frame
+    capture.release()
+
+
+def video_writer(path, fps, size):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), fps, size)
+    if not writer.isOpened():
+        raise ValueError(f"Cannot write video: {path}")
+    return writer
+
+
+def track_frames(path, imgsz):
+    """Run ByteTrack over one video. Returns (observations, frame count, processing FPS)."""
+    model = YOLO(WEIGHTS)  # a new model per video, so the tracker and its IDs start fresh
+    # Registered before the first track() call, so it runs before the tracker's own callback.
+    model.add_callback("on_predict_postprocess_end", apply_group_nms)
+    device = 0 if torch.cuda.is_available() else "cpu"
+
+    def step(frame):
+        return model.track(frame, persist=True, tracker=str(TRACKER), conf=TRACK_CONF, iou=NMS_IOU,
+                           imgsz=imgsz, device=device, quantize=16 if device == 0 else None, verbose=False)[0]
+
+    observations, seconds, count = [], 0.0, 0
+    for index, frame in enumerate(frames_of(path)):
+        if index == 0:
+            for _ in range(WARMUP):
+                step(frame)
+            model.predictor.trackers[0].reset()
+        start = time.perf_counter()
+        boxes = step(frame).boxes.cpu()
+        if device == 0:
+            torch.cuda.synchronize()
+        seconds += time.perf_counter() - start  # detection + NMS + tracking, no video read/write
+        count += 1
+        if boxes.id is None:
+            continue
+        for track_id, cls, conf, box in zip(boxes.id.int().tolist(), boxes.cls.int().tolist(),
+                                            boxes.conf.tolist(), boxes.xyxy.tolist()):
+            observations.append({"frame": index, "track_id": track_id, "group": group_of(model.names[cls]),
+                                 "conf": conf, "box": box})
+    return observations, count, count / seconds
+
+
+def vote_groups(observations):
+    """Replace each frame's group with the majority group of its track."""
+    per_track = {}
+    for o in observations:
+        per_track.setdefault(o["track_id"], []).append((o["group"], o["conf"]))
+    groups = {track_id: majority_group(seen) for track_id, seen in per_track.items()}
+    for o in observations:
+        o["group"] = groups[o["track_id"]]
+    return observations
+
+
+def write_annotated(path, observations, target, line=None):
+    capture = open_video(path)
+    fps = capture.get(cv2.CAP_PROP_FPS)
+    size = (int(capture.get(cv2.CAP_PROP_FRAME_WIDTH)), int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT)))
+    capture.release()
+    by_frame = {}
+    for o in observations:
+        by_frame.setdefault(o["frame"], []).append(o)
+    writer, trails = video_writer(target, fps, size), {}
+    for index, frame in enumerate(frames_of(path)):
+        if line:
+            cv2.line(frame, *[(int(x), int(y)) for x, y in line], (255, 255, 255), 3, cv2.LINE_AA)
+        for o in by_frame.get(index, []):
+            color = COLORS[o["group"]]
+            x1, y1, x2, y2 = (int(round(v)) for v in o["box"])
+            trail = trails.setdefault(o["track_id"], [])
+            trail.append((index, tuple(int(v) for v in bottom_centre(o["box"]))))
+            points = [p for f, p in trail if index - f < TRAIL_FRAMES]
+            for a, b in zip(points, points[1:]):
+                cv2.line(frame, a, b, color, 2, cv2.LINE_AA)
+            cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
+            cv2.putText(frame, f"{o['group']} #{o['track_id']}", (x1, max(y1 - 5, 15)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2, cv2.LINE_AA)
+        writer.write(frame)
+    writer.release()
+
+
+def run(path, imgsz):
+    """Track one clip, write its CSV and video, and return summary numbers."""
+    path = Path(path)
+    capture = open_video(path)
+    fps = capture.get(cv2.CAP_PROP_FPS)
+    width, height = (int(capture.get(k)) for k in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT))
+    capture.release()
+
+    observations, frames, speed = track_frames(path, imgsz)
+    vote_groups(observations)
+
+    csv_path = ROOT / "results" / "tracks" / f"{path.stem}_{imgsz}.csv"
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(csv_path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(CSV_COLUMNS)
+        for o in observations:
+            writer.writerow([o["frame"], round(o["frame"] / fps, 3), o["track_id"], o["group"],
+                             round(o["conf"], 4), *(round(v, 1) for v in o["box"])])
+
+    config = clip_config(path.name)
+    line = line_pixels(config, width, height) if config and "line" in config else None
+    video_path = ROOT / "results" / "videos" / f"{path.stem}_{imgsz}.mp4"
+    write_annotated(path, observations, video_path, line)
+
+    spans = {}
+    for o in observations:
+        first, _ = spans.setdefault(o["track_id"], (o["frame"], o["frame"]))
+        spans[o["track_id"]] = (first, o["frame"])
+    return {"frames": frames, "fps": speed, "tracks": len(spans),
+            "short_tracks": sum((last - first + 1) / fps < 0.5 for first, last in spans.values()),
+            "csv": csv_path, "video": video_path}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("video", type=Path)
+    parser.add_argument("--imgsz", type=int, default=960)
+    args = parser.parse_args()
+    for key, value in run(args.video, args.imgsz).items():
+        print(f"{key}: {value}")
+
+
+if __name__ == "__main__":
+    main()
