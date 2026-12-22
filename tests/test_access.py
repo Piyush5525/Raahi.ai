@@ -6,7 +6,7 @@ import pytest
 
 from access_monitor import ACCESS, load
 from access_rules import Stabiliser, ambulance_access, decide
-from access_sim import THREE, compare, run, scenarios
+from access_sim import NEW_EXPECTED, THREE, compare, new_cases, run, scenarios
 from access_evidence import CameraHealth
 
 LIMITS = load(ACCESS)["normal"]
@@ -19,6 +19,10 @@ def table():
 
 def test_every_scenario_matches_what_was_written_first(table):
     assert [name for name, _, _, passed in table if not passed] == []
+
+
+def test_new_cases_match_what_was_written_first():
+    assert [name for name, _, _, passed in compare(new_cases(), NEW_EXPECTED) if not passed] == []
 
 
 def test_closed_is_never_reported(table):
@@ -34,7 +38,8 @@ def test_status_uses_only_the_past():
 
 def zone(**changes):
     z = {"arrivals": 3, "exits": {}, "vehicles": 1, "stopped": 0, "longest_stop_s": 0.0,
-         "occupancy": 0.5, "since_car_exit_s": None, "obstructed": False}
+         "occupancy": 0.5, "since_car_exit_s": None, "obstructed": False,
+         "queued": False, "parked_only": False}
     return {**z, **changes}
 
 

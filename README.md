@@ -67,6 +67,12 @@ Rules only, on live System 1 tracks. Status is `open`, `partial`, `suspected_clo
 - **Only vehicles are seen.** Debris, barricades, water and fallen trees are not detected.
 - Real-world accuracy is **not measured**. [Simulated results](results/access_simulated.md), including
   cases the rules get wrong.
+- A zone is called blocked only if other traffic has moved in it. A vehicle that stalls in a zone before any
+  other traffic uses it is reported as parked, not as a blockage. For this reason the inputs of the
+  `one_zone_blocked` and `blockage_clears` scenarios were changed (traffic first, then the stop); their
+  expected results were not.
+- With the signal unknown, a queue beside moving traffic is `uncertain`, so a real breakdown with a queue
+  behind it is not reported as `partial`.
 
 ## Groups
 

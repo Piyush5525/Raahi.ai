@@ -2,6 +2,9 @@
 # status / ambulance: what the monitor should report at the end of the scenario.
 # via: a status that must also have been reported on the way.
 # Only all_blocked_green may ever report suspected_closed.
+# Input change (expectations unchanged): in one_zone_blocked and blockage_clears traffic now uses the middle
+# zone before the car stops. Before, the car was there from the first second, which is the same as
+# parked_in_unused_zone in access_new_cases.yaml (expected open).
 free_flow:            {status: open,             ambulance: likely}
 heavy_slow:           {status: open,             ambulance: likely}
 red_light_queue:      {status: uncertain,        ambulance: unknown}

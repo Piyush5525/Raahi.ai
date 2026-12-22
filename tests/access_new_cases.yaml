@@ -1,0 +1,9 @@
+# Expected results for new SIMULATED cases, written before the rules were changed.
+# reason: text the final reason must contain.
+free_left_beside_red:       {status: uncertain,        ambulance: unknown}
+parked_in_unused_zone:      {status: open,             ambulance: likely,   reason: parked vehicle}
+queue_past_entry_on_green:  {status: suspected_closed, ambulance: unlikely}
+long_gridlock_on_green:     {status: suspected_closed, ambulance: unlikely, reason: possible closure or severe jam - operator check needed}
+# Extra cases: the zone has moving traffic before something stops in it.
+blocked_after_traffic:      {status: partial,          ambulance: likely}
+clears_after_traffic:       {status: open,             ambulance: likely,   via: partial}

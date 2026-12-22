@@ -42,6 +42,7 @@ class Direction:
         self.events = deque()  # (time, "entry" or "exit", zone, group)
         self.last_car_exit = {name: None for name in self.zones}
         self.occupied = deque()  # (time, set of occupied zones)
+        self.moving = {name: [] for name in self.zones}  # last two (time, track_id) seen moving
 
     def zone_of(self, point):
         return next((name for name, poly in self.zones.items() if inside(point, poly)), None)
@@ -69,8 +70,12 @@ class Direction:
                 if math.dist(point, points[0][1]) / span / size < limits["stop_speed"]:
                     if track["stopped_since"] is None:
                         track["stopped_since"] = points[0][0]
+                        track["had_traffic"] = any(
+                            other != o["track_id"] and when >= points[0][0] - limits["recent_traffic_s"]
+                            for when, other in self.moving.get(track["zone"], []))
                 else:
                     track["stopped_since"] = None
+                    self._moved(t, o["track_id"], track["zone"])
             if track["zone"]:
                 occupied.add(track["zone"])
             self._crossings(t, o, point, track["zone"])
@@ -81,12 +86,22 @@ class Direction:
         while self.occupied and self.occupied[0][0] < t - limits["window_s"]:
             self.occupied.popleft()
 
+    def _moved(self, t, track_id, zone):
+        """Note moving traffic; vehicles already stopped in this zone now know it is in use."""
+        if zone is None:
+            return
+        self.moving[zone] = [(t, track_id)] + [m for m in self.moving[zone] if m[1] != track_id][:1]
+        for other_id, other in self.tracks.items():
+            if other_id != track_id and other.get("zone") == zone and other.get("stopped_since") is not None:
+                other["had_traffic"] = True
+
     def _inherit(self, t, o, track):
         """A stopped vehicle that gets a new ID after being hidden keeps its stop time."""
         for other in self.tracks.values():
             if other is not track and other.get("stopped_since") is not None \
                     and 0 < t - other["last"] <= self.limits["lost_grace_s"] and iou(other["box"], o["box"]) > 0.5:
                 track["stopped_since"] = other["stopped_since"]
+                track["had_traffic"] = other.get("had_traffic", False)
                 other["stopped_since"] = None
                 return
 
@@ -118,6 +133,9 @@ class Direction:
                     exits[e[3]] = exits.get(e[3], 0) + 1
             last = self.last_car_exit[name]
             longest = max(stops, default=0.0)
+            used = any(tr.get("had_traffic") for tr in here if tr["stopped_since"] is not None)
+            # something has stood still long enough and no car-or-larger has got out since
+            stuck = longest >= limits["obstruction_stop_s"] and (last is None or last < t - longest)
             zones[name] = {
                 "arrivals": sum(e[1] == "entry" for e in recent),
                 "exits": exits,
@@ -126,8 +144,9 @@ class Direction:
                 "longest_stop_s": round(longest, 1),
                 "occupancy": round(sum(name in z for _, z in self.occupied) / max(len(self.occupied), 1), 2),
                 "since_car_exit_s": None if last is None else round(t - last, 1),
-                # something has stood still long enough and no car-or-larger has got out since
-                "obstructed": longest >= limits["obstruction_stop_s"] and (last is None or last < t - longest),
+                "queued": len(stops) >= limits["queue_vehicles"],
+                "obstructed": stuck and used,
+                "parked_only": stuck and not used,  # never used by moving traffic: not a blockage
             }
         started = [tr for tr in self.tracks.values()
                    if tr["first"] > t - limits["window_s"] and t - tr["last"] > 1.0]

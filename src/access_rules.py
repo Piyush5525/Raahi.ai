@@ -16,7 +16,8 @@ def decide(evidence, limits, signal="unknown", faults=(), view="clear"):
         return UNCERTAIN, f"poor tracking: {evidence['short_track_share']:.0%} short tracks"
     zones = evidence["zones"]
     arrivals = sum(z["arrivals"] for z in zones.values())
-    if not arrivals and not any(z["vehicles"] or z["exits"] for z in zones.values()):
+    demand = arrivals or any(z["queued"] for z in zones.values())  # a standing queue is waiting demand
+    if not demand and not any(z["vehicles"] or z["exits"] for z in zones.values()):
         return UNCERTAIN, "no traffic"
 
     def flowing(z):
@@ -28,20 +29,25 @@ def decide(evidence, limits, signal="unknown", faults=(), view="clear"):
     if signal == "red" and stopped:
         return UNCERTAIN, "stopped vehicles on a red signal"
     if blocked and moving:
+        if signal == "unknown" and any(zones[n]["queued"] for n in blocked):
+            return UNCERTAIN, (f"queue in {', '.join(blocked)} beside moving traffic, signal unknown: "
+                               "could be a red light")
         return PARTIAL, f"obstruction in {', '.join(blocked)}; car-or-larger exits in {', '.join(moving)}"
     since = [z["since_car_exit_s"] for z in zones.values() if z["since_car_exit_s"] is not None]
     no_exit_long = evidence["observed_s"] >= limits["closed_no_exit_s"] and \
         (not since or min(since) >= limits["closed_no_exit_s"])
-    if len(blocked) == len(zones) and no_exit_long and arrivals:
+    if len(blocked) == len(zones) and no_exit_long and demand:
         if signal != "green":
             return UNCERTAIN, f"stopped queue and signal {signal}"
         if view != "clear":
             return UNCERTAIN, f"every zone obstructed, but the view is {view}"
-        return SUSPECTED, "every zone obstructed, vehicles arriving, no car-or-larger exit, signal green"
+        return SUSPECTED, "possible closure or severe jam - operator check needed"
     if blocked:
         return UNCERTAIN, f"obstruction in {', '.join(blocked)} without enough other evidence"
     if moving:
-        return OPEN, f"car-or-larger exits in {', '.join(moving)}; no lasting obstruction"
+        parked = [n for n, z in zones.items() if z["parked_only"]]
+        note = f"; note: parked vehicle in {', '.join(parked)}, no moving traffic there" if parked else ""
+        return OPEN, f"car-or-larger exits in {', '.join(moving)}; no lasting obstruction{note}"
     if stopped and signal != "green":
         return UNCERTAIN, f"stopped vehicles and signal {signal}"
     return UNCERTAIN, "no recent car-or-larger exit"

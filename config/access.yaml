@@ -3,6 +3,8 @@
 normal:
   window_s: 60            # rolling window; less video than this -> uncertain
   stop_speed: 0.10        # slower than this is stopped
+  recent_traffic_s: 60    # a zone needs another vehicle moving in it this soon before a stop
+  queue_vehicles: 2       # this many stopped in one zone is a standing queue
   obstruction_stop_s: 30  # stopped this long, with no car-or-larger exit in the zone since
   recent_exit_s: 30       # "car-or-larger vehicles still exit"
   closed_no_exit_s: 60    # no car-or-larger exit anywhere for this long
@@ -17,6 +19,8 @@ normal:
 demo:
   window_s: 8
   stop_speed: 0.10
+  recent_traffic_s: 8
+  queue_vehicles: 2
   obstruction_stop_s: 5
   recent_exit_s: 6
   closed_no_exit_s: 8
