@@ -1,0 +1,80 @@
+"""System 2 stage 3: turn evidence into open / partial / suspected_closed / uncertain.
+
+There is no "closed": an operator confirms that. Only vehicles are seen, so
+debris, barricades, water and fallen trees are NOT detected.
+"""
+OPEN, PARTIAL, SUSPECTED, UNCERTAIN = "open", "partial", "suspected_closed", "uncertain"
+
+
+def decide(evidence, limits, signal="unknown", faults=(), view="clear"):
+    """(status, reason) for this instant, before any smoothing over time."""
+    if faults:
+        return UNCERTAIN, f"bad camera: {', '.join(faults)}"
+    if evidence["observed_s"] < limits["window_s"]:
+        return UNCERTAIN, f"too little video: {evidence['observed_s']:.0f} of {limits['window_s']} s"
+    if evidence["tracking_poor"]:
+        return UNCERTAIN, f"poor tracking: {evidence['short_track_share']:.0%} short tracks"
+    zones = evidence["zones"]
+    arrivals = sum(z["arrivals"] for z in zones.values())
+    if not arrivals and not any(z["vehicles"] or z["exits"] for z in zones.values()):
+        return UNCERTAIN, "no traffic"
+
+    def flowing(z):
+        return z["since_car_exit_s"] is not None and z["since_car_exit_s"] <= limits["recent_exit_s"]
+
+    blocked = [n for n, z in zones.items() if z["obstructed"]]
+    moving = [n for n, z in zones.items() if flowing(z) and not z["obstructed"]]
+    stopped = sum(z["stopped"] for z in zones.values())
+    if signal == "red" and stopped:
+        return UNCERTAIN, "stopped vehicles on a red signal"
+    if blocked and moving:
+        return PARTIAL, f"obstruction in {', '.join(blocked)}; car-or-larger exits in {', '.join(moving)}"
+    since = [z["since_car_exit_s"] for z in zones.values() if z["since_car_exit_s"] is not None]
+    no_exit_long = evidence["observed_s"] >= limits["closed_no_exit_s"] and \
+        (not since or min(since) >= limits["closed_no_exit_s"])
+    if len(blocked) == len(zones) and no_exit_long and arrivals:
+        if signal != "green":
+            return UNCERTAIN, f"stopped queue and signal {signal}"
+        if view != "clear":
+            return UNCERTAIN, f"every zone obstructed, but the view is {view}"
+        return SUSPECTED, "every zone obstructed, vehicles arriving, no car-or-larger exit, signal green"
+    if blocked:
+        return UNCERTAIN, f"obstruction in {', '.join(blocked)} without enough other evidence"
+    if moving:
+        return OPEN, f"car-or-larger exits in {', '.join(moving)}; no lasting obstruction"
+    if stopped and signal != "green":
+        return UNCERTAIN, f"stopped vehicles and signal {signal}"
+    return UNCERTAIN, "no recent car-or-larger exit"
+
+
+class Stabiliser:
+    """A new status is published only after it has held for persist_s.
+
+    A bad camera is published at once: an old status must not outlive the view.
+    """
+
+    def __init__(self, persist_s):
+        self.persist_s = persist_s
+        self.status, self.reason = UNCERTAIN, "starting"
+        self.candidate, self.since = None, 0.0
+
+    def update(self, t, status, reason, urgent=False):
+        if urgent or status == self.status:
+            self.status, self.reason, self.candidate = status, reason, None
+        else:
+            if status != self.candidate:
+                self.candidate, self.since = status, t
+            if t - self.since >= self.persist_s:
+                self.status, self.reason, self.candidate = status, reason, None
+            elif self.status == UNCERTAIN:
+                self.reason = f"waiting for {status} to last {self.persist_s} s ({reason})"
+        return self.status, self.reason
+
+
+def ambulance_access(status, evidence, limits):
+    """likely needs a car-or-larger vehicle to have got through recently."""
+    if status == SUSPECTED:
+        return "unlikely"
+    through = any(z["since_car_exit_s"] is not None and z["since_car_exit_s"] <= limits["recent_exit_s"]
+                  for z in evidence["zones"].values())
+    return "likely" if status in (OPEN, PARTIAL) and through else "unknown"

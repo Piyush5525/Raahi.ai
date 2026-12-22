@@ -1,0 +1,34 @@
+# System 2 road zones. Points are [x, y] fractions of the frame. Zones are not lanes.
+# view: clear   - zones are usable
+#       limited - zones drawn, but suspected_closed is never reported
+#       none    - no zones; the clip is not assessed
+# heading: the way vehicles travel on screen (x right, y down).
+clips:
+  13028616_1920_1080_30fps.mp4:
+    view: limited
+    reason: Hand-held camera drifts, and near vehicles hide the road for much of the clip.
+    directions:
+      towards camera:
+        heading: [0, 1]
+        entry_line: [[0.47, 0.66], [0.92, 0.66]]
+        exit_line: [[0.42, 0.80], [0.99, 0.80]]
+        zones:
+          left: [[0.50, 0.62], [0.70, 0.62], [0.69, 0.92], [0.40, 0.92]]
+          right: [[0.70, 0.62], [0.89, 0.62], [1.00, 0.92], [0.69, 0.92]]
+  5009674-hd_1920_1080_25fps.mp4:
+    view: none
+    reason: >-
+      Camera is almost at road level. The road is squashed into a thin band, so side by side zones
+      and separate entry and exit lines cannot be told apart, and vehicles hide each other.
+  853908-hd_1920_1080_25fps.mp4:
+    view: clear
+    reason: Elevated view with little overlap. Short, and filmed in Thailand.
+    directions:
+      away from camera:
+        heading: [0, -1]
+        entry_line: [[0.04, 0.72], [0.99, 0.72]]
+        exit_line: [[0.08, 0.40], [0.99, 0.40]]
+        zones:
+          left: [[0.14, 0.25], [0.40, 0.25], [0.38, 0.92], [0.02, 0.92]]
+          middle: [[0.40, 0.25], [0.66, 0.25], [0.68, 0.92], [0.38, 0.92]]
+          right: [[0.66, 0.25], [0.97, 0.25], [1.00, 0.92], [0.68, 0.92]]

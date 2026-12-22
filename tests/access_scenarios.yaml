@@ -1,0 +1,17 @@
+# Expected results of the SIMULATED scenarios, written before the rules existed.
+# status / ambulance: what the monitor should report at the end of the scenario.
+# via: a status that must also have been reported on the way.
+# Only all_blocked_green may ever report suspected_closed.
+free_flow:            {status: open,             ambulance: likely}
+heavy_slow:           {status: open,             ambulance: likely}
+red_light_queue:      {status: uncertain,        ambulance: unknown}
+queue_unknown_signal: {status: uncertain,        ambulance: unknown}
+one_zone_blocked:     {status: partial,          ambulance: likely}
+all_blocked_green:    {status: suspected_closed, ambulance: unlikely}
+only_bikes:           {status: uncertain,        ambulance: unknown}
+empty_road:           {status: uncertain,        ambulance: unknown}
+frozen_camera:        {status: uncertain,        ambulance: unknown, via: open}
+parked_at_edge:       {status: open,             ambulance: likely}
+blockage_clears:      {status: open,             ambulance: likely, via: partial}
+opposite_north:       {status: uncertain,        ambulance: unknown}
+opposite_south:       {status: open,             ambulance: likely}

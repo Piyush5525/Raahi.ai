@@ -1,0 +1,37 @@
+# System 2 thresholds. ALL PROVISIONAL: chosen by judgement, not fitted to any data.
+# Speeds are in box sizes per second (a box size is sqrt(width * height)), never km/h.
+normal:
+  window_s: 60            # rolling window; less video than this -> uncertain
+  stop_speed: 0.10        # slower than this is stopped
+  obstruction_stop_s: 30  # stopped this long, with no car-or-larger exit in the zone since
+  recent_exit_s: 30       # "car-or-larger vehicles still exit"
+  closed_no_exit_s: 60    # no car-or-larger exit anywhere for this long
+  persist_s: 10           # new status must hold this long
+  speed_over_s: 1.0       # speed is measured over this span
+  lost_grace_s: 3         # a lost stopped track is remembered this long
+  short_track_s: 0.5
+  max_short_share: 0.6    # more short tracks than this -> poor tracking
+  min_tracks_for_quality: 10
+
+# Short window so that 14-31 s clips show something. NOT a valid decision; outputs are labelled DEMO.
+demo:
+  window_s: 8
+  stop_speed: 0.10
+  obstruction_stop_s: 5
+  recent_exit_s: 6
+  closed_no_exit_s: 8
+  persist_s: 2
+  speed_over_s: 1.0
+  lost_grace_s: 3
+  short_track_s: 0.5
+  max_short_share: 0.6
+  min_tracks_for_quality: 10
+
+camera:                   # measured on a 640 px wide grey copy of the frame
+  dark_mean: 40           # mean brightness below this
+  blur_ratio: 0.35        # sharpness below this share of the first good frame
+  blur_floor: 20          # or Laplacian variance below this
+  frozen_diff: 0.05       # mean change from the previous frame below this
+  moved_share: 0.03       # view shifted more than this share of the width
+  blocked_share: 0.5      # this share of textured blocks has turned flat
+  fault_after_s: 1.0      # a fault must last this long

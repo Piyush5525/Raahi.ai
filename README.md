@@ -52,6 +52,22 @@ Put videos in `data/clips/`, then:
 provisional). Vehicles hidden while crossing are first tracked already past the line. The clip's line was not
 changed. System 1 is accepted as is: YOLOv11-S, `imgsz 960`, live mode.
 
+## Road access (System 2)
+
+Rules only, on live System 1 tracks. Status is `open`, `partial`, `suspected_closed` or `uncertain` (never
+`closed`: an operator confirms that), plus `ambulance_access` likely / unlikely / unknown.
+
+```powershell
+.\.venv\Scripts\python.exe src\access_run.py          # real clips, normal thresholds
+.\.venv\Scripts\python.exe src\access_run.py --demo   # short window, labelled, not a valid decision
+.\.venv\Scripts\python.exe src\access_sim.py          # SIMULATED scenarios
+```
+
+- Zones in `config/zones.yaml`, thresholds (all **provisional**) in `config/access.yaml`.
+- **Only vehicles are seen.** Debris, barricades, water and fallen trees are not detected.
+- Real-world accuracy is **not measured**. [Simulated results](results/access_simulated.md), including
+  cases the rules get wrong.
+
 ## Groups
 
 | group | classes |

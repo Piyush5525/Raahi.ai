@@ -18,3 +18,5 @@ results/lost_crossings/
 results/missed/
 results/truck_check/
 results/*_partial.*
+results/access/*.mp4
+results/zone_previews/
