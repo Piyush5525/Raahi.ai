@@ -10,7 +10,7 @@ import csv
 import cv2
 
 import track
-from count import count_all, frame_size, usable_clips
+from count import frame_size, run_clip, usable_clips, write_counts
 from evaluate import md_table
 from vehicle_groups import GROUPS
 
@@ -47,14 +47,16 @@ def write_manual_sheet(clips):
 
 def main():
     clips = usable_clips()
-    stats = {}
+    stats, crossings = {}, []
     for name, config in clips.items():
         path = track.ROOT / "data" / "clips" / name
         write_line_only(path, config)
         for size in SIZES:
-            stats[name, size] = track.run(path, size)
+            found, observations, run = run_clip(name, config, imgsz=size)
+            crossings += found
+            stats[name, size] = {**run, **track.track_stats(observations, track.video_info(path)[0])}
             print(name, size, {k: stats[name, size][k] for k in ("fps", "tracks", "short_tracks")})
-    crossings = count_all(SIZES)
+    write_counts(RESULTS / "counts_sizes.csv", crossings)
     write_manual_sheet(clips)
 
     header = ["clip", "imgsz", "FPS", "tracks", "tracks < 0.5 s", "direction", *GROUPS, "total"]

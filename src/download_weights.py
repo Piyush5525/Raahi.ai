@@ -1,5 +1,10 @@
-"""Stage 2: fetch the one UVH-26 weights file we need and show its class names."""
+"""Fetch one UVH-26 weights file and show its class names.
+
+    python src/download_weights.py        # YOLOv11-S (57 MB)
+    python src/download_weights.py X      # YOLOv11-X (342 MB)
+"""
 import shutil
+import sys
 from pathlib import Path
 
 from huggingface_hub import hf_hub_download
@@ -7,20 +12,20 @@ from ultralytics import YOLO
 
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = ROOT / "models"
-REPO_FILE = "weights/YOLOv11-S/UVH-26-MV-YOLOv11-S.pt"
-TARGET = MODELS / "UVH-26-MV-YOLOv11-S.pt"
 
 
-def main():
+def main(size="S"):
+    name = f"UVH-26-MV-YOLOv11-{size}.pt"
+    target = MODELS / name
     MODELS.mkdir(exist_ok=True)
-    if not TARGET.exists():
+    if not target.exists():
         tmp = MODELS / "_download"
-        path = hf_hub_download("iisc-aim/UVH-26", REPO_FILE, local_dir=tmp)
-        shutil.move(path, TARGET)
+        path = hf_hub_download("iisc-aim/UVH-26", f"weights/YOLOv11-{size}/{name}", local_dir=tmp)
+        shutil.move(path, target)
         shutil.rmtree(tmp)
-    print(TARGET, TARGET.stat().st_size, "bytes")
-    print(YOLO(TARGET).names)
+    print(target, target.stat().st_size, "bytes")
+    print(YOLO(target).names)
 
 
 if __name__ == "__main__":
-    main()
+    main(*sys.argv[1:])

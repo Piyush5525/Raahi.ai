@@ -1,0 +1,83 @@
+number,clip,imgsz,time_s,frame,track_id,group,direction
+1,13028616_1920_1080_30fps.mp4,960,0.933,28,5,auto,towards camera
+2,13028616_1920_1080_30fps.mp4,960,2.233,67,43,auto,towards camera
+3,13028616_1920_1080_30fps.mp4,960,3.667,110,28,two_wheeler,towards camera
+4,13028616_1920_1080_30fps.mp4,960,3.8,114,52,auto,towards camera
+5,13028616_1920_1080_30fps.mp4,960,4.433,133,103,auto,towards camera
+6,13028616_1920_1080_30fps.mp4,960,5.333,160,22,auto,towards camera
+7,13028616_1920_1080_30fps.mp4,960,7.033,211,196,truck,towards camera
+8,13028616_1920_1080_30fps.mp4,960,7.533,226,228,auto,towards camera
+9,13028616_1920_1080_30fps.mp4,960,9.3,279,238,two_wheeler,towards camera
+10,13028616_1920_1080_30fps.mp4,960,11.467,344,268,two_wheeler,towards camera
+11,13028616_1920_1080_30fps.mp4,960,11.533,346,381,truck,towards camera
+12,13028616_1920_1080_30fps.mp4,960,11.8,354,394,truck,towards camera
+13,13028616_1920_1080_30fps.mp4,960,12.2,366,344,two_wheeler,towards camera
+14,13028616_1920_1080_30fps.mp4,960,12.833,385,464,two_wheeler,towards camera
+15,13028616_1920_1080_30fps.mp4,960,12.867,386,357,two_wheeler,towards camera
+16,13028616_1920_1080_30fps.mp4,960,13.9,417,412,truck,towards camera
+17,13028616_1920_1080_30fps.mp4,960,14.2,426,450,two_wheeler,towards camera
+18,13028616_1920_1080_30fps.mp4,960,15.067,452,444,two_wheeler,towards camera
+19,13028616_1920_1080_30fps.mp4,960,15.467,464,301,two_wheeler,towards camera
+20,13028616_1920_1080_30fps.mp4,960,15.5,465,487,auto,towards camera
+21,13028616_1920_1080_30fps.mp4,960,16.367,491,256,auto,towards camera
+22,13028616_1920_1080_30fps.mp4,960,17.133,514,568,two_wheeler,towards camera
+23,13028616_1920_1080_30fps.mp4,960,17.533,526,509,auto,towards camera
+24,13028616_1920_1080_30fps.mp4,960,18.5,555,531,auto,towards camera
+25,13028616_1920_1080_30fps.mp4,960,19.0,570,614,truck,towards camera
+26,13028616_1920_1080_30fps.mp4,960,20.133,604,678,auto,towards camera
+27,13028616_1920_1080_30fps.mp4,960,20.433,613,540,car,towards camera
+28,13028616_1920_1080_30fps.mp4,960,23.567,707,688,auto,towards camera
+29,13028616_1920_1080_30fps.mp4,960,23.7,711,749,truck,towards camera
+30,13028616_1920_1080_30fps.mp4,960,24.733,742,649,car,towards camera
+31,13028616_1920_1080_30fps.mp4,960,26.567,797,720,car,towards camera
+32,13028616_1920_1080_30fps.mp4,960,27.167,815,821,two_wheeler,towards camera
+33,13028616_1920_1080_30fps.mp4,960,27.767,833,868,car,towards camera
+34,13028616_1920_1080_30fps.mp4,960,28.233,847,944,two_wheeler,towards camera
+35,13028616_1920_1080_30fps.mp4,960,29.6,888,960,car,towards camera
+36,13028616_1920_1080_30fps.mp4,960,30.133,904,953,car,towards camera
+1,5009674-hd_1920_1080_25fps.mp4,960,2.56,64,11,car,right to left
+2,5009674-hd_1920_1080_25fps.mp4,960,3.48,87,21,car,right to left
+3,5009674-hd_1920_1080_25fps.mp4,960,5.76,144,3,car,right to left
+4,5009674-hd_1920_1080_25fps.mp4,960,6.28,157,54,car,right to left
+5,5009674-hd_1920_1080_25fps.mp4,960,7.2,180,32,auto,right to left
+6,5009674-hd_1920_1080_25fps.mp4,960,12.8,320,177,two_wheeler,right to left
+1,853908-hd_1920_1080_25fps.mp4,960,1.24,31,1,two_wheeler,away from camera
+2,853908-hd_1920_1080_25fps.mp4,960,1.44,36,6,two_wheeler,away from camera
+3,853908-hd_1920_1080_25fps.mp4,960,1.84,46,15,two_wheeler,away from camera
+4,853908-hd_1920_1080_25fps.mp4,960,1.88,47,26,two_wheeler,away from camera
+5,853908-hd_1920_1080_25fps.mp4,960,2.0,50,13,two_wheeler,away from camera
+6,853908-hd_1920_1080_25fps.mp4,960,2.12,53,7,two_wheeler,away from camera
+7,853908-hd_1920_1080_25fps.mp4,960,2.28,57,44,two_wheeler,away from camera
+8,853908-hd_1920_1080_25fps.mp4,960,2.32,58,16,two_wheeler,away from camera
+9,853908-hd_1920_1080_25fps.mp4,960,2.84,71,24,two_wheeler,away from camera
+10,853908-hd_1920_1080_25fps.mp4,960,2.84,71,35,two_wheeler,away from camera
+11,853908-hd_1920_1080_25fps.mp4,960,3.0,75,46,two_wheeler,away from camera
+12,853908-hd_1920_1080_25fps.mp4,960,3.04,76,28,two_wheeler,away from camera
+13,853908-hd_1920_1080_25fps.mp4,960,3.04,76,34,two_wheeler,away from camera
+14,853908-hd_1920_1080_25fps.mp4,960,3.2,80,57,two_wheeler,away from camera
+15,853908-hd_1920_1080_25fps.mp4,960,3.4,85,55,two_wheeler,away from camera
+16,853908-hd_1920_1080_25fps.mp4,960,3.52,88,37,two_wheeler,away from camera
+17,853908-hd_1920_1080_25fps.mp4,960,3.52,88,51,two_wheeler,away from camera
+18,853908-hd_1920_1080_25fps.mp4,960,3.52,88,60,two_wheeler,away from camera
+19,853908-hd_1920_1080_25fps.mp4,960,3.8,95,56,two_wheeler,away from camera
+20,853908-hd_1920_1080_25fps.mp4,960,3.96,99,59,two_wheeler,away from camera
+21,853908-hd_1920_1080_25fps.mp4,960,4.2,105,65,two_wheeler,away from camera
+22,853908-hd_1920_1080_25fps.mp4,960,5.16,129,73,car,away from camera
+23,853908-hd_1920_1080_25fps.mp4,960,6.52,163,85,two_wheeler,away from camera
+24,853908-hd_1920_1080_25fps.mp4,960,6.52,163,103,car,away from camera
+25,853908-hd_1920_1080_25fps.mp4,960,6.84,171,101,two_wheeler,away from camera
+26,853908-hd_1920_1080_25fps.mp4,960,7.96,199,112,car,away from camera
+27,853908-hd_1920_1080_25fps.mp4,960,8.72,218,109,car,away from camera
+28,853908-hd_1920_1080_25fps.mp4,960,9.28,232,119,two_wheeler,away from camera
+29,853908-hd_1920_1080_25fps.mp4,960,9.4,235,140,car,away from camera
+30,853908-hd_1920_1080_25fps.mp4,960,9.72,243,131,two_wheeler,away from camera
+31,853908-hd_1920_1080_25fps.mp4,960,10.28,257,150,car,away from camera
+32,853908-hd_1920_1080_25fps.mp4,960,10.4,260,151,car,away from camera
+33,853908-hd_1920_1080_25fps.mp4,960,11.12,278,164,car,away from camera
+34,853908-hd_1920_1080_25fps.mp4,960,11.48,287,161,two_wheeler,away from camera
+35,853908-hd_1920_1080_25fps.mp4,960,11.64,291,171,car,away from camera
+36,853908-hd_1920_1080_25fps.mp4,960,11.72,293,155,two_wheeler,away from camera
+37,853908-hd_1920_1080_25fps.mp4,960,12.04,301,168,two_wheeler,away from camera
+38,853908-hd_1920_1080_25fps.mp4,960,12.36,309,174,two_wheeler,away from camera
+39,853908-hd_1920_1080_25fps.mp4,960,12.56,314,172,two_wheeler,away from camera
+40,853908-hd_1920_1080_25fps.mp4,960,12.84,321,175,car,away from camera

@@ -33,22 +33,24 @@ Put videos in `data/clips/`, then:
 .\.venv\Scripts\python.exe src\check_clips.py                      # resolution, FPS, camera motion, previews
 # add each clip's line, direction and verdict to config\clips.yaml
 .\.venv\Scripts\python.exe src\track.py data\clips\x.mp4 --imgsz 960  # annotated video + track CSV
-.\.venv\Scripts\python.exe src\count.py                            # results\counts.csv + line previews
-.\.venv\Scripts\python.exe src\compare_sizes.py                    # every usable clip at 640, 960, 1280
+.\.venv\Scripts\python.exe src\count.py                            # live counting, results\counts.csv + crops
+.\.venv\Scripts\python.exe src\count.py --check-causal             # half a video gives the same crossings
+.\.venv\Scripts\python.exe src\compare_counts.py                   # hand counts vs model
 ```
 
-- Duplicate boxes are removed with NMS inside each group (IoU 0.5), before tracking
-  ([comparison](results/duplicate_fix.md)).
-- Provisional default: `imgsz 960`, group NMS 0.5, `track_buffer` 30 (`config/bytetrack.yaml`).
-- A track's group is the majority vote over all its frames.
-- After tracking: double tracks of one vehicle are merged and broken tracks are rejoined
-  (`src/track_fixes.py`). A crossing counts only for tracks of 0.5 s or more that start on one side
-  of the line and end on the other.
-- `src/review_fixes.py` reruns every clip step by step ([review](results/review_960.md)) and saves one
-  crop per counted vehicle in `results/crossings/`.
-- Counting accuracy is **not yet measured**: fill `results/manual_count.csv` by watching
-  `results/videos/*_line_only.mp4`, then run `src/compare_counts.py`.
-- `results/size_comparison.md` predates these fixes.
+- Counting is **live**: each decision uses the current and past frames only. Group NMS (IoU 0.5),
+  ByteTrack (buffer 30), a 3-frame median of the box's bottom centre, a 1% dead zone, one count per ID,
+  and the majority group seen so far.
+- `--offline` first merges double tracks and rejoins broken ones (`src/track_fixes.py`). Off by default.
+- Default: YOLOv11-S at `imgsz 960`. `--model X` uses the larger weights
+  (`python src\download_weights.py X`).
+- Hand counts and results: [system1_check.md](results/system1_check.md). **Counting on clip
+  `13028616` is not accurate yet.**
+- `results/size_comparison.md` and `results/review_960.md` are older, pre-live results.
+
+**Known limit (accepted):** on clip A (`13028616`) live counting finds 38 of 48 vehicles (hand count, itself
+provisional). Vehicles hidden while crossing are first tracked already past the line. The clip's line was not
+changed. System 1 is accepted as is: YOLOv11-S, `imgsz 960`, live mode.
 
 ## Groups
 

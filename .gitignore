@@ -15,3 +15,6 @@ results/tracks/
 results/crossings/
 results/rejoins/
 results/lost_crossings/
+results/missed/
+results/truck_check/
+results/*_partial.*

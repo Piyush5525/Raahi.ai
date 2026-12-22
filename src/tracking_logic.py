@@ -1,6 +1,7 @@
-"""Pure logic for tracking and counting: majority vote and line crossing."""
+"""Pure logic for tracking and counting. Nothing here looks at future frames."""
 import math
 import statistics
+from collections import deque
 
 _MOVES = {"down": (0, 1), "up": (0, -1), "right": (1, 0), "left": (-1, 0)}
 
@@ -15,16 +16,6 @@ def majority_group(observations):
         count, total = votes.get(group, (0, 0.0))
         votes[group] = (count + 1, total + conf)
     return max(votes, key=votes.get)
-
-
-def smooth(points, window=5):
-    """Centred moving median of (x, y) points; removes single jumps of the box edge."""
-    half = window // 2
-    out = []
-    for i in range(len(points)):
-        near = points[max(i - half, 0):i + half + 1]
-        out.append(tuple(statistics.median(p[axis] for p in near) for axis in (0, 1)))
-    return out
 
 
 def bottom_centre(box):
@@ -68,21 +59,51 @@ class LineCounter:
         self.counted.add(track_id)
         return side
 
-    def crossed_side(self, points, min_travel):
-        """+1/-1 if a whole track went from one side of the line to the other, else None.
-
-        Compares the average of the first and last few points, so a box that
-        jumps over the line and back cannot create a crossing.
-        """
-        k = max(1, min(5, len(points) // 2))
-        start, end = (_cross(self.p1, self.p2, tuple(sum(p[axis] for p in part) / k for axis in (0, 1)))
-                      / self.length for part in (points[:k], points[-k:]))
-        if start * end >= 0 or abs(end - start) < min_travel:
-            return None
-        return 1 if end > 0 else -1
-
     def direction_name(self, side, labels):
         """Turn +1/-1 into a label. labels maps "down"/"up"/"left"/"right" to text."""
         normal = (-(self.p2[1] - self.p1[1]) * side, (self.p2[0] - self.p1[0]) * side)
         move = max(labels, key=lambda m: _MOVES[m][0] * normal[0] + _MOVES[m][1] * normal[1])
         return labels[move]
+
+
+class LiveCounter:
+    """Count vehicles frame by frame, using only what has been seen so far.
+
+    Each observation is a dict with frame, track_id, group (this frame's),
+    conf and box. A track is counted at most once, when its smoothed
+    bottom-centre point gets clearly to the other side of the line.
+    """
+
+    SMOOTH_FRAMES = 3  # median of this frame and the two before it
+
+    def __init__(self, p1, p2, margin, labels):
+        self.line = LineCounter(p1, p2, margin)
+        self.labels = labels
+        self.recent = {}  # track_id -> last few bottom-centre points
+        self.seen = {}    # track_id -> [(group, conf), ...] so far
+
+    def update(self, o):
+        """Return the crossing made by this observation, or None."""
+        track_id = o["track_id"]
+        points = self.recent.setdefault(track_id, deque(maxlen=self.SMOOTH_FRAMES))
+        points.append(bottom_centre(o["box"]))
+        self.seen.setdefault(track_id, []).append((o["group"], o["conf"]))
+        point = tuple(statistics.median(p[axis] for p in points) for axis in (0, 1))
+        side = self.line.update(track_id, point)
+        if side is None:
+            return None
+        return {"frame": o["frame"], "track_id": track_id, "box": o["box"],
+                "group": majority_group(self.seen[track_id]),
+                "direction": self.line.direction_name(side, self.labels)}
+
+
+def live_crossings(per_frame, counter):
+    """Yield each crossing as soon as its frame has been processed.
+
+    per_frame yields one list of observations per video frame and is read lazily.
+    """
+    for observations in per_frame:
+        for o in observations:
+            crossing = counter.update(o)
+            if crossing:
+                yield crossing

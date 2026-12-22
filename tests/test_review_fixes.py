@@ -1,9 +1,7 @@
 import pytest
 
-from compare_counts import compare, expected_keys, load_manual
-from count import count_rows
+from compare_counts import clip_table, expected_keys, load_manual, tally
 from track_fixes import merge_cross_group, rejoin
-from tracking_logic import smooth
 
 
 def obs(track_id, group, frames, box_at, conf=0.8):
@@ -37,50 +35,6 @@ def test_brief_or_partial_overlap_does_not_merge():
     assert merge_cross_group(brief)[1] == []
     apart = obs(1, "car", range(20), still) + obs(2, "truck", range(20), lambda f: [200, 100, 400, 250])
     assert merge_cross_group(apart)[1] == []
-
-
-# ---------------------------------------------------------------- fix 2: false crossings
-CONFIG = {"line": [[0.0, 0.5], [1.0, 0.5]], "direction": {"down": "towards", "up": "away"}}
-
-
-def rows(bottoms, track_id=1):
-    return [{"frame": f, "time_s": f / 25, "track_id": track_id, "group": "car",
-             "x1": 100, "y1": y - 80, "x2": 200, "y2": y} for f, y in enumerate(bottoms)]
-
-
-def counted(bottoms):
-    return [c["direction"] for c in count_rows(rows(bottoms), CONFIG, 1000, 1000, 25)]
-
-
-def test_smoothing_removes_a_single_jump():
-    points = [(0, y) for y in (10, 11, 90, 12, 13)]
-    assert smooth(points)[2] == (0, 12)
-
-
-def test_real_crossing_is_counted():
-    assert counted(range(400, 700, 10)) == ["towards"]
-
-
-def test_box_edge_jump_against_the_movement_is_ignored():
-    # Drives towards the camera, then the bottom edge is hidden and jumps back up over the line.
-    assert counted([520 + 5 * i for i in range(20)] + [440] * 8 + [640 + 5 * i for i in range(20)]) == []
-
-
-def test_wobble_back_over_the_line_still_counts_once():
-    bottoms = [450] * 8 + [540] * 8 + [450] * 8 + [540 + 5 * i for i in range(20)]
-    assert counted(bottoms) == ["towards"]
-
-
-def test_track_that_ends_where_it_started_is_not_counted():
-    assert counted([450] * 10 + [560] * 10 + [450] * 10) == []
-
-
-def test_short_track_is_not_counted():
-    assert counted(range(400, 640, 30)) == []  # 8 frames = 0.32 s
-
-
-def test_jitter_around_the_line_is_not_counted():
-    assert counted([485, 515] * 15) == []
 
 
 # ------------------------------------------------------------------- fix 3: broken tracks
@@ -127,7 +81,17 @@ def test_non_numbers_are_refused(tmp_path):
         load_manual(sheet(tmp_path / "m.csv", lambda g: "two"), CLIPS)
 
 
-def test_differences_are_reported(tmp_path):
+def test_uncounted_clip_is_skipped_even_if_blank(tmp_path):
+    clips = {**CLIPS, "b.mp4": {"direction": {"left": "west"}, "manual_counted": False}}
+    path = sheet(tmp_path / "m.csv", lambda g: 0)
+    path.write_text(path.read_text() + "b.mp4,car,old label,\n")
+    assert {k[0] for k in load_manual(path, clips)} == {"a.mp4"}
+
+
+def test_errors_that_cancel_still_show_in_the_error_sum(tmp_path):
     manual = load_manual(sheet(tmp_path / "m.csv", lambda g: 2 if g == "car" else 0), CLIPS)
-    crossings = [{"clip": "a.mp4", "group": "car", "direction": "towards"}]
-    assert compare(manual, crossings) == [("a.mp4", "car", "towards", 2, 1, -1)]
+    counted = tally([{"clip": "a.mp4", "group": "car", "direction": "towards"},
+                     {"clip": "a.mp4", "group": "bus", "direction": "towards"}])
+    rows = clip_table("a.mp4", manual, {"model": counted})
+    assert rows[-2] == ["TOTAL", 2, 2]
+    assert rows[-1] == ["sum of per-group errors", "-", 2]

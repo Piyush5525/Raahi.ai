@@ -3,7 +3,8 @@
     python src/track.py data/clips/clip.mp4 --imgsz 960
 
 Writes results/tracks/<clip>_<imgsz>.csv and results/videos/<clip>_<imgsz>.mp4.
-The group of a vehicle is decided by majority vote over its whole track.
+A vehicle's group is the majority vote over the frames seen so far (--offline:
+over the whole track, after merging and rejoining tracks).
 """
 import argparse
 import csv
@@ -69,19 +70,24 @@ def video_writer(path, fps, size):
     return writer
 
 
-def track_frames(path, imgsz, tracker=TRACKER):
-    """Run ByteTrack over one video. Returns (observations, frame count, processing FPS)."""
-    model = YOLO(WEIGHTS)  # a new model per video, so the tracker and its IDs start fresh
+def track_stream(frames, imgsz, weights=WEIGHTS, tracker=TRACKER, stats=None):
+    """Yield the observations of one frame at a time; frames are read only as needed.
+
+    Detection, group NMS and ByteTrack. Each observation carries this frame's
+    group. stats, if given, receives the frame count and processing time.
+    """
+    model = YOLO(weights)  # a new model per video, so the tracker and its IDs start fresh
     # Registered before the first track() call, so it runs before the tracker's own callback.
     model.add_callback("on_predict_postprocess_end", apply_group_nms)
     device = 0 if torch.cuda.is_available() else "cpu"
+    stats = {} if stats is None else stats
+    stats.update(frames=0, seconds=0.0)
 
     def step(frame):
         return model.track(frame, persist=True, tracker=str(tracker), conf=TRACK_CONF, iou=NMS_IOU,
                            imgsz=imgsz, device=device, quantize=16 if device == 0 else None, verbose=False)[0]
 
-    observations, seconds, count = [], 0.0, 0
-    for index, frame in enumerate(frames_of(path)):
+    for index, frame in enumerate(frames):
         if index == 0:
             for _ in range(WARMUP):
                 step(frame)
@@ -90,15 +96,32 @@ def track_frames(path, imgsz, tracker=TRACKER):
         boxes = step(frame).boxes.cpu()
         if device == 0:
             torch.cuda.synchronize()
-        seconds += time.perf_counter() - start  # detection + NMS + tracking, no video read/write
-        count += 1
-        if boxes.id is None:
-            continue
-        for track_id, cls, conf, box in zip(boxes.id.int().tolist(), boxes.cls.int().tolist(),
-                                            boxes.conf.tolist(), boxes.xyxy.tolist()):
-            observations.append({"frame": index, "track_id": track_id, "group": group_of(model.names[cls]),
-                                 "conf": conf, "box": box})
-    return observations, count, count / seconds
+        stats["seconds"] += time.perf_counter() - start  # detection + NMS + tracking, no video read/write
+        stats["frames"] += 1
+        observations = []
+        if boxes.id is not None:
+            for track_id, cls, conf, box in zip(boxes.id.int().tolist(), boxes.cls.int().tolist(),
+                                                boxes.conf.tolist(), boxes.xyxy.tolist()):
+                observations.append({"frame": index, "track_id": track_id,
+                                     "group": group_of(model.names[cls]), "conf": conf, "box": box})
+        yield observations
+
+
+def track_frames(path, imgsz, tracker=TRACKER, weights=WEIGHTS):
+    """Run a whole video. Returns (observations, frame count, processing FPS)."""
+    stats = {}
+    observations = [o for frame in track_stream(frames_of(path), imgsz, weights, tracker, stats) for o in frame]
+    return observations, stats["frames"], stats["frames"] / stats["seconds"]
+
+
+def groups_so_far(observations):
+    """Copy of the observations with each group = the majority up to that frame."""
+    seen, out = {}, []
+    for o in observations:  # in frame order
+        history = seen.setdefault(o["track_id"], [])
+        history.append((o["group"], o["conf"]))
+        out.append({**o, "group": majority_group(history)})
+    return out
 
 
 def vote_groups(observations):
@@ -180,12 +203,20 @@ def write_outputs(path, imgsz, observations):
     return csv_path, video_path
 
 
-def run(path, imgsz):
-    """Track one clip, write its CSV and video, and return summary numbers."""
+def run(path, imgsz, offline=False):
+    """Track one clip, write its CSV and video, and return summary numbers.
+
+    Live by default: groups use past frames only. offline=True also merges and
+    rejoins tracks and votes each group over the whole track.
+    """
     path = Path(path)
     fps = video_info(path)[0]
     observations, frames, speed = track_frames(path, imgsz)
-    observations, merges, joins = apply_fixes(observations, fps)
+    merges, joins = [], []
+    if offline:
+        observations, merges, joins = apply_fixes(observations, fps)
+    else:
+        observations = groups_so_far(observations)
     csv_path, video_path = write_outputs(path, imgsz, observations)
     return {"frames": frames, "fps": speed, **track_stats(observations, fps),
             "merged": len(merges), "rejoined": len(joins), "csv": csv_path, "video": video_path}
@@ -195,8 +226,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("video", type=Path)
     parser.add_argument("--imgsz", type=int, default=960)
+    parser.add_argument("--offline", action="store_true", help="merge and rejoin tracks afterwards")
     args = parser.parse_args()
-    for key, value in run(args.video, args.imgsz).items():
+    for key, value in run(args.video, args.imgsz, args.offline).items():
         print(f"{key}: {value}")
 
 

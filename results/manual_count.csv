@@ -1,20 +1,20 @@
 clip,group,direction,manual_count
-13028616_1920_1080_30fps.mp4,car,towards camera,
-13028616_1920_1080_30fps.mp4,two_wheeler,towards camera,
-13028616_1920_1080_30fps.mp4,auto,towards camera,
-13028616_1920_1080_30fps.mp4,bus,towards camera,
-13028616_1920_1080_30fps.mp4,truck,towards camera,
-13028616_1920_1080_30fps.mp4,van,towards camera,
-13028616_1920_1080_30fps.mp4,bicycle,towards camera,
-13028616_1920_1080_30fps.mp4,other,towards camera,
-13028616_1920_1080_30fps.mp4,car,away from camera,
-13028616_1920_1080_30fps.mp4,two_wheeler,away from camera,
-13028616_1920_1080_30fps.mp4,auto,away from camera,
-13028616_1920_1080_30fps.mp4,bus,away from camera,
-13028616_1920_1080_30fps.mp4,truck,away from camera,
-13028616_1920_1080_30fps.mp4,van,away from camera,
-13028616_1920_1080_30fps.mp4,bicycle,away from camera,
-13028616_1920_1080_30fps.mp4,other,away from camera,
+13028616_1920_1080_30fps.mp4,car,towards camera,8
+13028616_1920_1080_30fps.mp4,two_wheeler,towards camera,16
+13028616_1920_1080_30fps.mp4,auto,towards camera,17
+13028616_1920_1080_30fps.mp4,bus,towards camera,0
+13028616_1920_1080_30fps.mp4,truck,towards camera,7
+13028616_1920_1080_30fps.mp4,van,towards camera,0
+13028616_1920_1080_30fps.mp4,bicycle,towards camera,0
+13028616_1920_1080_30fps.mp4,other,towards camera,0
+13028616_1920_1080_30fps.mp4,car,away from camera,0
+13028616_1920_1080_30fps.mp4,two_wheeler,away from camera,0
+13028616_1920_1080_30fps.mp4,auto,away from camera,0
+13028616_1920_1080_30fps.mp4,bus,away from camera,0
+13028616_1920_1080_30fps.mp4,truck,away from camera,0
+13028616_1920_1080_30fps.mp4,van,away from camera,0
+13028616_1920_1080_30fps.mp4,bicycle,away from camera,0
+13028616_1920_1080_30fps.mp4,other,away from camera,0
 5009674-hd_1920_1080_25fps.mp4,car,towards camera,
 5009674-hd_1920_1080_25fps.mp4,two_wheeler,towards camera,
 5009674-hd_1920_1080_25fps.mp4,auto,towards camera,
@@ -31,19 +31,19 @@ clip,group,direction,manual_count
 5009674-hd_1920_1080_25fps.mp4,van,away from camera,
 5009674-hd_1920_1080_25fps.mp4,bicycle,away from camera,
 5009674-hd_1920_1080_25fps.mp4,other,away from camera,
-853908-hd_1920_1080_25fps.mp4,car,towards camera,
-853908-hd_1920_1080_25fps.mp4,two_wheeler,towards camera,
-853908-hd_1920_1080_25fps.mp4,auto,towards camera,
-853908-hd_1920_1080_25fps.mp4,bus,towards camera,
-853908-hd_1920_1080_25fps.mp4,truck,towards camera,
-853908-hd_1920_1080_25fps.mp4,van,towards camera,
-853908-hd_1920_1080_25fps.mp4,bicycle,towards camera,
-853908-hd_1920_1080_25fps.mp4,other,towards camera,
-853908-hd_1920_1080_25fps.mp4,car,away from camera,
-853908-hd_1920_1080_25fps.mp4,two_wheeler,away from camera,
-853908-hd_1920_1080_25fps.mp4,auto,away from camera,
-853908-hd_1920_1080_25fps.mp4,bus,away from camera,
-853908-hd_1920_1080_25fps.mp4,truck,away from camera,
-853908-hd_1920_1080_25fps.mp4,van,away from camera,
-853908-hd_1920_1080_25fps.mp4,bicycle,away from camera,
-853908-hd_1920_1080_25fps.mp4,other,away from camera,
+853908-hd_1920_1080_25fps.mp4,car,towards camera,0
+853908-hd_1920_1080_25fps.mp4,two_wheeler,towards camera,0
+853908-hd_1920_1080_25fps.mp4,auto,towards camera,0
+853908-hd_1920_1080_25fps.mp4,bus,towards camera,0
+853908-hd_1920_1080_25fps.mp4,truck,towards camera,0
+853908-hd_1920_1080_25fps.mp4,van,towards camera,0
+853908-hd_1920_1080_25fps.mp4,bicycle,towards camera,0
+853908-hd_1920_1080_25fps.mp4,other,towards camera,0
+853908-hd_1920_1080_25fps.mp4,car,away from camera,13
+853908-hd_1920_1080_25fps.mp4,two_wheeler,away from camera,30
+853908-hd_1920_1080_25fps.mp4,auto,away from camera,0
+853908-hd_1920_1080_25fps.mp4,bus,away from camera,0
+853908-hd_1920_1080_25fps.mp4,truck,away from camera,0
+853908-hd_1920_1080_25fps.mp4,van,away from camera,0
+853908-hd_1920_1080_25fps.mp4,bicycle,away from camera,0
+853908-hd_1920_1080_25fps.mp4,other,away from camera,0

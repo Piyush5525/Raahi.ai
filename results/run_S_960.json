@@ -1,0 +1,20 @@
+{
+  "13028616_1920_1080_30fps.mp4": {
+    "fps": 24.30710934644373,
+    "frames": 928,
+    "vram_allocated_mib": 78,
+    "vram_reserved_mib": 106
+  },
+  "5009674-hd_1920_1080_25fps.mp4": {
+    "fps": 24.394230616883526,
+    "frames": 525,
+    "vram_allocated_mib": 95,
+    "vram_reserved_mib": 128
+  },
+  "853908-hd_1920_1080_25fps.mp4": {
+    "fps": 23.59828393546017,
+    "frames": 362,
+    "vram_allocated_mib": 97,
+    "vram_reserved_mib": 128
+  }
+}
