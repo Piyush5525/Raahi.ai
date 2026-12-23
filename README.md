@@ -158,6 +158,22 @@ At the end of the day, after the recorder has passed the hours you want:
 - [Simulated test figures](results/eta/sim_report.md) come from fictional trips, not real data.
 - Settings in `config/eta.yaml` are provisional.
 
+## Routing engine
+
+Plain Python, on the same 5 km map. **ETAs are estimates, not validated for ambulances.**
+
+```powershell
+.\.venv\Scripts\python.exe src\route_map.py fetch        # once: turn restrictions and hospitals from OpenStreetMap
+.\.venv\Scripts\python.exe src\route_demo.py             # SIMULATED trip -> results/route/demo.html
+.\.venv\Scripts\python.exe src\route_bench.py            # A* vs Dijkstra, timings, speed sources
+.\.venv\Scripts\python.exe tests\test_route.py           # expected-vs-actual scenario table
+```
+
+- A verified closure or a banned turn is never used. Unverified reports only warn.
+- Speeds per road: recent bus, else usual bus, else road-type median, else an assumption (`config/route.yaml`).
+- Hospitals come from OpenStreetMap and say nothing about beds or readiness.
+- Reports: [scenarios](results/route/cases_report.md), [pilot map](results/route/bench_report.md).
+
 ## Groups
 
 | group | classes |
