@@ -107,3 +107,27 @@ Plan: fresh clone of the branch, follow only the README, fix until it works, che
 - [x] 3 runs in a row on the final code: 23, 23, 23 passed  - [x] numbers checked against results/
 
 The build is complete. See MORNING_REPORT.md.
+
+## Fix round 1 (gates, wrong way, restart, recorder)
+
+Approved by the user: the two changed tests from the master build. No merge. The recorder is not touched.
+
+Plan, smallest version of each:
+1. Gates: the engine knows each gate (private or no access, tagged locked, operator mark). Locked = blocked.
+   Private = only for trips that start or end behind it. Other gates: gate-free route if it adds at most
+   `gates.max_added_s` (180, ASSUMPTION). Operator marks are stored events with reason, version and audit.
+2. Wrong way: compare movement over several fixes with the route's direction, also within 40 m.
+3. Restart: save each active trip; reload, recheck closures and gates before serving; keep alert ids.
+4. Recorder: cause from its log; `status` says plainly when it is not running.
+5. Browser scenarios for 1, 2, 3.
+
+Pass checks:
+- [x] tests/test_fixround.py (written before the code) passes; all earlier tests pass unchanged
+- [x] 500 trips: gate routes before and after, added time, 0 rule breaks, A* equal to Dijkstra
+- [x] noise check: stopped or forward vehicle is not called wrong way; backward one is
+- [x] browser set passes 3 times in a row; screenshots looked at
+- [x] review of the full diff finds nothing serious
+
+**PASSED.** 294 unit tests; 26 browser scenarios three times in a row (26, 26, 26); 500-trip benchmark with 0 rule
+breaks and 0 A* mismatches. Review found and fixed: a gated way in taken although a gate-free one existed; passed
+gates still shown; wrong way judged against the road direction at the furthest point, not the current one.

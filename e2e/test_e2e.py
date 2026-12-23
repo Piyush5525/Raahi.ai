@@ -108,19 +108,37 @@ class Demo:
     def __init__(self, env, browser, tmp_path):
         self.env, roads = env
         self.cfg = self.env.engine.cfg
-        self.service = Service(self.env, Store(tmp_path / "e2e.db"))
+        self.database = tmp_path / "e2e.db"
+        self.service = Service(self.env, Store(self.database))
         for name, password in PASSWORD.items():
             self.service.create_user(name, password, ROLE[name])
-        self.port = free_port()
-        self.server = uvicorn.Server(uvicorn.Config(web_app(self.service, self.env, roads), host="127.0.0.1",
+        self.port, self.roads = free_port(), roads
+        self.serve()
+        self.wire = Wire(self.port)
+        self.base = f"http://127.0.0.1:{self.wire.port}"
+        self.browser, self.contexts, self.errors, self.clients = browser, [], [], {}
+
+    def serve(self):
+        self.server = uvicorn.Server(uvicorn.Config(web_app(self.service, self.env, self.roads), host="127.0.0.1",
                                                     port=self.port, log_level="warning"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
         self.thread.start()
         while not self.server.started:
             time.sleep(0.05)
-        self.wire = Wire(self.port)
-        self.base = f"http://127.0.0.1:{self.wire.port}"
-        self.browser, self.contexts, self.errors, self.clients = browser, [], [], {}
+
+    def stop_server(self):
+        self.wire.cut()
+        self.server.should_exit = True
+        self.thread.join(20)
+        assert not self.thread.is_alive(), "the server did not stop"
+        self.service.store.db.close()
+
+    def start_server_again(self):
+        """A new process as far as the backend knows: nothing is left but the database."""
+        self.service = Service(self.env, Store(self.database))
+        self.clients = {}
+        self.serve()
+        self.wire.restore()
 
     def close(self):
         for c in self.contexts:
@@ -147,6 +165,7 @@ class Demo:
     def driver(self, speed=1, start="north", hospital="AIIMS Emergency", go=True):
         page = self.page("/drive/", "driver", (390, 844), f'{{"speed":{speed}}}')
         page.select_option("select[name=start]", start)
+        page.fill("input[name=search]", hospital)
         page.get_by_role("button", name=hospital, exact=True).click()
         expect(page.locator(".phone")).to_have_attribute("data-screen", "preview")
         if go:
@@ -709,3 +728,92 @@ def test_22_contrast_and_labels(demo, theme):
     assert found == {}
     driver.evaluate("document.body.insertAdjacentHTML('beforeend', `<p style=\"color:#999;background:#aaa\">faint</p>`)")
     assert any("faint" in line for line in driver.evaluate(ACCESS))  # the check can fail
+
+
+# ---- fix round 1: gates, wrong way, restart -----------------------------------
+
+def test_23_gate_is_warned_about_then_locked_by_an_operator(demo):
+    # from the south the gate-free way to this hospital is much longer, so the gated route is used, with a warning
+    page = demo.driver(start="south", hospital="Cygnus Orthocare Hospital", go=False)
+    before = demo.trip()
+    assert before["gates"], "this trip was chosen because it passes a gate"
+    expect(page.get_by_test_id("alert-gate")).to_contain_text("gate that may be locked")
+    expect(page.locator(".dot.gate")).to_have_count(len(before["gates"]))
+    assert readable(page) == []
+    box = page.get_by_test_id("alert-gate").bounding_box()
+    assert box["y"] + box["height"] <= 844, "the warning must be seen without scrolling"
+    demo.shot(page, "23_gate_preview")
+    page.get_by_role("button", name="Start navigation").click()
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('gate that may be locked'))")
+    ops = demo.operator()
+    first = before["gates"][0]["id"]
+    card = ops.locator(f"[data-gate='{first}']")
+    expect(card).to_contain_text("on an active route")
+    expect(card).to_contain_text("Not checked")
+    card.get_by_role("button", name="Mark locked").click()
+    ops.locator("dialog textarea").fill("SIMULATED: guard says it is locked at night")
+    assert readable(ops) == []
+    ops.screenshot(path=str(SHOTS / "23_ops_gate_confirm.png"))
+    ops.locator("dialog").get_by_role("button", name="Publish").click()
+    expect(card).to_contain_text("Locked")
+    version(page, 2)
+    record = next(iter(demo.service.trips.values()))
+    assert not set(record["trip"].route.path) & set(demo.env.engine.gates[first].edges)
+    expect(page.get_by_test_id("alert-route_changed")).to_be_visible()
+    demo.shot(page, "23_gate_rerouted")
+    demo.shot(ops, "23_ops_gate_locked")
+
+
+def test_24_wrong_way_within_40_m_is_noticed(demo):
+    page = demo.driver(start="south")
+    net = demo.env.engine.router.net
+    record = next(iter(demo.service.trips.values()))
+
+    def on_a_long_two_way_road():
+        trip = record["trip"]
+        if not trip.driven:
+            return False
+        here = net.edges[trip.driven[-1]]
+        two_way = any(net.edges[j].v == here.u for j in net.out.get(here.v, ()))
+        return two_way and here.length > 140 and 110 <= trip.offset <= here.length
+
+    deadline = time.time() + 120
+    while not on_a_long_two_way_road():
+        assert time.time() < deadline, "no long two-way road was reached"
+        time.sleep(0.3)
+    old = record["trip"].driven[-1]
+    page.get_by_role("button", name="Simulate wrong way").click()
+    version(page, 2)
+    trip = record["trip"]
+    new = trip.route.path[0]
+    assert (net.edges[new].u, net.edges[new].v) == (net.edges[old].v, net.edges[old].u), "not turned on the same road"
+    expect(page.get_by_test_id("alert-route_changed")).to_be_visible()
+    expect(page.get_by_role("button", name="Simulate wrong way")).to_be_visible()  # the simulator follows again
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('Route changed'))")
+    demo.shot(page, "24_wrong_way_rerouted")
+    page.wait_for_timeout(6000)
+    version(page, 2)
+    assert spoken(page, "Route changed") == 1
+
+
+def test_25_trip_survives_a_server_restart(demo):
+    page = demo.driver()
+    demo.report(*demo.route_point(0.8))                 # unverified: a warning that must not be spoken twice
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('Unconfirmed report'))")
+    reroute(demo, page)
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('Route changed'))")
+    before = demo.trip()
+    said = spoken(page, "Route changed"), spoken(page, "Unconfirmed report")
+    demo.stop_server()
+    expect(page.get_by_text("Connection lost")).to_be_visible()
+    demo.start_server_again()
+    expect(page.get_by_text("Connection lost")).to_have_count(0)
+    page.wait_for_timeout(4000)
+    after = demo.trip()
+    assert after["id"] == before["id"] and after["route"]["version"] == 2 and not demo.uses_closed()
+    assert [a["id"] for a in after["alerts"]] == [a["id"] for a in before["alerts"]]
+    assert after["position"] != before["position"], "the trip did not carry on"
+    version(page, 2)
+    assert (spoken(page, "Route changed"), spoken(page, "Unconfirmed report")) == said
+    expect(page.locator(".phone")).to_have_attribute("data-screen", "nav")
+    demo.shot(page, "25_after_restart")

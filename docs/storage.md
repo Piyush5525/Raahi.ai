@@ -2,8 +2,8 @@
 
 **Now.** `src/api_store.py` is the only code that touches the database (`data/app/raahi.db`, not committed).
 Stored: users (scrypt hashes), session tokens (hashed), an append-only `events` table (reports and operator
-decisions), an audit trail, trip records, and the positions of *active* trips only. Incidents and road status are
-not stored; System 5 works them out again from the events.
+decisions, gate marks), an audit trail, trip records, and for *active* trips only their positions and the state
+needed to resume after a restart. Incidents and road status are not stored; they are worked out again from the events.
 
 **Move, when there is more than one server process or real users.**
 1. Write `PgStore` with the same methods as `Store`; nothing else changes.
@@ -15,4 +15,4 @@ not stored; System 5 works them out again from the events.
 5. Raw tracks: a separate table partitioned by day, with a scheduled purge in addition to deletion at trip end.
 6. Copy data by replaying `events` and `audit` in `seq` order; compare incident lists from both stores.
 
-**Known limits today.** An active trip does not survive a server restart. One process only.
+**Known limits today.** One process only.

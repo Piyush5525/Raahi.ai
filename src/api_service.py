@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 
 from shapely.geometry import Point
 
+from eta_network import turn
 from incidents import Desk
 from reports_camera import CameraReporter
 from route_engine import CLEAR, CLOSED, ETA_LABEL, NOT_SUPPORTED, PARTIAL, WARNING, Trip, Update
@@ -26,6 +27,10 @@ REPORTS_PER_MINUTE = 10
 TRIPS_PER_MINUTE = 30
 ON_ROUTE_M, LOOK_AHEAD_M, ARRIVE_M = 40, 800, 30
 NAMED_ROAD_M = 100  # a report may name a road only if it is this close to it
+SAME_ROAD_M = 15  # a road in the direction of travel counts only if it is this close to being the nearest road
+WRONG_WAY = ("moving against a one-way road: stop when it is safe. No route is given until the vehicle faces a "
+             "direction it may legally drive")
+MAP_CHANGED = "the road map changed while the server was down: keep driving and a new route will follow"
 SOURCE = {"driver": "app_user", "operator": "operator", "authority": "authority"}
 
 
@@ -61,13 +66,56 @@ class Service:
         self.decisions = []  # operator decisions: action, report_id, at, actor
         self.trips = {}
         self.failures, self.report_times, self.trip_times = {}, {}, {}
-        self.revision, self.synced_at, self.road = 0, None, {}
+        # starts from the clock, so that after a restart a screen does not take new states for old ones
+        self.revision, self.synced_at, self.road = int(clock().timestamp() * 1000), None, None
         self.moves = 0  # revisions that changed one trip's position and nothing else
         self.incidents = []
         self.cameras = {}
-        store.drop_all_tracks()
+        self.gate_versions, self.map_mark = {}, None
+        env.engine.marks = {}
         for kind, payload in store.events():
             self._apply(kind, payload)
+        self._resume()
+        store.drop_orphan_tracks()
+        self.sync(force=True)  # closures and gates are looked at again before anything is served
+
+    # ---- trips that outlive the server ----------------------------------------
+
+    def _map_mark(self):
+        if self.map_mark is None:
+            edges = self.env.engine.router.net.edges
+            text = ";".join(f"{e.u},{e.v},{e.length:.0f}" for e in edges)
+            self.map_mark = hashlib.sha256(text.encode()).hexdigest()[:16]
+        return self.map_mark
+
+    def _save(self, trip_id):
+        record = self.trips.get(trip_id)
+        if not record or record["status"] != "active":
+            return
+        trip, node = record["trip"], self.env.engine.router.node_xy
+        data = {k: record[k] for k in ("owner", "seq", "position", "arrived")}
+        data.update(map=self._map_mark(), ends=[node[trip.origin], node[trip.goal]], trip=trip.snapshot())
+        self.store.save_trip(trip_id, self.clock().timestamp(), data)
+
+    def _resume(self):
+        """Active trips as they were saved. One left untouched for longer than a login lasts is ended."""
+        now, engine = self.clock().timestamp(), self.env.engine
+        for trip_id, saved_at, data in self.store.saved_trips():
+            kept, held = data["trip"], None
+            if now - saved_at <= SESSION_S and data["map"] != self._map_mark():  # edge numbers mean nothing now
+                ends = [engine.snap(tuple(xy)) for xy in data["ends"]]
+                if None not in ends:
+                    kept = {**kept, "origin": ends[0], "goal": ends[1], "route": None, "offer": None, "driven": [],
+                            "offset": 0.0, "at": 0, "rejected": [], "held": True, "message": MAP_CHANGED,
+                            "version": kept["version"] + 1}
+                else:
+                    held = "gone"
+            if held or now - saved_at > SESSION_S:
+                self.store.end_trip(trip_id, self.clock().isoformat())
+                continue
+            self.trips[trip_id] = {**{k: data[k] for k in ("owner", "seq", "position", "arrived")},
+                                   "trip": Trip.restore(engine, kept), "status": "active", "heading_from": None,
+                                   "off": 0}
 
     # ---- people --------------------------------------------------------------
 
@@ -102,7 +150,11 @@ class Service:
     # ---- events and road status ----------------------------------------------
 
     def _apply(self, kind, payload):
-        """Replay one stored event into System 5."""
+        """Replay one stored event into System 5, or a gate mark into the engine."""
+        if kind == "gate":
+            self.env.engine.marks[payload["gate_id"]] = payload["state"]
+            self.gate_versions[payload["gate_id"]] = self.gate_versions.get(payload["gate_id"], 0) + 1
+            return None
         if kind == "report":
             data = dict(payload)
             for field in ("observed_at", "received_at"):
@@ -164,13 +216,15 @@ class Service:
                 updates[incident.incident_id] = Update(incident.incident_id, self.version_of(incident), state,
                                                        tuple(edges), str(first.type), tuple(offsets))
             self.env.engine.board.latest = updates
-            road = {edge: (state, offset) for edge, (state, offset, _) in self.env.engine.board.state().items()}
+            road = ({edge: (state, offset) for edge, (state, offset, _) in self.env.engine.board.state().items()},
+                    dict(self.env.engine.marks))
             if road != self.road:
                 self.road = road
                 self.revision += 1
-                for record in self.trips.values():
-                    if record["status"] == "active":
+                for trip_id, record in self.trips.items():
+                    if record["status"] == "active" and not record["arrived"]:
                         record["trip"].check()
+                        self._save(trip_id)
 
     # ---- reports and decisions ------------------------------------------------
 
@@ -291,6 +345,56 @@ class Service:
             self.sync(force=True)
             return self.show(self.find(payload["report_id"]), full=True)
 
+    # ---- gates ----------------------------------------------------------------
+
+    def _gate(self, g):
+        lat, lon = self.env.latlon(*g.xy)
+        return {"id": g.gate_id, "road": g.road or "unnamed road", "lat": round(float(lat), 6),
+                "lon": round(float(lon), 6), "restricted": g.restricted, "tagged_locked": g.locked_tag}
+
+    def show_gate(self, gate_id):
+        g = self.env.engine.gates.get(gate_id)
+        if not g:
+            raise Refused(404, "no such gate")
+        ahead = any(r["status"] == "active" and gate_id in r["trip"].gates_to_pass() for r in self.trips.values())
+        return {**self._gate(g), "mark": self.env.engine.marks.get(gate_id),
+                "version": self.gate_versions.get(gate_id, 0), "on_route": ahead,
+                "audit": self.store.audit([f"gate:{gate_id}"])}
+
+    def list_gates(self, query=""):
+        """Gates marked by an operator or ahead of a trip; with a query, gates on roads of that name."""
+        with self.lock:
+            self.sync()
+            engine = self.env.engine
+            if query.strip():
+                ids = [i for i, g in engine.gates.items() if query.strip().lower() in g.road.lower()][:50]
+            else:
+                ids = set(engine.marks) & set(engine.gates)
+                for r in self.trips.values():
+                    if r["status"] == "active":
+                        ids |= set(r["trip"].gates_to_pass())
+            return sorted((self.show_gate(i) for i in ids), key=lambda g: (not g["on_route"], g["road"], g["id"]))
+
+    def mark_gate(self, user, role, gate_id, state, reason, expected_version):
+        if role not in DECIDERS:
+            raise Refused(403, "only an operator or authority can mark a gate")
+        with self.lock:
+            shown = self.show_gate(gate_id)
+            if expected_version != shown["version"]:
+                raise Refused(409, {"message": "this gate changed; look again before deciding",
+                                    "latest_version": shown["version"], "gate": shown})
+            if not reason.strip():
+                raise Refused(422, "a reason is needed")
+            now = self.clock().isoformat()
+            payload = {"gate_id": gate_id, "state": state, "actor": user, "role": role, "why": reason.strip(),
+                       "at": now}
+            self.store.add_event("gate", payload)
+            self.store.add_audit(now, user, role, f"gate {state}", f"gate:{gate_id}", reason.strip())
+            self._apply("gate", payload)
+            self.revision += 1
+            self.sync(force=True)
+            return self.show_gate(gate_id)
+
     # ---- trips ----------------------------------------------------------------
 
     def coords(self, path):
@@ -322,6 +426,7 @@ class Service:
             self.trips[trip_id] = {"owner": user, "trip": trip, "status": "active", "position": None, "seq": -1,
                                    "heading_from": None, "off": 0, "arrived": trip.message == "already there"}
             self.store.add_trip(trip_id, user, self.clock().isoformat())
+            self._save(trip_id)
             self.revision += 1
             return self.state(user, trip_id)
 
@@ -355,6 +460,7 @@ class Service:
             trip = record["trip"]
             if gps_lost:
                 trip.lose_gps()
+                record.pop("recent", None)
             elif lat is None or lon is None:
                 raise Refused(422, "a location needs lat and lon")
             else:
@@ -372,6 +478,7 @@ class Service:
             self.revision += 1
             self.moves += 1
             record["moves"] = record.get("moves", 0) + 1
+            self._save(trip_id)
             return self.state(user, trip_id)
 
     def _place(self, record, xy):
@@ -391,32 +498,73 @@ class Service:
                 if travelled > LOOK_AHEAD_M:
                     break
             if best:
-                record["off"] = 0
+                record["off"], before = 0, trip.at
                 trip.locate(best[1], best[2])
+                heading = self._against(record, xy, before, best[2])
+                if heading is not None:  # still on the route's line, but going the other way along it
+                    if not self._face(record, xy, heading, strict=True):
+                        trip.hold(WRONG_WAY)
+                    record.update(arrived=False, recent=[])
+                    return True
                 last = best[1] == len(trip.route.path) - 1
                 record["arrived"] = last and best[2] >= net.edges[trip.route.path[-1]].length - ARRIVE_M
                 return True
             record["off"] += 1
             if record["off"] < 2:
                 return True  # one stray fix changes nothing
-        elif trip.driven and net.edges[trip.driven[-1]].line.distance(point) <= ON_ROUTE_M:
+        elif not trip.held and trip.driven and net.edges[trip.driven[-1]].line.distance(point) <= ON_ROUTE_M:
             trip.offset = max(trip.offset, net.edges[trip.driven[-1]].line.project(point))
             return True
         if previous is None or math.dist(previous, xy) < 5:
             return False
         heading = math.degrees(math.atan2(xy[0] - previous[0], xy[1] - previous[1])) % 360
-        choices = []
+        return self._face(record, xy, heading, strict=trip.held)
+
+    def _face(self, record, xy, heading, strict):
+        """Put the vehicle on the nearest road that runs the way it is going and plan from there. strict: that
+        road must be about as close as any road, so a one-way road driven backwards is not mistaken for another."""
+        trip, net = record["trip"], self.env.engine.router.net
+        choices, nearest = [], math.inf
         for i, offset, distance, _ in net.candidates(xy[0], xy[1], ON_ROUTE_M):
+            nearest = min(nearest, distance)
             angle = abs(net.edges[i].bearing(offset) - heading) % 360
             if min(angle, 360 - angle) <= 45 and i not in self.env.engine.router.unusable:
                 choices.append((distance, i, offset))
-        if not choices:
+        if not choices or (strict and min(choices)[0] > nearest + SAME_ROAD_M):
             return False
         _, edge, offset = min(choices)
-        trip.driven, trip.offset, record["off"] = [edge], offset, 0
-        if trip.route:
-            trip._announce(trip._replan())
+        record["off"] = 0
+        if trip.route or trip.held:
+            trip.place(edge, offset)
+        else:
+            trip.driven, trip.offset = [edge], offset
         return True
+
+    def _against(self, record, xy, before, along):
+        """The heading of travel if several positions say the vehicle is going against its route, else None.
+        Each position in the later half of a stretch is compared with one in the earlier half, so GPS noise
+        that moves one or two of them does not count."""
+        trip, net, rules = record["trip"], self.env.engine.router.net, self.env.engine.cfg["wrong_way"]
+        path, at = trip.route.path, trip.at
+        turned = any(turn(net.edges[b].bearing(0), net.edges[a].bearing(net.edges[a].length)) > 90
+                     for a, b in zip(path[before:at], path[before + 1:at + 1]))
+        if record.get("version") != trip.version or turned:  # earlier positions were judged against another way
+            record.update(version=trip.version, recent=[])
+        recent = record.setdefault("recent", [])
+        if not recent or math.dist(recent[-1], xy) >= 1:
+            recent.append(xy)
+        del recent[:-rules["max_fixes"]]
+        bearing = net.edges[path[at]].bearing(along)  # the road's direction where the vehicle is now
+        ahead = (math.sin(math.radians(bearing)), math.cos(math.radians(bearing)))
+        for n in range(rules["min_fixes"], len(recent) + 1, 2):
+            half = n // 2
+            moves = [(b[0] - a[0], b[1] - a[1]) for a, b in zip(recent[-n:-half], recent[-half:])]
+            east, north = sum(m[0] for m in moves) / half, sum(m[1] for m in moves) / half
+            moved = math.hypot(east, north)
+            if moved >= rules["moved_m"] and all(m[0] * ahead[0] + m[1] * ahead[1] < 0 for m in moves) \
+                    and (east * ahead[0] + north * ahead[1]) / moved <= math.cos(math.radians(rules["angle_deg"])):
+                return math.degrees(math.atan2(east, north)) % 360
+        return None
 
     def detour(self, user, trip_id, offer_id, accept):
         with self.lock:
@@ -428,6 +576,7 @@ class Service:
             if not done:
                 raise Refused(409, "that offer is no longer open")
             self.revision += 1
+            self._save(trip_id)
             return self.state(user, trip_id)
 
     def state(self, user, trip_id):
@@ -437,7 +586,8 @@ class Service:
             self.sync()
             out = {"id": trip_id, "status": record["status"], "position": record["position"], "route": None,
                    "message": "trip ended", "gps_ok": True, "arrived": record["arrived"], "offer": None,
-                   "alerts": [], "next_turn": None, "label": ETA_LABEL, "revision": self.revision, "closed": []}
+                   "alerts": [], "next_turn": None, "label": ETA_LABEL, "revision": self.revision, "closed": [],
+                   "gates": []}
             if record["status"] != "active":
                 return out
             trip, engine = record["trip"], self.env.engine
@@ -456,17 +606,20 @@ class Service:
                 if trip.version > 1:
                     out["alerts"].append({"id": f"route-{trip.version}", "kind": "route_changed",
                                           "version": trip.version})
-                notes = [n for n in trip.route.warnings if "gate" in n]
-                out["alerts"] += [{"id": f"gate-{trip.version}-{k}", "kind": "gate", "text": n}
-                                  for k, n in enumerate(notes)]
+                out["gates"] = [self._gate(engine.gates[g]) for g in trip.gates_to_pass()]
+                if out["gates"]:
+                    out["alerts"].append({"id": f"gate-{trip.version}", "kind": "gate"})
                 out["alerts"] += self._warnings(path, offset)
                 if trip.offer:
                     plan = trip.offer["plan"]
                     out["offer"] = {"id": trip.offer["id"], "saving_s": round(trip.offer["saving_s"]),
-                                    "eta_s": round(plan.eta_s), "coords": self.coords(plan.path)}
+                                    "eta_s": round(plan.eta_s), "coords": self.coords(plan.path),
+                                    "gates": [self._gate(engine.gates[g]) for g in plan.gates]}
                     out["alerts"].append({"id": f"offer-{trip.offer['id']}", "kind": "offer"})
             elif not record["arrived"]:
                 lost = {} if trip.gps_ok else {"withdrawn": True}  # a route was taken away while the position is unknown
+                if trip.held and trip.message == WRONG_WAY:
+                    lost = {"wrong_way": True}
                 out["alerts"].append({"id": f"noroute-{trip.version}", "kind": "no_route", **lost})
             return out
 

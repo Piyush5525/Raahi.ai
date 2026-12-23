@@ -58,6 +58,7 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
   const [error, setError] = useState("");
   const [offline, setOffline] = useState(false);
   const [gpsLost, setGpsLost] = useState(false);
+  const [backwards, setBackwards] = useState(false); // the SIMULATED vehicle driving against its route
   const [notice, setNotice] = useState("");
   const [shown, setShown] = useState(""); // the trip and route version the navigation map has drawn
   const [loadFailed, setLoadFailed] = useState(false);
@@ -65,6 +66,7 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
   const current = useRef<Trip>(null); // the newest picture accepted
   const position = useRef<LatLon | null>(null);
   const travelled = useRef(0);
+  const driven = useRef<LatLon[] | null>(null); // the last route, to move along if the server takes it away
   const sequence = useRef(Date.now());
 
   /** Take a picture from the server, unless it is older than what is already on screen. */
@@ -159,10 +161,13 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
       const now = current.current;
       if (busy || !now || now.status !== "active") return;
       const route = now.route;
-      if (route && screen !== "report") { // the vehicle stands still while a report is written
-        const pace = (route.metres / Math.max(route.eta_s, 1)) * prefs.speed * (STEP_MS / 1000);
-        travelled.current = Math.min(travelled.current + pace, pathLength(route.coords));
-        position.current = along(route.coords, travelled.current);
+      if (route) driven.current = route.coords;
+      const path = route?.coords ?? (now.alerts.some((a: any) => a.wrong_way) ? driven.current : null);
+      if (path && screen !== "report") { // the vehicle stands still while a report is written
+        const speed = route ? route.metres / Math.max(route.eta_s, 1) : 8;
+        const pace = speed * prefs.speed * (STEP_MS / 1000) * (backwards ? -1 : 1);
+        travelled.current = Math.max(0, Math.min(travelled.current + pace, pathLength(path)));
+        position.current = along(path, travelled.current);
       }
       const at = position.current;
       busy = true;
@@ -180,7 +185,8 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
       }
     }, STEP_MS);
     return () => clearInterval(timer);
-  }, [navigating, screen, gpsLost, prefs.speed, token]);
+  }, [navigating, screen, gpsLost, backwards, prefs.speed, token]);
+  useEffect(() => { if (trip?.route) setBackwards(false); }, [trip?.route?.version]); // a new route: drive it
 
   useEffect(() => {
     if (trip?.arrived && trip.status === "active") finish(true);
@@ -189,7 +195,7 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
   // ---- speaking: each alert once, a new route only when the map shows it -----
   const sentence = useCallback((a: any) => {
     if (a.kind === "route_changed") return t.routeChanged;
-    if (a.kind === "no_route") return a.withdrawn ? t.withdrawn : t.noRoute;
+    if (a.kind === "no_route") return a.wrong_way ? t.wrongWay : a.withdrawn ? t.withdrawn : t.noRoute;
     if (a.kind === "warning") return `${t.warning}: ${a.road || t.unnamed}.`;
     if (a.kind === "partial") return `${t.partialAhead}: ${a.road || t.unnamed}.`;
     if (a.kind === "gate") return `${t.gate}.`;
@@ -242,6 +248,8 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
       travelled.current = 0;
       setGoal(hospital);
       setGpsLost(false);
+      setBackwards(false);
+      driven.current = null;
       setTrip(made);
       sessionStorage.setItem("raahi.trip", JSON.stringify({ id: made.id, goal: hospital }));
       setScreen("preview");
@@ -284,7 +292,10 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
   const dots: Dot[] = [
     ...(position.current ? [{ at: position.current, kind: "ambulance" as const, label: t.simulated }] : []),
     ...(goal ? [{ at: [goal.lat, goal.lon] as LatLon, kind: "goal" as const, label: goal.name }] : []),
+    ...(trip?.gates ?? []).map((g: any) => ({ at: [g.lat, g.lon] as LatLon, kind: "gate" as const, label: `${t.gate}: ${g.road}` })),
   ];
+  const named = [...new Set<string>((trip?.gates ?? []).map((g: any) => g.road))].filter((r) => r !== "unnamed road");
+  const gateRoads = `${t.gateCount}: ${(trip?.gates ?? []).length}${named.length ? ` (${named.join(", ")})` : ""}.`;
   const map = (
     <MapView roads={roads} lines={lines} dots={dots} night={night} label={t.preview}
       fit={route ? { key: `${trip.id}:${route.version}`, coords: route.coords } : undefined}
@@ -309,12 +320,12 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
         {screen === "preview" && trip && (
           <>
             <h2>{t.preview}: {goal?.name}</h2>
+            {trip.alerts.map((a: any) => <p key={a.id} data-testid={`alert-${a.kind}`} className="banner warn">{sentence(a)}{a.kind === "gate" && ` ${gateRoads}`}</p>)}
             {map}
             {route ? <Figures t={t} route={route} /> : <p className="banner bad" role="alert">{t.noRoute}</p>}
             {trip.message === "already there" && <p className="banner info">{t.arrived}</p>}
             {route && <p className="muted">{t.sources}: {Object.entries(route.shares as Record<string, number>).map(([k, v]) =>
               `${{ a: t.srcA, b: t.srcB, c: t.srcC, d: t.srcD }[k[0] as "a"]} ${Math.round(v * 100)}%`).join(", ")}. {info && `Bus data: ${info.bus_data_until}.`}</p>}
-            {trip.alerts.map((a: any) => <p key={a.id} className="banner warn">{sentence(a)}</p>)}
             <div className="row">
               <button onClick={() => finish(false)}>{t.cancel}</button>
               <button className="primary" disabled={!route} onClick={() => {
@@ -336,12 +347,14 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
                 <p key={a.id} data-testid={`alert-${a.withdrawn ? "withdrawn" : a.kind}`}
                   className={`banner ${a.kind === "no_route" ? "bad" : a.kind === "route_changed" ? "info" : "warn"}`}>
                   {a.kind === "warning" && <Badge tone="uncertain" text="?" />} {a.kind === "partial" && <Badge tone="partial" text="!" />} {sentence(a)}
+                  {a.kind === "gate" && ` ${gateRoads}`}
                 </p>
               ))}
             </div>
             {trip.offer && (
               <div className="banner info" data-testid="offer" role="alertdialog" aria-label={t.accept}>
                 <p>{t.offer.replace("{min}", String(Math.round(trip.offer.saving_s / 60)))}</p>
+                {trip.offer.gates?.length > 0 && <p>{t.gate}.</p>}
                 <div className="row">
                   <button className="primary" onClick={() => answer(true)}>{t.accept}</button>
                   <button onClick={() => answer(false)}>{t.reject}</button>
@@ -359,6 +372,7 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
               <button className="danger" onClick={() => finish(false)}>{t.end}</button>
             </div>
             <button onClick={() => setGpsLost(!gpsLost)}>{gpsLost ? t.gpsOn : t.gpsOff}</button>
+            <button onClick={() => setBackwards(!backwards)} aria-pressed={backwards}>{backwards ? t.simRight : t.simWrong}</button>
           </>
         )}
 

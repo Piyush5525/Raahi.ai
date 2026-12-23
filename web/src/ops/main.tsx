@@ -8,6 +8,10 @@ import { Badge, Login, Tone } from "../shared/ui";
 const POLL_MS = 2000, STALE_MS = 10000, KEY = "raahi.ops";
 
 type Incident = any;
+type Gate = any;
+const gateState = (g: Gate): { tone: Tone; text: string } =>
+  g.mark === "locked" ? { tone: "closed", text: "Locked" } : g.mark === "open" ? { tone: "open", text: "Open" }
+    : { tone: "uncertain", text: "Not checked" };
 type Action = "request_evidence" | "open" | "partial" | "closed" | "uncertain" | "reopen";
 const ACTIONS: { id: Action; label: string; says: string }[] = [
   { id: "request_evidence", label: "Request evidence", says: "Mark that more evidence is needed. Nothing changes for drivers." },
@@ -65,6 +69,12 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
   const [tab, setTab] = useState<"queue" | "map" | "evidence">("queue");
   const [confirm, setConfirm] = useState<{ action: Action; incident: Incident } | null>(null);
   const [notice, setNotice] = useState("");
+  const [gates, setGates] = useState<Gate[]>([]);
+  const [search, setSearch] = useState("");
+  const [gate, setGate] = useState<Gate | null>(null); // the gate shown on the map
+  const [marking, setMarking] = useState<{ state: "open" | "locked"; gate: Gate } | null>(null);
+  const query = useRef("");
+  query.current = search;
   const asked = useRef(0), answered = useRef(0); // a slow old answer must not replace a newer one
   const chosen = useRef<string | null>(null);
   chosen.current = selected;
@@ -75,9 +85,11 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
       const list = (await api("/incidents", session.token)).incidents as Incident[];
       const id = chosen.current;
       const full = id ? await api(`/incidents/${encodeURIComponent(id)}`, session.token) : null;
+      const found = (await api(`/gates?q=${encodeURIComponent(query.current)}`, session.token)).gates as Gate[];
       if (turn < answered.current) return;
       answered.current = turn;
       setIncidents(list);
+      setGates(found);
       if (id && chosen.current === id) setDetail(full);
       setFresh(Date.now());
       setError("");
@@ -98,13 +110,17 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
     api("/map/roads", session.token).then(setRoads).catch(() => setError("The road map could not be loaded."));
   }, [session.token, fresh > 0 && !roads]);
   useEffect(() => { setDetail(null); load(); }, [selected]);
+  useEffect(() => { load(); }, [search]);
 
   const stale = now - fresh > STALE_MS;
   const lines: Line[] = (detail?.segments ?? []).map((s: any) => ({
     coords: s.coords,
     kind: detail.road_state === "closed" ? "closed" : detail.road_state === "partial" ? "partial" : "uncertain",
   }));
-  const dots: Dot[] = (incidents ?? []).map((i) => ({ at: [i.lat, i.lon] as LatLon, kind: "report", label: `${i.type} on ${i.road}: ${state(i).text}` }));
+  const dots: Dot[] = [
+    ...(incidents ?? []).map((i) => ({ at: [i.lat, i.lon] as LatLon, kind: "report" as const, label: `${i.type} on ${i.road}: ${state(i).text}` })),
+    ...gates.map((g) => ({ at: [g.lat, g.lon] as LatLon, kind: "gate" as const, label: `Gate on ${g.road}: ${gateState(g).text}` })),
+  ];
 
   return (
     <div className="ops">
@@ -142,10 +158,29 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
               </li>
             ))}
           </ul>
+          <h2>Gates</h2>
+          <p className="muted">A mapped gate is not known to be open. Listed: gates on active routes and marked gates.</p>
+          <label>Find a gate by road name<input type="search" value={search} onChange={(e) => setSearch(e.target.value)} name="gate-search" /></label>
+          {gates.length === 0 && <p className="muted">{search ? "No gate on a road of that name." : "None to show."}</p>}
+          <ul className="plain">
+            {gates.map((g) => (
+              <li key={g.id} className="card" data-testid="gate" data-gate={g.id} aria-current={gate?.id === g.id}>
+                <Badge {...gateState(g)} /> <b>Gate on {g.road}</b><br />
+                <span className="muted">{g.restricted ? "tagged private or no access · " : ""}{g.tagged_locked ? "tagged locked · " : ""}{g.on_route ? "on an active route" : "not on an active route"} · map ID {g.id}</span>
+                {g.audit.length > 0 && <><br /><span className="muted">{g.audit.at(-1).actor}: {g.audit.at(-1).reason}</span></>}
+                <div className="row">
+                  <button onClick={() => { setGate(g); setSelected(null); setTab("map"); }}>Show on map</button>
+                  <button className="primary" disabled={g.mark === "open"} onClick={() => { setNotice(""); setMarking({ state: "open", gate: g }); }}>Mark open</button>
+                  <button className="danger" disabled={g.mark === "locked"} onClick={() => { setNotice(""); setMarking({ state: "locked", gate: g }); }}>Mark locked</button>
+                </div>
+              </li>
+            ))}
+          </ul>
         </section>
         <section className={`map-col ${tab === "map" ? "shown" : ""}`} aria-label="Map">
           <MapView roads={roads} lines={lines} dots={dots} night={night} label="Map of reported places"
-            fit={detail?.segments?.length ? { key: detail.id, coords: detail.segments.flatMap((s: any) => s.coords) } : undefined} />
+            fit={detail?.segments?.length ? { key: detail.id, coords: detail.segments.flatMap((s: any) => s.coords) }
+              : gate && !selected ? { key: gate.id, coords: [[gate.lat, gate.lon]] } : undefined} />
         </section>
         <section className={tab === "evidence" ? "shown" : ""} aria-label="Evidence">
           <h2>Evidence</h2>
@@ -157,6 +192,10 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
       {confirm && (
         <Confirm {...confirm} token={session.token}
           onClose={(message) => { setConfirm(null); if (message) setNotice(message); load(); }} />
+      )}
+      {marking && (
+        <ConfirmGate {...marking} token={session.token}
+          onClose={(message) => { setMarking(null); if (message) setNotice(message); load(); }} />
       )}
     </div>
   );
@@ -241,6 +280,43 @@ function Confirm({ action, incident, token, onClose }: { action: Action; inciden
         <dt>Direction</dt><dd data-testid="confirm-direction">{headings(incident)}</dd>
         <dt>Segments affected</dt><dd>{incident.segments.length}</dd>
       </dl>
+      <label>Reason (required, recorded)<textarea rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></label>
+      {error && <p role="alert" className="error">{error}</p>}
+      <div className="row">
+        <button onClick={() => onClose()}>Cancel</button>
+        <button className="primary" disabled={busy || reason.trim().length < 3} onClick={publish}>Publish</button>
+      </div>
+    </dialog>
+  );
+}
+
+function ConfirmGate({ state, gate, token, onClose }: { state: "open" | "locked"; gate: Gate; token: string; onClose: (m?: string) => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  const label = state === "open" ? "open" : "locked";
+
+  async function publish() {
+    setBusy(true);
+    try {
+      await api(`/gates/${encodeURIComponent(gate.id)}/status`, token, { state, reason, expected_version: gate.version });
+      onClose(`Published: gate on ${gate.road} is ${label}.`);
+    } catch (x) {
+      const e = x as ApiError;
+      if (e.status === 409) onClose("Not published: this gate changed while you were deciding. Look at it again.");
+      else setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <dialog ref={dialog} onCancel={() => onClose()} aria-labelledby="gate-title">
+      <h2 id="gate-title">Mark gate {label}?</h2>
+      <p>{state === "open" ? "Routes may use this gate without a warning." : "No route will pass this gate until it is marked open."}</p>
+      <dl><dt>Road</dt><dd data-testid="confirm-road">{gate.road}</dd></dl>
       <label>Reason (required, recorded)<textarea rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></label>
       {error && <p role="alert" className="error">{error}</p>}
       <div className="row">

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 import yaml
+from shapely.geometry import Point
 
 from eta_network import turn
 
@@ -40,6 +41,17 @@ class Update:
     edges: tuple
     why: str = ""
     offsets: tuple = ()  # optional metres along each edge where the obstruction is
+
+
+@dataclass(frozen=True)
+class Gate:
+    """A mapped gate. restricted: tagged private or no access, so only for trips that start or end behind it."""
+    gate_id: str
+    xy: tuple
+    edges: tuple  # the directed edges that pass through it
+    restricted: bool = False
+    locked_tag: bool = False  # OpenStreetMap says locked=yes
+    road: str = ""
 
 
 class Board:
@@ -88,6 +100,7 @@ class Plan:
     warnings: list = field(default_factory=list)
     alternatives: list = field(default_factory=list)
     label: str = ETA_LABEL
+    gates: list = field(default_factory=list)  # ids of gates still ahead that nobody has marked open
 
 
 class Router:
@@ -174,6 +187,69 @@ class Engine:
         self.board = Board()
         self.places = self._main_nodes()
         self.place_xy = np.array([router.node_xy[n] for n in self.places])
+        self.marks = {}  # gate id -> "open" or "locked", as an operator said
+        self.set_gates(())
+
+    # ---- gates -------------------------------------------------------------
+
+    def set_gates(self, gates):
+        self.gates = {g.gate_id: g for g in gates}
+        self.gates_on = {}  # edge -> gates it passes
+        for g in gates:
+            for i in g.edges:
+                self.gates_on.setdefault(i, []).append(g)
+        self._enclosed = {}
+
+    def _behind(self, restricted_only):
+        """node -> gates, for places that cannot be both reached and left without passing one of them."""
+        if restricted_only not in self._enclosed:
+            import networkx as nx
+
+            chosen = [g for g in self.gates.values() if g.restricted or not restricted_only]
+            barred = {i for g in chosen for i in g.edges}
+            net, unusable = self.router.net, self.router.unusable
+            whole = nx.DiGraph((e.u, e.v) for i, e in enumerate(net.edges) if i not in unusable)
+            rest = nx.DiGraph((e.u, e.v) for i, e in enumerate(net.edges) if i not in unusable and i not in barred)
+            main = max(nx.strongly_connected_components(rest), key=len) if len(rest) else set()
+            out = {}
+            for area in nx.weakly_connected_components(whole.subgraph(set(whole) - main)):
+                bordering = {g.gate_id for g in chosen
+                             if any(net.edges[i].u in area or net.edges[i].v in area for i in g.edges)}
+                out.update({node: bordering for node in area})
+            self._enclosed[restricted_only] = out
+        return self._enclosed[restricted_only]
+
+    def _closed_gates(self, ends):
+        """(gates that must not be passed, gates better avoided) for a trip between these nodes."""
+        inside = lambda behind: set().union(*(behind.get(n, set()) for n in ends))
+        private_ok, plain_ok = inside(self._behind(True)), inside(self._behind(False))
+        barred, avoid = set(), set()
+        for gate_id, g in self.gates.items():
+            mark = self.marks.get(gate_id)
+            if mark == "locked" or (mark != "open" and g.restricted and gate_id not in private_ok):
+                barred.add(gate_id)
+            elif mark != "open" and gate_id not in plain_ok:
+                avoid.add(gate_id)
+        return barred, avoid
+
+    def gates_ahead(self, path, offset=0.0):
+        """Gates still to be passed on a path, in driving order."""
+        out = []
+        for n, i in enumerate(path):
+            for g in self.gates_on.get(i, ()):
+                passed = n == 0 and offset > 0 and self.router.net.edges[i].line.project(Point(g.xy)) <= offset
+                if not passed and g.gate_id not in out:
+                    out.append(g.gate_id)
+        return out
+
+    def blocked(self, path, offset, state, ends, driving):
+        """True if what lies ahead on a path may not be driven: a verified closure or a gate."""
+        barred = self._closed_gates(ends)[0]
+        for n, i in enumerate(path):
+            status, where, _ = state.get(i, (CLEAR, None, ""))
+            if status == CLOSED and not (n == 0 and driving and where is not None and where <= offset):
+                return True
+        return bool(barred & set(self.gates_ahead(path, offset)))
 
     def _main_nodes(self):
         """Nodes of the largest part of the map where every place can reach every other (ignoring closures)."""
@@ -201,7 +277,7 @@ class Engine:
                 out[i] = self.router.seconds(i, factor if status == PARTIAL else 1.0)
         return out
 
-    def _starts(self, origin, on, costs, state):
+    def _starts(self, origin, on, costs, state, barred=frozenset()):
         """Where the search begins: at a node, or part way along the edge being driven."""
         if on is None:
             return [(costs[i], i, self.router.state_after((i,))) for i in self.router.net.out.get(origin, ())
@@ -210,22 +286,42 @@ class Engine:
         status, where, _ = state.get(edge, (CLEAR, None, ""))
         if status == CLOSED and (where is None or where > offset):
             return []  # the closure is ahead on this very road, and there is no legal way off before it
+        if barred & set(self.gates_ahead([edge], offset)):
+            return []  # a gate that may not be passed is ahead on this very road
         length = self.router.net.edges[edge].length
         factor = self.cfg["status"]["partial_speed_factor"] if status == PARTIAL else 1.0
         rest = self.router.seconds(edge, factor) * max(length - offset, 0.0) / length
         return [(rest, edge, self.router.state_after((*history, edge)))]
 
     def route(self, goal, origin=None, on=None, alternatives=True, use_heuristic=True):
-        """goal, origin: road nodes. on: (edge, metres along it, edges driven before it) for a moving vehicle."""
-        state = self.board.state()
-        costs = self.costs(state)
-        starts = self._starts(origin, on, costs, state)
-        found = self.router.search(starts, goal, costs, use_heuristic) if starts else None
+        """goal, origin: road nodes. on: (edge, metres along it, edges driven before it) for a moving vehicle.
+        A gate nobody has marked open is avoided when that costs no more than gates.max_added_s."""
         if on is None and origin == goal:
             return Plan(True, "already there", shares={})
+        state = self.board.state()
+        barred, avoid = self._closed_gates([n for n in (origin, goal) if n is not None])
+        offset = on[1] if on else 0.0
+        costs = {i: c for i, c in self.costs(state).items()
+                 if not any(g.gate_id in barred for g in self.gates_on.get(i, ()))}
+        starts = self._starts(origin, on, costs, state, barred)
+        found = self.router.search(starts, goal, costs, use_heuristic) if starts else None
         if found is None:
             return Plan(False, NO_ROUTE)
-        plan = self.describe(found[1], on[1] if on else 0.0, state)
+        here = set(self.gates_ahead([on[0]], offset)) if on else set()  # on this road: cannot be avoided
+        passes, tried = set(self.gates_ahead(found[1], offset)), None
+        unmarked = {g for g in self.gates if self.marks.get(g) != "open"} - barred
+        for shun in (unmarked - here, avoid - here):  # first no gate at all, else none that could be left out
+            if not passes & shun or shun == tried:
+                continue
+            tried = shun
+            free = {i: c for i, c in costs.items() if not any(g.gate_id in shun for g in self.gates_on.get(i, ()))}
+            free_starts = self._starts(origin, on, free, state, barred)
+            other = self.router.search(free_starts, goal, free, use_heuristic) if free_starts else None
+            if other and not shun & set(self.gates_ahead(other[1], offset)) \
+                    and other[0] - found[0] <= self.cfg["gates"]["max_added_s"]:
+                found, costs, starts = other, free, free_starts
+                break
+        plan = self.describe(found[1], offset, state)
         if alternatives:
             plan.alternatives = self._alternatives(starts, goal, costs, state, plan)
         return plan
@@ -275,6 +371,11 @@ class Engine:
             if note and note not in out:
                 out.append(note)
             status, where, why = state.get(i, (CLEAR, None, ""))
+            for gate_id in self.gates_ahead([i], offset if n == 0 else 0.0):
+                if self.marks.get(gate_id) != "open":
+                    text = self.gate_warning(self.gates[gate_id])
+                    if text not in out:
+                        out.append(text)
             if status in (WARNING, PARTIAL) and not (n == 0 and where is not None and where <= offset):
                 text = f"{'partly blocked' if status == PARTIAL else 'unconfirmed report'} on " \
                        f"{self.router.net.edges[i].name or 'an unnamed road'}: {why}".rstrip(": ")
@@ -282,12 +383,18 @@ class Engine:
                     out.append(text)
         return out
 
+    def gate_warning(self, g):
+        kind = "a gate tagged private or no access" if g.restricted else "a mapped gate"
+        locked = "tagged locked" if g.locked_tag else "may be locked"
+        return f"passes {kind} on {g.road or 'an unnamed road'} ({locked})"
+
     def describe(self, path, offset, state):
         eta, low, high, metres = self.time_of(path, offset, state)
         total = sum(metres.values())
         return Plan(True, "route found", path=path, start_offset=offset, metres=total, eta_s=eta, eta_low_s=low,
                     eta_high_s=high, shares={k: v / total for k, v in sorted(metres.items())} if total else {},
-                    turns=self.turns(path, offset), warnings=self.warnings_on(path, offset, state))
+                    turns=self.turns(path, offset), warnings=self.warnings_on(path, offset, state),
+                    gates=[g for g in self.gates_ahead(path, offset) if self.marks.get(g) != "open"])
 
     def turns(self, path, offset=0.0):
         """Turn instructions with the metres from the start of the route."""
@@ -319,6 +426,7 @@ class Trip:
         self.engine, self.version, self.gps_ok, self.offered = engine, 0, True, 0
         self.auto_detour, self.offer, self.offers, self.rejected = auto_detour, None, 0, []
         self.driven, self.offset, self.route, self.at = [], 0.0, None, 0  # at: place of the current edge in route
+        self.held, self.message = False, ""  # held: no route until the vehicle is placed on a road again
         self.origin, self.goal = engine.snap(origin_xy), engine.snap(goal_xy)
         if self.origin is None or self.goal is None:
             self.message = NOT_SUPPORTED
@@ -332,6 +440,46 @@ class Trip:
         self.route = plan if plan.ok and plan.path else None
         self.at = 0
         self.message = f"route version {self.version}" if self.route else plan.message
+
+    def hold(self, message):
+        """Take the route away and keep it away until place(): where to plan from is not known."""
+        self._announce(Plan(False, message))
+        self.held = True
+
+    def place(self, edge, offset):
+        """The vehicle is known to be here, heading along this edge: plan from there."""
+        self.driven, self.offset, self.held = [edge], offset, False
+        self._announce(self._replan())
+
+    def snapshot(self):
+        """Everything needed to carry on after a restart, as plain JSON types."""
+        kept = lambda plan: None if plan is None else {"path": plan.path, "offset": plan.start_offset}
+        return {**{k: getattr(self, k) for k in ("version", "gps_ok", "offered", "auto_detour", "offers", "driven",
+                                                 "offset", "at", "origin", "goal", "message", "held")},
+                "rejected": [sorted(r) for r in self.rejected], "route": kept(self.route),
+                "offer": None if not self.offer else {"id": self.offer["id"], "saving_s": self.offer["saving_s"],
+                                                      **kept(self.offer["plan"])}}
+
+    @classmethod
+    def restore(cls, engine, data):
+        """A trip as it was. Call check() before giving any guidance from it."""
+        trip = cls.__new__(cls)
+        trip.engine = engine
+        for k in ("version", "gps_ok", "offered", "auto_detour", "offers", "driven", "offset", "at", "origin",
+                  "goal", "message", "held"):
+            setattr(trip, k, data[k])
+        trip.rejected = [set(r) for r in data["rejected"]]
+        state = engine.board.state()
+        again = lambda kept: engine.describe(kept["path"], kept["offset"], state)
+        trip.route = again(data["route"]) if data["route"] else None
+        trip.offer = None if not data["offer"] else {"id": data["offer"]["id"], "saving_s": data["offer"]["saving_s"],
+                                                     "plan": again(data["offer"])}
+        return trip
+
+    def gates_to_pass(self):
+        """Gates still ahead of the vehicle that nobody has marked open."""
+        path, offset = self.ahead()
+        return [g for g in self.engine.gates_ahead(path, offset) if self.engine.marks.get(g) != "open"]
 
     def _on(self):
         """Where the ambulance is, for a new search."""
@@ -381,6 +529,8 @@ class Trip:
     def regain_gps(self, edge=None, offset=0.0):
         """GPS is back, optionally with the edge the vehicle is now known to be on."""
         self.gps_ok = True
+        if self.held:
+            return
         if edge is not None:
             if not self.driven or self.driven[-1] != edge:
                 self.driven.append(edge)
@@ -398,7 +548,7 @@ class Trip:
     def check(self):
         """Look again at what lies ahead. A verified closure acts at once; anything optional must save enough,
         twice in a row."""
-        if self.goal is None or self.origin is None:
+        if self.goal is None or self.origin is None or self.held:
             return
         state = self.engine.board.state()
         if self.route is None:
@@ -410,9 +560,7 @@ class Trip:
         path, offset = self.ahead()
         closed = {e for e, s in state.items() if s[0] == CLOSED}
         self.route.alternatives = [a for a in self.route.alternatives if not closed & set(a.path)]
-        blocked = [i for n, i in enumerate(path) if state.get(i, (CLEAR,))[0] == CLOSED
-                   and not (n == 0 and self.driven and state[i][1] is not None and state[i][1] <= offset)]
-        if blocked:
+        if self.engine.blocked(path, offset, state, [self.origin, self.goal], bool(self.driven)):
             if not self.gps_ok:  # where the ambulance is now is unknown: withdraw rather than guess
                 self._announce(type(self.route)(False, "position unknown and a closure is on the route: route "
                                                        "withdrawn until GPS returns"))

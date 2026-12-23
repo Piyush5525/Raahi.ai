@@ -22,6 +22,50 @@ def breaks_a_rule(router, path):
                and a.v not in router.dead_ends for p, q in zip(path, path[1:]))
 
 
+def gate_section(pilot, engine, pairs):
+    """The same trips with gates treated as before (open road) and by the gate rules."""
+    through = lambda plan: {g.gate_id for g in pilot.gate_list if set(g.edges) & set(plan.path)}
+    private = {g.gate_id for g in pilot.gate_list if g.restricted}
+    engine.set_gates(())
+    before = [engine.route(b, origin=a, alternatives=False) for a, b in pairs]
+    engine.set_gates(pilot.gate_list)
+    after = [engine.route(b, origin=a, alternatives=False) for a, b in pairs]
+    both = [(pair, x, y) for pair, x, y in zip(pairs, before, after) if x.ok and y.ok]
+    gated_before = [x for x in before if x.ok and through(x)]
+    cleared = sum(not through(y) for _, x, y in both if through(x))
+    added = [y.eta_s - x.eta_s for _, x, y in both if y.path != x.path]
+    misused = 0
+    for (a, b), x, y in both:
+        allowed = set().union(*(engine._behind(True).get(n, set()) for n in (a, b)))
+        misused += bool(through(y) & private - allowed)
+    limit = engine.cfg["gates"]["max_added_s"]
+    engine.marks = {g.gate_id: "locked" for g in pilot.gate_list}
+    none_free = slower = 0
+    for (a, b), y in zip(pairs, after):
+        if y.ok and through(y):
+            free = engine.route(b, origin=a, alternatives=False)
+            none_free += not free.ok
+            slower += free.ok and free.eta_s - y.eta_s > limit
+    engine.marks = {}
+    spread = "none" if not added else (f"median {np.median(added):.0f} s, 95th percentile "
+                                       f"{np.quantile(added, .95):.0f} s, largest {max(added):.0f} s")
+    return ["## Gates", "",
+            f"- gate points on the routing map: {len(pilot.gate_list)}; tagged private or no access: {len(private)}; "
+            f"tagged locked: {sum(g.locked_tag for g in pilot.gate_list)}",
+            f"- routes passing a gate, before (gates treated as open): {len(gated_before)} of {sum(x.ok for x in before)}",
+            f"- routes passing a gate, after: {sum(y.ok and bool(through(y)) for y in after)} of {sum(y.ok for y in after)}",
+            f"- of the routes that passed a gate before, now gate-free: {cleared}",
+            f"- still passing a gate because no gate-free route exists: {none_free}; because the gate-free route "
+            f"adds more than {limit} s: {slower}",
+            f"- routes passing a private gate: before {sum(bool(through(x) & private) for x in before if x.ok)}, "
+            f"after {sum(bool(through(y) & private) for y in after if y.ok)} (only where the trip starts or ends inside)",
+            f"- private gates passed by a trip that neither starts nor ends inside: {misused}",
+            f"- trips that had a route before and have none now: {sum(x.ok and not y.ok for x, y in zip(before, after))}",
+            f"- routes that changed: {len(added)}; added time (estimate): {spread}",
+            f"- changed routes that add more than {limit} s (a private gate may not be used): "
+            f"{sum(a > limit for a in added)}", ""]
+
+
 def main():
     pilot = PilotMap()
     engine = pilot.engine()
@@ -76,9 +120,8 @@ def main():
              "## A* against Dijkstra", "",
              f"- routes found: {len(plans)}; no route: {none}",
              f"- cost mismatches: {mismatch} (largest difference {largest:.6f} s)",
-             f"- paths breaking a turn ban, one-way, U-turn or access rule: {broken}",
-             f"- routes passing a mapped gate that may be locked: "
-             f"{sum(any(i in pilot.notes for i in x.path) for _, _, x in plans)} of {len(plans)}", "",
+             f"- paths breaking a turn ban, one-way, U-turn or access rule: {broken}", "",
+             *gate_section(pilot, engine, pairs),
              "## Calculation time", "",
              f"- A*, one route: {q(astar)}", f"- Dijkstra, one route: {q(dijkstra)}",
              f"- full answer (route, turns, alternatives): {q(full)}",

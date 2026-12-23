@@ -49,6 +49,7 @@ header.bar button { background: transparent; border-color: currentColor; color: 
 .dot.ambulance { background: #12294a; color: #fff; }
 .dot.goal { background: #0b6b3a; color: #fff; border-radius: 8px; }
 .dot.report { background: #ffc233; color: #222; }
+.dot.gate { background: #fff; color: #8a5300; border-color: #8a5300; border-radius: 6px; width: 28px; height: 28px; }
 dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--text); max-width: min(28rem, 94vw); padding: 1rem; }
 dialog::backdrop { background: #0008; }
 .row { display: flex; gap: .5rem; flex-wrap: wrap; }

@@ -6,14 +6,17 @@ Demo accounts (driver, operator, operator2, authority) get random passwords, wri
 printed. Needs the map (roads.py, route_map.py fetch) and System 4 results (system4.py update).
 """
 import argparse
+import os
 import re
 import secrets
+from pathlib import Path
 
 import pandas as pd
 import yaml
 from fastapi import Depends
 from fastapi.staticfiles import StaticFiles
 
+import bus_recorder
 from api_app import create_app
 from api_service import Environment, Service
 from api_store import Store
@@ -22,7 +25,7 @@ from route_map import IST, PilotMap
 
 ENV = ROOT / ".env"
 DB = ROOT / "data" / "app" / "raahi.db"
-WEB = ROOT / "web" / "dist"
+WEB = Path(os.environ.get("RAAHI_WEB_DIST") or ROOT / "web" / "dist")  # the tests build into their own folder
 ACCOUNTS = {"driver": "driver", "operator": "operator", "operator2": "operator", "authority": "authority"}
 SPEED_REFRESH_S = 300
 ATTRIBUTION = "Road map (c) OpenStreetMap contributors, ODbL. Bus speeds: Delhi Transport Stack (Delhi Buses GTFS-RT)."
@@ -131,13 +134,14 @@ def main():
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--db", default=str(DB))
     args = parser.parse_args()
-    from pathlib import Path
 
     app, _ = build(Path(args.db))
     base = f"http://127.0.0.1:{args.port}"
     print(f"Driver app:         {base}/drive/   (user: driver)\n"
           f"Operator dashboard: {base}/ops/     (users: operator, operator2, authority)\n"
           f"Passwords are in .env (RAAHI_DEMO_PASSWORD_...). Stop with Ctrl+C.", flush=True)
+    recorder = bus_recorder.status().splitlines()
+    print("Bus recorder: " + " ".join(line for line in recorder[:2] if not line.startswith("last good")), flush=True)
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning", ws_max_size=16_384)
 
 

@@ -3,7 +3,7 @@ import asyncio
 import contextlib
 from datetime import datetime
 
-from fastapi import Depends, FastAPI, Header, Response, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, Header, Query, Response, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -54,6 +54,12 @@ class NewReport(Point):
 
 class Decision(Body):
     action: str = Field(pattern="^(request_evidence|open|partial|closed|close|uncertain|reopen)$")
+    reason: str = Field(max_length=300)
+    expected_version: int
+
+
+class GateMark(Body):
+    state: str = Field(pattern="^(open|locked)$")
     reason: str = Field(max_length=300)
     expected_version: int
 
@@ -184,6 +190,14 @@ def create_app(service, extra=None):
     @app.post("/incidents/{incident_id}/status")
     def status(incident_id: str, body: Decision, who=Depends(user)):
         return service.decide(*who, incident_id, body.action, body.reason, body.expected_version)
+
+    @app.get("/gates")
+    def gates(q: str = Query(default="", max_length=80), who=Depends(decider)):
+        return {"gates": service.list_gates(q)}
+
+    @app.post("/gates/{gate_id}/status")
+    def gate_status(gate_id: str, body: GateMark, who=Depends(user)):
+        return service.mark_gate(*who, gate_id, body.state, body.reason, body.expected_version)
 
     @app.get("/hospitals")
     def hospitals(who=Depends(user)):

@@ -26,6 +26,13 @@ alternatives:
   penalty: 1.5
   max_shared: 0.7           # share of its length on a better route; more than this is not a real alternative
   max_slower: 1.3
+gates:
+  max_added_s: 180          # ASSUMPTION: a gate nobody marked open is avoided if that adds no more than this
+wrong_way:                  # ASSUMPTION, chosen against simulated GPS noise, not measured on a vehicle
+  min_fixes: 12             # fewer positions than this are never judged
+  max_fixes: 30            # how far back to look
+  moved_m: 35              # the later half must be this far, on average, from the earlier half, against the route
+  angle_deg: 135            # "against": this far or more from the route's direction
 places:
   snap_m: 300               # a place further than this from a usable road is not supported
 turns:

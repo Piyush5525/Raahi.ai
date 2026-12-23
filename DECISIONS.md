@@ -10,12 +10,12 @@ Each is reversible. Newest at the bottom.
    closure blocks every candidate. Longer routes are accepted over driving through a closure.
 5. (M1) No U-turns except at dead ends, so a closure on the road being driven means "no legal route".
 6. (M1) Bollards, blocks, chains and no-access / military roads are never routed through. Gates are allowed with a
-   warning (ordinary OpenStreetMap routers also pass them). **Please check this one:** about half of routes pass one.
+   warning (ordinary OpenStreetMap routers also pass them). Replaced by the user's gate rule: see 25 to 28.
 7. (M1) Turn restrictions apply to the ambulance with no exceptions, including conditional ones at all times.
 8. (M1) ETA uses bus speed with likely bus-stop time taken out.
 9. (M2) Operator "partial" verifies the incident in System 5; "open" and "uncertain" are recorded by the backend only.
    A closure ignores all three: only "reopen" lifts it.
-10. (M2) An active trip does not survive a server restart; its track is deleted at start-up.
+10. (M2) An active trip does not survive a server restart; its track is deleted at start-up. Replaced: see 30.
 11. (M2) Bus speeds follow the real clock. Old data is not treated as "recent", so most roads use road-type medians.
 12. (M2) Demo passwords are appended to `.env` as RAAHI_DEMO_PASSWORD_*; no other line is read or changed.
 13. (M2) Installed in `.venv`: fastapi, uvicorn, httpx.
@@ -31,3 +31,19 @@ Each is reversible. Newest at the bottom.
 23. (M7) **For you:** browser scenario 11 was flaky: it cut the connection before the map had downloaded, then asked
     for a screenshot of the map. It failed once on a fresh clone. It now waits for the map before cutting. No expected
     result changed. The three runs of M5 were repeated afterwards.
+24. (Fix 1) The user approved the two changed tests (items 19 and 23).
+25. (Fix 1) A gate is "private or no access" if its most specific tag (motorcar, motor_vehicle, vehicle, access) says
+    no, private or military. `locked=yes` alone follows the ordinary-gate rule; its warning says "tagged locked".
+26. (Fix 1) "Starts or ends inside": the place cannot be both reached and left without passing a gate. A private gate
+    bordering that area is then allowed for the trip.
+27. (Fix 1) An operator's "open" also overrides a private tag. A mark can be changed, not removed.
+28. (Fix 1) The gate-free choice is made again from where the vehicle is each time a route is planned.
+29. (Fix 1) Wrong way: 12 to 30 positions, 35 m, 135 degrees (ASSUMPTION), tuned on SIMULATED noise. Against a
+    one-way road no route is given until the vehicle moves in a legal direction.
+30. (Fix 1) Active trips resume after a restart. One untouched for 12 hours is ended and its track deleted. If the
+    map itself changed, the trip waits for the vehicle to move before planning.
+31. (Fix 1) The browser tests can use screens built into `web/dist-test` (`RAAHI_WEB_DIST`), so that building does
+    not change a demo that is running.
+32. (Fix 1) The browser test helper now types the hospital name into the search box before choosing it. One new test
+    written this round had the wrong road lengths and passed before its fix; it was corrected and then failed as it
+    should. No earlier test or expected result changed.

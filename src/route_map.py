@@ -19,7 +19,7 @@ import system4
 from eta_network import ROOT, build_links, from_graphml, projector, turn
 from incidents import BEARING
 from roads import PILOT
-from route_engine import CFG, CLEAR, CLOSED, PARTIAL, WARNING, Engine, Router, Speed, Update
+from route_engine import CFG, CLEAR, CLOSED, PARTIAL, WARNING, Engine, Gate, Router, Speed, Update
 
 DATA = ROOT / "data" / "route"
 OUT = ROOT / "results" / "route"
@@ -65,6 +65,12 @@ def raw_map():
             elif element["type"] == "way":
                 ways[element["id"]] = element
     return nodes, ways
+
+
+def restricted(tags):
+    """Whether a gate's tags keep cars out. The most specific tag that is present decides."""
+    access = next((tags[k] for k in ("motorcar", "motor_vehicle", "vehicle", "access") if k in tags), None)
+    return access in CFG["no_access"]
 
 
 def banned_sequences(relations, shapes, ends, nodes, ways, into, out):
@@ -257,15 +263,23 @@ class PilotMap:
 
         stop = {key(n["lon"], n["lat"]) for n in nodes.values() if n.get("tags", {}).get("barrier") in CFG["barriers"]
                 and n.get("tags", {}).get("access") not in ("yes", "permissive")}
-        self.gates = {key(n["lon"], n["lat"]) for n in nodes.values()
+        gate_nodes = {key(n["lon"], n["lat"]): n for n in nodes.values()
                       if n.get("tags", {}).get("barrier") in ("gate", "lift_gate")}
+        self.gates = set(gate_nodes)
+        through = {}
+        for i, s in enumerate(shapes):
+            for point in set(s) & self.gates:
+                through.setdefault(point, []).append(i)
+        self.gate_list = [Gate(str(gate_nodes[p]["id"]), self.xy(p[1], p[0]), tuple(edges),
+                               restricted(gate_nodes[p].get("tags", {})), gate_nodes[p].get("tags", {}).get("locked") == "yes",
+                               next((self.network.edges[i].name for i in edges if self.network.edges[i].name), ""))
+                          for p, edges in sorted(through.items())]
         closed_ways = {w for w, d in ways.items() if any(d.get("tags", {}).get(t) in CFG["no_access"]
                                                          for t in ("access", "vehicle", "motor_vehicle"))}
         barrier = {i for i, s in enumerate(shapes) if stop & set(s)}
         private = {i for i, ids in enumerate(way_ids) if closed_ways & set(ids)}
         self.shapes = shapes
-        self.notes = {i: f"passes a mapped gate on {self.network.edges[i].name or 'an unnamed road'} that may be locked"
-                      for i, s in enumerate(shapes) if self.gates & set(s)}
+        self.notes = {}
 
         relations = json.loads((DATA / "restrictions.json").read_text(encoding="utf-8"))["elements"]
         self.banned, self.restriction_counts = banned_sequences(relations, shapes, ends, nodes, ways,
@@ -345,7 +359,9 @@ class PilotMap:
     def engine(self, now=None):
         now = self.latest_time() if now is None else now
         router = Router(self.network, self.speeds(now), self.banned, self.unusable, self.notes)
-        return Engine(router, centre=self.centre, radius_m=PILOT["radius_m"])
+        engine = Engine(router, centre=self.centre, radius_m=PILOT["radius_m"])
+        engine.set_gates(self.gate_list)
+        return engine
 
     def hospitals(self, engine):
         out = []

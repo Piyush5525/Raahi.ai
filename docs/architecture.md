@@ -33,9 +33,17 @@ One Python process on 127.0.0.1 serves the API and the two built web screens.
 ## Rules that never bend
 
 - A verified closure or a banned turn is never used, in that direction. Only "reopen" lifts a closure.
+- A mapped gate is not treated as open: private ones only for trips that start or end inside, others avoided when
+  that costs at most 3 minutes (ASSUMPTION), and a gate an operator marked locked is never passed.
+- A vehicle moving against its route, over several positions, gets a route for the way it is really going, or none.
 - Unverified reports never reroute.
 - Missing data never means a road is open.
 - ETAs are estimates, not validated for ambulances.
+
+## After a restart
+
+Events and gate marks are replayed, saved trips are reloaded, and every route is checked against closures and gates
+before the server answers. Alert ids are unchanged, so screens do not speak them again.
 
 ## Not connected
 

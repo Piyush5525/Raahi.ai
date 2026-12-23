@@ -21,8 +21,10 @@ This is a local demo, not a product. It has not been tested with ambulances, dri
 
 - 5 km around AIIMS only. Outside it: "not supported".
 - No U-turns except at dead ends, so a closure on the road being driven can mean "no legal route".
-- Gates are passed with a warning, and many routes pass one. This needs a decision.
-- A vehicle driving the wrong way within 40 m of its route is not noticed.
+- Many routes still pass a gate ([numbers](../results/route/bench_report.md)), mostly because no gate-free way exists.
+  A gate is only known to be locked if an operator says so. Gate tags come from OpenStreetMap.
+- Wrong way is judged from positions only, after at least 12 of them, and not below about 2 m/s. With very noisy GPS a
+  standing vehicle can still be judged wrong ([SIMULATED noise](../results/app/wrong_way_report.md)).
 - OpenStreetMap may be wrong or out of date.
 
 ## Reports
@@ -35,7 +37,7 @@ This is a local demo, not a product. It has not been tested with ambulances, dri
 - One process, one computer, `127.0.0.1` only, no HTTPS. Not for a network.
 - Built for a handful of trips. With 20 [simulated trips](../results/app/load_report.md), publishing a closure takes
   about 2 seconds, and position updates wait meanwhile.
-- An active trip does not survive a server restart.
+- After a restart, a trip resumes from its last saved position until a new one arrives.
 - Login lock-out is by name, so anyone on this computer can lock a name for a minute.
 - **The Hindi text and voice have not been checked by a person.** Voice depends on the browser having the voice.
 - Screens were tested in Microsoft Edge only, at 390 px and 1366 px wide. No screen reader was run.

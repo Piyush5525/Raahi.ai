@@ -7,7 +7,7 @@ setWorkerUrl(workerUrl);
 
 export type LatLon = [number, number];
 export type Line = { coords: LatLon[]; kind: "route" | "offer" | "closed" | "partial" | "uncertain" };
-export type Dot = { at: LatLon; kind: "ambulance" | "goal" | "report"; label: string };
+export type Dot = { at: LatLon; kind: "ambulance" | "goal" | "report" | "gate"; label: string };
 
 const lngLat = ([lat, lon]: LatLon): [number, number] => [lon, lat];
 const collection = (lines: Line[]) => ({
@@ -106,7 +106,7 @@ export default function MapView({ roads, lines, dots, fit, night, label, onPick,
     for (const d of dots) {
       const el = document.createElement("div");
       el.className = `dot ${d.kind}`;
-      el.textContent = d.kind === "goal" ? "H" : d.kind === "report" ? "!" : "✚";
+      el.textContent = d.kind === "goal" ? "H" : d.kind === "report" ? "!" : d.kind === "gate" ? "G" : "✚";
       el.setAttribute("role", "img");
       el.setAttribute("aria-label", d.label);
       markers.current.push(new Marker({ element: el }).setLngLat(lngLat(d.at)).addTo(m));

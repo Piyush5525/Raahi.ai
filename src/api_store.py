@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, kind T
 CREATE TABLE IF NOT EXISTS audit (seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, actor TEXT NOT NULL,
     role TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, reason TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS trips (id TEXT PRIMARY KEY, owner TEXT NOT NULL, created TEXT NOT NULL, ended TEXT);
+CREATE TABLE IF NOT EXISTS trip_state (id TEXT PRIMARY KEY, saved_at REAL NOT NULL, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS track (trip_id TEXT NOT NULL, at TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL);
 """
 
@@ -66,10 +67,18 @@ class Store:
     def end_trip(self, trip_id, at):
         self._run("UPDATE trips SET ended=? WHERE id=?", at, trip_id)
         self._run("DELETE FROM track WHERE trip_id=?", trip_id)
+        self._run("DELETE FROM trip_state WHERE id=?", trip_id)
 
-    def drop_all_tracks(self):
-        """Used at start-up: a trip does not survive a restart, so neither does its track."""
-        self._run("DELETE FROM track")
+    def save_trip(self, trip_id, saved_at, data):
+        """What an active trip needs to carry on after a restart. It holds a position, so it goes at trip end."""
+        self._run("INSERT OR REPLACE INTO trip_state VALUES (?,?,?)", trip_id, saved_at, json.dumps(data))
+
+    def saved_trips(self):
+        return [(r["id"], r["saved_at"], json.loads(r["data"])) for r in self._run("SELECT * FROM trip_state")]
+
+    def drop_orphan_tracks(self):
+        """A track is kept only for a trip that can still be resumed."""
+        self._run("DELETE FROM track WHERE trip_id NOT IN (SELECT id FROM trip_state)")
 
     def add_track(self, trip_id, at, lat, lon):
         self._run("INSERT INTO track VALUES (?,?,?,?)", trip_id, at, lat, lon)

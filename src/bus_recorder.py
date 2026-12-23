@@ -249,6 +249,13 @@ def status(folder=LIVE, now=None):
     alive = state["running"] and (now or time.time()) - state["heartbeat"] < 60
     head = "RUNNING" if alive else f"stopped: {state['stopped_because'] or 'it ended without saying why'}"
     last = utc(state["last_ok"]).isoformat() if state["last_ok"] else "none"
+    now = now or time.time()
+    age = f"{(now - state['last_ok']) / 60:.0f} min ago" if state["last_ok"] else "never"
+    if not alive:
+        head += (f"\n*** THE RECORDER IS NOT RUNNING: no new bus data is being saved. Last good poll: {age}. "
+                 "Start it with: python src/bus_recorder.py start ***")
+    elif not state["last_ok"] or now - state["last_ok"] > 300:
+        head += f"\n*** NO GOOD POLL since {age}: it is running but saving nothing ***"
     return (f"{head}\nlast good poll (UTC): {last}\nrequests {state['requests']}, good {state['good']}, "
             f"errors {state['errors']}, gaps {state['gaps']}\nrows saved {state['rows']}, repeats skipped "
             f"{state['repeats']}")
