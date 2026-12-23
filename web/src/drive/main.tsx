@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../shared/style.css";
 import { api, ApiError, keep, saved, Session } from "../shared/api";
@@ -6,7 +6,8 @@ import MapView, { Dot, keyPlaces, LatLon, Line } from "../shared/MapView";
 import { Icon } from "../shared/icons";
 import { Login } from "../shared/ui";
 import { gateText, hasVoice, Lang, speak, TEXT, Words } from "./i18n";
-import { along, bearing, headingAt, nearest, pathLength } from "./sim";
+import Report from "./Report";
+import { along, bearing, nearest, pathLength } from "./sim";
 
 const KEY = "raahi.drive", STEP_MS = 1000, SILENT_MS = 12000;
 
@@ -374,7 +375,7 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
             {route ? <Figures t={t} route={route} /> : !trip.alerts.some((a: any) => a.kind === "no_route") && <p className="banner bad" role="alert">{t.noRoute}</p>}
             {trip.message === "already there" && <p className="banner info">{t.arrived}</p>}
             {route && <p className="muted small">{t.sources}: {Object.entries(route.shares as Record<string, number>).map(([k, v]) =>
-              `${{ a: t.srcA, b: t.srcB, c: t.srcC, d: t.srcD }[k[0] as "a"]} ${Math.round(v * 100)}%`).join(", ")}. {info && `Bus data: ${info.bus_data_until}.`}</p>}
+              `${{ a: t.srcA, b: t.srcB, c: t.srcC, d: t.srcD }[k[0] as "a"]} ${Math.round(v * 100)}%`).join(", ")}. {info && `${t.busData}: ${String(info.bus_data_until).startsWith("none") ? t.noBusData : info.bus_data_until}.`}</p>}
             <div className="controls">
               <button className="primary wide" data-testid="start" disabled={!route} onClick={() => {
                 sessionStorage.setItem("raahi.trip", JSON.stringify({ id: trip.id, goal, started: true }));
@@ -480,6 +481,13 @@ function Figures({ t, route }: { t: Words; route: any }) {
   );
 }
 
+/** A heading and its list; doubtful entries are folded away unless they are what was searched for. */
+function Group({ title, apart, open, children }: { title: string; apart?: boolean; open: boolean; children: React.ReactNode }) {
+  return apart
+    ? <details className="apart" open={open || undefined}><summary>{title}</summary>{children}</details>
+    : <section aria-label={title}><h2>{title}</h2>{children}</section>;
+}
+
 /** Ending a trip takes two taps: the menu, then an answer to "are you sure". */
 function TripMenu({ t, step, onStep, onEnd }: { t: Words; step: "menu" | "end"; onStep: (s: "" | "menu" | "end") => void; onEnd: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -518,10 +526,11 @@ function Home({ t, token, info, listed, lang, onPick, onOut }: {
     return () => { stop = true; };
   }, [origin?.lat, origin?.lon, !!listed]);
   const found = (near?.start === start ? near!.hospitals : [])
-    .filter((h) => h.name.toLowerCase().includes(query.trim().toLowerCase()));
+    .filter((h) => [h.name, ...(h.also ?? [])].some((n) => n.toLowerCase().includes(query.trim().toLowerCase())));
   const groups = [
-    { title: t.hospitals, items: found.filter((h) => h.kind !== "clinic").slice(0, 8) },
+    { title: t.hospitals, items: found.filter((h) => h.kind !== "clinic" && h.kind !== "check").slice(0, 8) },
     { title: t.clinics, items: found.filter((h) => h.kind === "clinic").slice(0, 4) },
+    { title: t.needsChecking, items: found.filter((h) => h.kind === "check"), apart: true },
   ].filter((g) => g.items.length);
   const away = (h: any) => h.metres !== undefined ? `${km(h.metres)} · ${t.about.replace("{t}", minutes(h.eta_s))}`
     : h.straight_m !== undefined ? t.straight.replace("{d}", km(h.straight_m)) : "";
@@ -536,8 +545,7 @@ function Home({ t, token, info, listed, lang, onPick, onOut }: {
       {near?.start !== start && <p role="status">{t.loading}</p>}
       {near?.start === start && !found.length && <p className="muted">{t.noMatch}</p>}
       {groups.map((group, g) => (
-        <section key={group.title} aria-label={group.title}>
-          <h2>{group.title}</h2>
+        <Group key={group.title} title={group.title} apart={group.apart} open={!!query.trim()}>
           <div className="list">
             {group.items.map((h, n) => (
               <button key={`${h.name}${h.lat}`} disabled={!origin} onClick={() => onPick(h, origin)}
@@ -547,69 +555,10 @@ function Home({ t, token, info, listed, lang, onPick, onOut }: {
               </button>
             ))}
           </div>
-        </section>
+        </Group>
       ))}
       <p className="muted">{t.hospitalNote}</p>
       <button onClick={onOut}>{t.signOut}</button>
-    </>
-  );
-}
-
-function Report({ t, token, route, position, travelled, onDone }: {
-  t: Words; token: string; route: any; position: LatLon | null; travelled: number; onDone: (m: string) => void;
-}) {
-  const [who, setWho] = useState("");
-  const [ahead, setAhead] = useState(true);
-  const [type, setType] = useState("accident");
-  const [pass, setPass] = useState("closed");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function send() {
-    const distance = ahead && route ? Math.min(travelled + 500, pathLength(route.coords) - 20) : travelled;
-    const at = ahead && route ? along(route.coords, distance) : position;
-    if (!at) return;
-    setBusy(true);
-    try {
-      await api("/reports", token, { lat: at[0], lon: at[1], type, passability: pass,
-        direction: route ? headingAt(route.coords, distance) : "unknown", stopped_or_passenger: true });
-      onDone(t.sent);
-    } catch (x) {
-      setError(`${t.failed}: ${(x as ApiError).message}`);
-      setBusy(false);
-    }
-  }
-
-  return (
-    <>
-      <h2>{t.reportTitle}</h2>
-      <p>{t.reportWho}</p>
-      <fieldset>
-        <label className="check"><input type="radio" name="who" onChange={() => setWho("stopped")} />{t.stopped}</label>
-        <label className="check"><input type="radio" name="who" onChange={() => setWho("passenger")} />{t.passenger}</label>
-      </fieldset>
-      <label>{t.where}
-        <select value={ahead ? "ahead" : "here"} onChange={(e) => setAhead(e.target.value === "ahead")} name="where">
-          <option value="ahead">{t.further}</option>
-          <option value="here">{t.here}</option>
-        </select>
-      </label>
-      <label>{t.what}
-        <select value={type} onChange={(e) => setType(e.target.value)} name="type">
-          <option value="accident">{t.accident}</option><option value="breakdown">{t.breakdown}</option>
-          <option value="blockage">{t.blockage}</option><option value="other">{t.other}</option>
-        </select>
-      </label>
-      <label>{t.pass}
-        <select value={pass} onChange={(e) => setPass(e.target.value)} name="pass">
-          <option value="closed">{t.pClosed}</option><option value="partial">{t.pPartial}</option><option value="unsure">{t.pUnsure}</option>
-        </select>
-      </label>
-      {error && <p className="error" role="alert">{error}</p>}
-      <div className="row">
-        <button onClick={() => onDone("")}>{t.cancel}</button>
-        <button className="primary" disabled={!who || busy} onClick={send}>{t.send}</button>
-      </div>
     </>
   );
 }

@@ -1,0 +1,29 @@
+# How hospital entries from OpenStreetMap are LISTED. No map data is changed or deleted.
+# Judged by eye from names and addresses (ASSUMPTION): a person who knows these places should check it.
+# `at` is [lat, lon], to tell apart entries with the same name.
+join:  # entries of one hospital, shown once; typing any of the names still finds it
+  - name: Safdarjung Hospital
+    at: [28.56725, 77.20509]
+    also:
+      - {name: "VMMC & SAFDARJANG HOSPITAL", at: [28.56867, 77.20673]}
+      - {name: "Vardhman Mahavir Medical College (VMMC) & Safdarjung Hospital, New Delhi", at: [28.56857, 77.20641]}
+      - {name: "Safdarjung H back gate", at: [28.56637, 77.20756]}
+  - name: Sawan Neelu Angel's Multispeciality Hospital
+    at: [28.52212, 77.21520]
+    also:
+      - {name: "Sawan Neelu Angel's Multispeciality Hospital", at: [28.52210, 77.21510]}
+check:  # mapped as a hospital, but does not look like one: listed apart, never offered as a hospital
+  - {name: Safdarjung Hospital, at: [28.57738, 77.17746], why: "about 3 km from the real one; address is an office block in New Moti Bagh"}
+  - {name: Jayprakash Infotech, why: "name of a computer business"}
+  - {name: Delhi Common Wealth Women Association, why: "name of an association"}
+  - {name: Diyos, why: "name does not say what it is"}
+  - {name: Gamca, why: "name of a medical-test centres' association"}
+  - {name: "Dr. Swati Srivastava | Gynecologist in Delhi", why: "one doctor's listing"}
+  - {name: "Dr. Sudha`s Ayurveda Kendra", why: "ayurveda centre"}
+  - {name: Parivar Sewa Sansthan, why: "name of a family-planning charity"}
+  - {name: Pristyn Care Elantis, why: "unclear whether it takes emergencies"}
+  - {name: Prem Chiktsa Kendra, why: "small treatment centre by its name"}
+  - {name: Tibetan Medical and Astro Institute, why: "traditional medicine and astrology institute"}
+  - {name: MCW Defence Colony, why: "maternity and child welfare centre"}
+  - {name: MCW Hauz Khas, why: "maternity and child welfare centre"}
+  - {name: MCW Sewa Nagar, why: "maternity and child welfare centre"}

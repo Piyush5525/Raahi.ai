@@ -42,6 +42,19 @@ const en = {
   closedAhead: "{road} closed ahead.", aRoad: "A road", isLocked: "{road} is locked.",
   newRoute: "New route, about {d}.", newRouteSame: "New route, about the same time.", newRouteOnly: "New route.",
   lockedPreview: "No confirmed route: locked gate. Contact control.",
+  needsChecking: "Needs checking: may not be hospitals",
+  busData: "Bus data", noBusData: "none, all speeds are assumptions",
+  describe: "Describe it (optional)", noPatient: "Do not type patient details.", fillFrom: "Fill the form from my text",
+  reading: "Reading your text…", helperStarting: "The AI helper is starting. You can fill the form below now.",
+  helperOff: "The AI helper is off. Fill the form below.", checkReport: "Check this report",
+  aiFilled: "Filled by AI from your text. Check every line.", choose: "Choose…", notNamed: "Not named",
+  road: "Road", nearPlace: "Nearby place", direction: "Direction", note: "Note",
+  severalMatch: "You wrote “{words}”. Choose which one.", notInMap: "“{words}” is not in our map. Choose.",
+  onThatRoad: "On {road}, nearest point ({d})", atThatPlace: "At {place}",
+  congestion: "Traffic jam", signalFault: "Signal not working", pOpen: "Yes, road open", pUnstated: "Not stated",
+  stillNeeded: "Choose the lines marked “Choose…” to send.",
+  directions: { unknown: "Not stated", N: "North", NE: "North-east", E: "East", SE: "South-east", S: "South",
+    SW: "South-west", W: "West", NW: "North-west" } as Record<string, string>,
 };
 
 const hi: typeof en = {
@@ -84,6 +97,19 @@ const hi: typeof en = {
   closedAhead: "आगे {road} बंद है।", aRoad: "एक सड़क", isLocked: "{road} बंद है।",
   newRoute: "नया रास्ता, लगभग {d}।", newRouteSame: "नया रास्ता, समय लगभग उतना ही।", newRouteOnly: "नया रास्ता।",
   lockedPreview: "कोई पक्का रास्ता नहीं: गेट बंद है। कंट्रोल से संपर्क करें।",
+  needsChecking: "जाँच ज़रूरी: शायद अस्पताल नहीं",
+  busData: "बस डेटा", noBusData: "कोई नहीं, सभी गति अनुमान हैं",
+  describe: "घटना लिखें (वैकल्पिक)", noPatient: "मरीज़ की जानकारी न लिखें।", fillFrom: "मेरे लिखे से फ़ॉर्म भरें",
+  reading: "आपका लिखा पढ़ा जा रहा है…", helperStarting: "AI सहायक चालू हो रहा है। आप नीचे फ़ॉर्म अभी भर सकते हैं।",
+  helperOff: "AI सहायक बंद है। नीचे फ़ॉर्म भरें।", checkReport: "यह सूचना जाँचें",
+  aiFilled: "AI ने आपके लिखे से भरा है। हर पंक्ति जाँचें।", choose: "चुनें…", notNamed: "नाम नहीं बताया",
+  road: "सड़क", nearPlace: "पास की जगह", direction: "दिशा", note: "टिप्पणी",
+  severalMatch: "आपने “{words}” लिखा। कौन-सा, चुनें।", notInMap: "“{words}” हमारे नक्शे में नहीं है। चुनें।",
+  onThatRoad: "{road} पर, सबसे पास की जगह ({d})", atThatPlace: "{place} पर",
+  congestion: "ट्रैफ़िक जाम", signalFault: "सिग्नल खराब", pOpen: "हाँ, सड़क खुली है", pUnstated: "नहीं बताया",
+  stillNeeded: "भेजने के लिए “चुनें…” वाली पंक्तियाँ चुनें।",
+  directions: { unknown: "नहीं बताया", N: "उत्तर", NE: "उत्तर-पूर्व", E: "पूर्व", SE: "दक्षिण-पूर्व", S: "दक्षिण",
+    SW: "दक्षिण-पश्चिम", W: "पश्चिम", NW: "उत्तर-पश्चिम" } as Record<string, string>,
 };
 
 export const TEXT: Record<Lang, typeof en> = { en, hi };

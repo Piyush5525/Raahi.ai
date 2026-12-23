@@ -199,7 +199,7 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
                 {incidents?.filter((i) => filter === "all" || bucket(i) === filter).map((i) => (
                   <li key={i.id}>
                     <button className="card" data-testid="card" aria-current={selected === i.id} onClick={() => { setSelected(i.id); setTab("evidence"); setNotice(""); }}>
-                      <Badge {...state(i)} /> <b>{i.priority[0].toUpperCase() + i.priority.slice(1)} priority</b><br />
+                      <Badge {...state(i)} /> {i.ai_filled && <span className="ai">Filled by AI from your text</span>} <b>{i.priority[0].toUpperCase() + i.priority.slice(1)} priority</b><br />
                       {i.type[0].toUpperCase() + i.type.slice(1)} on {i.road}, {heading[i.direction]}<br />
                       <span className="muted">{many(i.sources, "source")} · {age(i.age_s)}{i.conflict ? " · reports conflict" : ""}{i.evidence_requested ? " · evidence requested" : ""}</span>
                     </button>
@@ -301,6 +301,7 @@ function Evidence({ incident: i, onAct }: { incident: Incident; onAct: (a: Actio
           <li key={r.report_id} className="card">
             <b>{r.source_type.replace("_", " ")}</b> {r.source_id}: says {r.passability}, {heading[r.direction]}, {age(r.age_s)}
             {r.note && <><br />“{r.note}”</>}
+            {r.ai_text && <><br /><span className="ai">Filled by AI from your text</span><br />Original text: “{r.ai_text}”</>}
             {r.corrects && <><br /><span className="muted">corrects an earlier report</span></>}
           </li>
         ))}

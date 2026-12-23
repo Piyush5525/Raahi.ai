@@ -80,3 +80,22 @@ Each is reversible. Newest at the bottom.
     Hospitals named on the map: AIIMS, Safdarjung and trauma centres with short names (ASSUMPTION).
 46. (Design 1) The map credit is shortened to "© OpenStreetMap · Delhi Transport Stack" so it fits one line.
 
+
+47. (Reader) Model: Qwen3.5-4B, Apache-2.0 (commercial use allowed), revision 851bf6e, 9.3 GB download into models/
+    (git-ignored; on E: because C: had 7.4 GB free). Run in 4-bit with bitsandbytes (MIT) and held to a JSON schema
+    with xgrammar (Apache-2.0). Gemma 4 E4B is also Apache-2.0 but its weights are 16 GB. To change the model, give
+    the service another reader (src/report_reader.py).
+48. (Reader) The model only copies words. Road and place names come from code that matches those words to our map.
+    A road named in part, or matching several, is asked about.
+49. (Reader) "closed", "open" and a direction are kept only if the text has a word for them. Sentences that order the
+    system about are not used as evidence.
+50. (Reader) An AI-filled report is an ordinary unverified app report with a label and the original text. The label
+    does not touch priority or status. The server cannot check that a label is true; it changes nothing but the label.
+51. (Reader) A report is placed at a point on the chosen road (nearest to the named place, or to the person), not on a
+    named segment, so the existing rules decide which directions it covers.
+52. (Reader) "Not stated" passability is sent as "unsure". The form also offers traffic jam, signal fault and
+    "road open", which the report rules already accepted.
+53. (Reader) Limits: 280 characters, 10 readings a minute per person, 20 seconds per reading.
+54. (Fixes) Hospital duplicates and doubtful entries are listed in config/hospitals.yaml. Judged by name and address
+    (ASSUMPTION). Doubtful ones are folded under "Needs checking"; the map data is unchanged.
+55. (Fixes) A place name that would lie over a "Closed" mark is hidden while it would.

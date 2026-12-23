@@ -156,6 +156,7 @@ export default function MapView({ roads, lines, dots, fit, follow, places, night
       }
       el.setAttribute("role", "img");
       el.setAttribute("aria-label", d.label);
+      if (d.kind === "closure") el.style.zIndex = "3"; // nothing may lie over the word "Closed"
       const marker = new Marker({ element: el, rotationAlignment: headed ? "map" : "viewport", rotation: headed ? d.bearing! : 0 });
       markers.current.push(marker.setLngLat(lngLat(d.at)).addTo(m));
     }
@@ -165,6 +166,20 @@ export default function MapView({ roads, lines, dots, fit, follow, places, night
       el.textContent = p.name;
       markers.current.push(new Marker({ element: el, anchor: "top" }).setLngLat(lngLat(p.at)).addTo(m));
     }
+    // a place name gives way to a closure mark, wherever the camera moves
+    const declutter = () => {
+      const root = box.current;
+      if (!root) return;
+      const marks = [...root.querySelectorAll(".dot.closure, .dot.closure .dot-text")].map((x) => x.getBoundingClientRect());
+      root.querySelectorAll<HTMLElement>(".place").forEach((place) => {
+        const a = place.getBoundingClientRect();
+        const covers = marks.some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom);
+        place.style.visibility = covers ? "hidden" : "";
+      });
+    };
+    m.on("render", declutter);
+    m.triggerRepaint();
+    return () => { m.off("render", declutter); };
   }, [loaded, JSON.stringify(dots), JSON.stringify(places)]);
 
   useEffect(() => {

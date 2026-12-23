@@ -39,3 +39,36 @@ Gate labels (`gateText` in [i18n.ts](../web/src/drive/i18n.ts)):
 | (110 m south-east of it) | (वहाँ से 110 m दक्षिण-पूर्व) |
 | Gate on an unnamed road | बिना नाम की सड़क पर गेट |
 | no named place within 300 m | 300 m के भीतर कोई नामित जगह नहीं |
+
+## AI report form and fixes (also unchecked)
+
+| key | English | Hindi |
+|---|---|---|
+| `needsChecking` | Needs checking: may not be hospitals | जाँच ज़रूरी: शायद अस्पताल नहीं |
+| `busData` | Bus data | बस डेटा |
+| `noBusData` | none, all speeds are assumptions | कोई नहीं, सभी गति अनुमान हैं |
+| `describe` | Describe it (optional) | घटना लिखें (वैकल्पिक) |
+| `noPatient` | Do not type patient details. | मरीज़ की जानकारी न लिखें। |
+| `fillFrom` | Fill the form from my text | मेरे लिखे से फ़ॉर्म भरें |
+| `reading` | Reading your text… | आपका लिखा पढ़ा जा रहा है… |
+| `helperStarting` | The AI helper is starting. You can fill the form below now. | AI सहायक चालू हो रहा है। आप नीचे फ़ॉर्म अभी भर सकते हैं। |
+| `helperOff` | The AI helper is off. Fill the form below. | AI सहायक बंद है। नीचे फ़ॉर्म भरें। |
+| `checkReport` | Check this report | यह सूचना जाँचें |
+| `aiFilled` | Filled by AI from your text. Check every line. | AI ने आपके लिखे से भरा है। हर पंक्ति जाँचें। |
+| `choose` | Choose… | चुनें… |
+| `notNamed` | Not named | नाम नहीं बताया |
+| `road` | Road | सड़क |
+| `nearPlace` | Nearby place | पास की जगह |
+| `direction` | Direction | दिशा |
+| `note` | Note | टिप्पणी |
+| `severalMatch` | You wrote “{words}”. Choose which one. | आपने “{words}” लिखा। कौन-सा, चुनें। |
+| `notInMap` | “{words}” is not in our map. Choose. | “{words}” हमारे नक्शे में नहीं है। चुनें। |
+| `onThatRoad` | On {road}, nearest point ({d}) | {road} पर, सबसे पास की जगह ({d}) |
+| `atThatPlace` | At {place} | {place} पर |
+| `congestion` | Traffic jam | ट्रैफ़िक जाम |
+| `signalFault` | Signal not working | सिग्नल खराब |
+| `pOpen` | Yes, road open | हाँ, सड़क खुली है |
+| `pUnstated` | Not stated | नहीं बताया |
+| `stillNeeded` | Choose the lines marked “Choose…” to send. | भेजने के लिए “चुनें…” वाली पंक्तियाँ चुनें। |
+
+The direction names in the form (उत्तर, दक्षिण, …) also need checking.

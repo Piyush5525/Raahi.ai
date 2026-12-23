@@ -26,3 +26,7 @@ httpx==0.29.0
 shapely==2.2.0
 networkx==3.7
 playwright==1.66.1
+# AI report reader (the model itself is downloaded into models/llm/, see README)
+accelerate==1.16.0
+bitsandbytes==0.51.0
+xgrammar==0.2.9

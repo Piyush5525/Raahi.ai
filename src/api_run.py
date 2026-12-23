@@ -9,6 +9,7 @@ import argparse
 import os
 import re
 import secrets
+import threading
 from pathlib import Path
 
 import pandas as pd
@@ -24,6 +25,8 @@ from api_app import create_app
 from api_service import Environment, Service
 from api_store import Store
 from eta_network import ROOT
+from hospital_list import curate
+from report_reader import LocalModel, Off
 from route_map import IST, PilotMap
 
 ENV = ROOT / ".env"
@@ -55,7 +58,7 @@ class PilotEnvironment(Environment):
         self.pilot = PilotMap()
         self.engine = self.pilot.engine(pd.Timestamp(now))
         self.speeds_at = now
-        self._hospitals = self.pilot.hospitals(self.engine)
+        self._hospitals = curate(self.pilot.hospitals(self.engine))
 
     def xy(self, lat, lon):
         return self.pilot.xy(lat, lon)
@@ -131,7 +134,9 @@ def build(db=DB):
 
     env = PilotEnvironment(datetime.now(timezone.utc))
     db.parent.mkdir(parents=True, exist_ok=True)
-    service = Service(env, Store(db))
+    reader = Off() if os.environ.get("RAAHI_AI") == "off" else LocalModel()
+    service = Service(env, Store(db), reader=reader)
+    threading.Thread(target=reader.load, daemon=True).start()  # loaded once; the screens show it waiting
     for name, password in demo_passwords().items():
         service.create_user(name, password, ACCOUNTS[name])
     return web_app(service, env), service

@@ -10,7 +10,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from test_e2e import ROOT, Demo, browser, demo, env  # noqa: F401  (fixtures)
+from test_e2e import ROOT, Demo, Stand, browser, demo, env  # noqa: F401  (fixtures)
 
 OUT = ROOT / "results" / "review" / "round1" / os.environ.get("RAAHI_SHOTS", "after")
 SIZES = {"390": (390, 844), "360": (360, 640), "1366": (1366, 768)}
@@ -129,3 +129,25 @@ def test_operator_screens(demo, size, mode):
     ops.get_by_test_id("gate").first.scroll_into_view_if_needed()
     snap(ops, name("4_gates"))
     assert driver
+
+
+@pytest.mark.parametrize("mode", ["day", "night", "hi"])
+@pytest.mark.parametrize("size", list(SIZES))
+def test_report_form_screens(demo, size, mode):
+    """The form as the AI reader fills it (a stand-in answers, so the pictures do not depend on a model)."""
+    lang, theme = ("hi", "day") if mode == "hi" else ("en", mode)
+    demo.service.reader = Stand(type="accident", road_words="rajesh pilot", passability="partial", note="bike")
+    page = demo.page("/drive/", "driver", SIZES[size], f'{{"speed":1,"lang":"{lang}","theme":"{theme}"}}')
+    choose(page, "AIIMS Emergency")
+    begin(page)
+    page.locator(".row.controls button").nth(1).click()
+    page.fill("textarea[name=describe]", "rajesh pilot pe bike accident, ek lane khuli hai")
+    page.locator(".helper button").click()
+    expect(page.get_by_test_id("ai-filled")).to_be_visible()
+    out = ROOT / "results" / "review" / "ai_reader" / "screens"
+    out.mkdir(parents=True, exist_ok=True)
+    page.wait_for_timeout(500)
+    for part, scroll in (("top", 0), ("middle", 0.5), ("bottom", 1)):
+        page.evaluate("f => { const b = document.querySelector('.phone .body'); b.scrollTop = f * (b.scrollHeight - b.clientHeight); }", scroll)
+        page.screenshot(path=str(out / f"report_{part}_{size}_{mode}.jpg"), type="jpeg", quality=80)
+    assert page.evaluate("[...document.querySelectorAll('.phone .body *')].every(e => e.getBoundingClientRect().right <= window.innerWidth + 1)")

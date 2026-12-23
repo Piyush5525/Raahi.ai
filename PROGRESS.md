@@ -164,3 +164,15 @@ Pass checks:
 Left open: at 360 x 640, the 7-second route-change view can draw the "Safdarjung Hospital" name over the
 "Closed" label (results/review/round1/after/driver_5_new_route_360_day.jpg). "Bus data:" on the route preview is
 still English on Hindi screens.
+
+## AI report reader (and three small fixes)
+
+Plan: write 80 test reports first; a local open-weight model extracts words and values; code checks them against
+the text and matches names to our map; the person checks and sends. Model off or failing leaves the plain form.
+Fixes: nothing over "Closed" at 360 x 640; "Bus data:" in Hindi; hospital duplicates joined, doubtful ones apart.
+
+Pass checks:
+- [ ] tests/test_reader.py, tests/test_hospitals.py and browser scenarios 33-41 pass
+- [ ] dev results reviewed and tuned on the 40 dev reports only; the 40 test reports run once
+- [ ] AI compared with the keyword baseline, per field and language
+- [ ] all unit tests pass; browser set passes 3 times in a row, at the end

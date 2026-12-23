@@ -15,6 +15,8 @@ from shapely.geometry import Point
 
 from eta_network import turn
 from incidents import Desk
+from report_form import Gazetteer, read
+from report_reader import MAX_TEXT, Off
 from reports_camera import CameraReporter
 from route_engine import CLEAR, CLOSED, ETA_LABEL, NOT_SUPPORTED, PARTIAL, WARNING, Trip, Update
 from route_map import HOSPITAL_NOTE, incident_state, segments_near
@@ -25,6 +27,8 @@ ACTIONS = ("request_evidence", "open", "partial", "closed", "close", "uncertain"
 SESSION_S = 12 * 3600
 LOGIN_TRIES, LOGIN_WINDOW_S = 5, 60
 REPORTS_PER_MINUTE = 10
+READS_PER_MINUTE = 10
+NO_HELPER = "the AI helper is not available; fill the form yourself"
 TRIPS_PER_MINUTE = 30
 ON_ROUTE_M, LOOK_AHEAD_M, ARRIVE_M = 40, 800, 30
 LANDMARK_M = 150  # a mapped place this close may name the end of a road section
@@ -67,8 +71,10 @@ def scrypt(password, salt):
 
 
 class Service:
-    def __init__(self, env, store, clock=utcnow):
+    def __init__(self, env, store, clock=utcnow, reader=None):
         self.env, self.store, self.clock = env, store, clock
+        self.reader, self.gazetteer, self.read_times = reader or Off(), None, {}
+        self.ai_texts = {}  # report_id -> what the person typed, when the reader filled the form from it
         self.lock = threading.RLock()
         self.desk = Desk()
         self.decisions = []  # operator decisions: action, report_id, at, actor
@@ -205,6 +211,8 @@ class Service:
             return None
         if kind == "report":
             data = dict(payload)
+            if data.get("ai_text"):
+                self.ai_texts.setdefault(data["report_id"], data["ai_text"])
             for field in ("observed_at", "received_at"):
                 data[field] = datetime.fromisoformat(data[field])
             return self.desk.submit(data)
@@ -296,9 +304,35 @@ class Service:
                     if body.get(k) is not None}
             data.update(report_id=name, source_type=SOURCE[role], source_id=user,
                         received_at=now.isoformat(), observed_at=body.get("observed_at") or now.isoformat())
+            if body.get("ai_text"):  # a label for the operator; it changes nothing about the report itself
+                data["ai_text"] = body["ai_text"][:MAX_TEXT]
             if body.get("corrects"):
                 data["corrects"] = f"{user}:{body['corrects']}"
             return self._take(name, data)
+
+    def reader_status(self):
+        return {"state": self.reader.state}
+
+    def read_report(self, user, role, text, lat, lon):
+        """Fill a report form from typed text. Nothing is stored or sent: that takes `report`."""
+        text = (text or "").strip()
+        if not text or len(text) > MAX_TEXT:
+            raise Refused(422, f"write between 1 and {MAX_TEXT} characters")
+        now = self.clock()
+        with self.lock:
+            times = [t for t in self.read_times.get(user, []) if (now - t).total_seconds() < 60]
+            if len(times) >= READS_PER_MINUTE:
+                raise Refused(429, "too many texts; wait a minute or fill the form yourself")
+            self.read_times[user] = [*times, now]
+        if self.reader.state != "ready":
+            raise Refused(503, NO_HELPER)
+        try:  # outside the lock: a slow model must not hold up trips and closures
+            if self.gazetteer is None:
+                self.gazetteer = Gazetteer(self.env)
+            return read(self.reader, self.gazetteer, text, self.env.xy(lat, lon))
+        except Exception as error:  # whatever the model does wrong, the form still works
+            print(f"AI report reader: {type(error).__name__}", flush=True)
+            raise Refused(503, "the AI helper could not read this; fill the form yourself") from None
 
     def _take(self, name, data):
         status, why = self._apply("report", data)
@@ -344,7 +378,8 @@ class Service:
                "evidence_requested": any(d["action"] == "request_evidence" for d in self._mine(incident)),
                "decision": next((d["action"] for d in reversed(self._mine(incident))
                                  if d["action"] != "request_evidence"), None),
-               "possible_matches": incident.possible_matches}
+               "possible_matches": incident.possible_matches,
+               "ai_filled": any(r.report_id in self.ai_texts for r in incident.reports)}
         if full:
             out["segments"] = [{"road": net.edges[i].name or "unnamed road", "level": net.edges[i].level,
                                 "heading": compass(net.edges[i].bearing(net.edges[i].length / 2)),
@@ -353,7 +388,7 @@ class Service:
                                "observed_at": r.observed_at.isoformat(), "passability": str(r.passability),
                                "direction": str(r.direction), "note": r.note,
                                "age_s": round((now - r.observed_at).total_seconds()),
-                               "corrects": r.corrects} for r in incident.reports]
+                               "ai_text": self.ai_texts.get(r.report_id), "corrects": r.corrects} for r in incident.reports]
             out["audit"] = self.store.audit([r.report_id for r in incident.reports])
             out["section"] = self._section(edges)
         return out
@@ -758,7 +793,7 @@ class Service:
         if at is None:
             return {"hospitals": listed, "note": HOSPITAL_NOTE}
         here, engine = self.env.xy(*at), self.env.engine
-        out = [{**h, "kind": "clinic" if CLINIC.search(h["name"]) else "hospital",
+        out = [{**h, "kind": "check" if h.get("check") else "clinic" if CLINIC.search(h["name"]) else "hospital",
                 "straight_m": round(math.dist(here, self.env.xy(h["lat"], h["lon"])))} for h in listed]
         out.sort(key=lambda h: (h["straight_m"], h["name"]))
         origin = engine.snap(here)

@@ -50,6 +50,11 @@ class NewReport(Point):
     report_id: str | None = Field(default=None, max_length=80)
     corrects: str | None = Field(default=None, max_length=80)
     stopped_or_passenger: bool = False
+    ai_text: str | None = Field(default=None, max_length=280)
+
+
+class TypedReport(Point):
+    text: str = Field(max_length=280)
 
 
 class Decision(Body):
@@ -177,6 +182,14 @@ def create_app(service, extra=None):
         out = service.report(*who, data)
         response.status_code = 201 if out["status"] == "accepted" else 200
         return out
+
+    @app.get("/reports/reader")
+    def reader(who=Depends(user)):
+        return service.reader_status()
+
+    @app.post("/reports/read")
+    def read_report(body: TypedReport, who=Depends(user)):
+        return service.read_report(*who, body.text, body.lat, body.lon)
 
     @app.get("/incidents")
     def incidents(who=Depends(decider)):
