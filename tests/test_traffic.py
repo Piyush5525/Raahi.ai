@@ -60,8 +60,7 @@ def test_the_sources_and_their_shares_are_listed():
     traffic.set_recent({0: (Speed(12, 10, 14, "a recent bus"), NOW)})
     shares = traffic.shares(NOW, [100.0, 300.0])
     assert shares == {"a recent bus": 0.25, "d assumption": 0.75}
-    tomtom = traffic.status(NOW)[0]
-    assert tomtom["source"] == "TomTom live traffic" and not tomtom["used"] and "terms" in tomtom["why"]
+    assert [s["source"] for s in traffic.status(NOW)] == ["recent bus speed", "usual bus or road-type speed"]
 
 
 # ---- recent bus speeds from the recorder's rolling file -----------------------------------------------------------

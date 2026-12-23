@@ -138,3 +138,6 @@ Each is reversible. Newest at the bottom.
     30 s or more **worse** (up to 300 s). Five bad trips replayed with jams that never end all gained (158 to 349 s),
     so the losses seen there come from jams that clear while the longer way is being driven, which the router cannot
     know in advance. No setting was tuned on this. **FOR YOU TO CHECK:** whether a saving of 60 s is enough to switch.
+
+70. (Overnight 1) TomTom code removed as asked; its one test line now lists the two sources left. docs/tomtom_terms.md
+    stays. The key in your .env is unused: delete it if you like (I do not edit .env).

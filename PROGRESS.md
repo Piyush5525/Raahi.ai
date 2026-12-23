@@ -195,3 +195,34 @@ times in a row. Looking at the screens then found two faults (buttons over the s
 two times rounded apart). Both fixed; test_e2e and test_reroute_e2e passed once more, not three times.
 Left open: at 360 x 640 the route-change view is very small and the markers crowd the new route. Two test-server
 shutdowns printed a websockets InvalidState warning in a thread (rounds 2 and 3); the tests passed.
+
+## Overnight round (2026-12-24)
+
+### 1. Remove TomTom code
+Expected: no TomTom in src/ or web/; docs/tomtom_terms.md stays; no other traffic company; traffic tests pass.
+
+### 2. How long slowdowns last (recorded bus data)
+Expected: a slowdown is a road link under 0.6 of its own usual speed for the day, from bus speeds with stop time left
+out, links with traffic signals left out, at least 5 buses in a 15 minute window. Only slowdowns seen both starting and
+ending count. With fewer than 100 of those or fewer than 3 days, the report says so and says how much more is needed.
+
+### 3. Smarter route changes
+Expected (written before the code):
+- A jam within 60 s of driving counts in full; further away it counts less, the further the less.
+- A confirmed closure changes the route at once, as before.
+- Needed saving is larger for old, weak or far data, smaller (never under 45 s) for near and confirmed.
+- With the new settings switched off the engine behaves exactly as before; all current tests pass unchanged.
+- Tune on 300 simulated trips, then one run on 500 new ones: never change / old rule / new rule / perfect router.
+- "Clearly better than never changing" means both: the 95% interval of the mean saving is above 0, and at least twice
+  as many trips are helped by 30 s as are made worse by 30 s. If not, traffic only offers a route, never takes it.
+
+### 4. Bus data windows
+Expected: 15, 20 and 30 minutes compared on main-road coverage and on how well they predict the next buses; "limited
+traffic data" shown when more than half a route's length has no bus speed.
+
+### 5. Screens
+Expected: at 360 x 640 the route-change map is at least 1.5 times as tall as now; no marker label over the new route's
+middle; no "min" on Hindi screens.
+
+### 6. Demo ready
+Expected: the 3 minute script works from a fresh start; START_HERE.md fits one page.

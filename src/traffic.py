@@ -1,7 +1,7 @@
 """One traffic picture for routing: a speed, its source and its age for every road segment.
 
-Best first: SIMULATED traffic set in the demo, TomTom live traffic (not used, see docs/tomtom_terms.md),
-bus speed of the last 15 minutes, then the base speed (usual bus, road-type median or assumption).
+Best first: SIMULATED traffic set in the demo, bus speed of the last 15 minutes, then the base speed (usual bus,
+road-type median or assumption). No traffic company is used: none has given permission (docs/tomtom_terms.md).
 """
 from dataclasses import replace
 from datetime import timedelta
@@ -13,7 +13,6 @@ from route_engine import Speed
 
 CFG = yaml.safe_load((Path(__file__).resolve().parent.parent / "config" / "route.yaml").read_text(encoding="utf-8"))
 SIMULATED = "SIMULATED traffic"
-TOMTOM_WHY = "not used: TomTom's terms exclude turn-by-turn navigation and health-critical use"
 
 
 class Traffic:
@@ -58,7 +57,6 @@ class Traffic:
 
     def status(self, now):
         ages = [s.age_s for s in self.speeds(now) if s.source == "a recent bus"]
-        return [{"source": "TomTom live traffic", "used": False, "why": TOMTOM_WHY},
-                {"source": "recent bus speed", "used": bool(ages), "segments": len(ages),
+        return [{"source": "recent bus speed", "used": bool(ages), "segments": len(ages),
                  "age_s": min(ages) if ages else None},
                 {"source": "usual bus or road-type speed", "used": True}]
