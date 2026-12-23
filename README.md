@@ -143,6 +143,21 @@ Rules only, in memory: no database, no API, no trained model. Plain Python recor
   committed** (`data/` is ignored). The key is `DELHI_GTFS_RT_KEY` in `.env`; vehicle IDs are saved only as salted
   hashes.
 
+### Usual bus speeds (System 4, no training)
+
+At the end of the day, after the recorder has passed the hours you want:
+
+```powershell
+.\.venv\Scripts\python.exe src\system4.py update      # new completed hours -> tables, report, 5 previews
+```
+
+- Positions are matched to a connected path on the directed map; unclear steps are left unmatched. Segments are
+  joined into links of up to about 500 m. Speeds are **bus speeds**, never car or ambulance speeds.
+- Tables: `data/eta/system4/summary_15min.parquet` and `usual_speeds.parquet` (not committed). Report:
+  `results/eta/system4_report.md`; match previews: `results/eta/previews/` (not committed).
+- [Simulated test figures](results/eta/sim_report.md) come from fictional trips, not real data.
+- Settings in `config/eta.yaml` are provisional.
+
 ## Groups
 
 | group | classes |

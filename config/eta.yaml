@@ -1,0 +1,30 @@
+# System 4, up to usual speeds. ALL PROVISIONAL: chosen by judgement before looking at any result.
+trips:
+  stale_s: 120            # a fix this old when fetched is dropped
+  max_gap_s: 120          # longer between two fixes starts a new trip
+  max_speed_mps: 25       # faster in a straight line is an impossible jump
+  min_points: 3
+match:
+  radius_m: 40            # roads this close to a fix are candidates
+  sigma_m: 15             # GPS error
+  beta_m: 40              # how far route length may differ from straight distance
+  uturn_penalty_m: 100
+  back_m: 30              # backward wobble on the same segment that is still "standing"
+  clear_prob: 0.8         # a fix is matched only if this sure of the place and direction
+  level_prob: 0.95        # and this sure of the level where a bridge or tunnel is also in range
+  alt_ratio: 1.15         # another route this close in length ...
+  alt_extra_m: 25
+  alt_shared: 0.7         # ... sharing less than this -> more than one route, not matched
+links:
+  target_min_m: 300
+  target_max_m: 500
+  min_before_cut_m: 150   # a major junction closer than this to the link start does not cut
+  straight_deg: 45
+  major: [trunk, primary, secondary, tertiary]
+times:
+  stop_near_m: 30         # a stop this close to a link, on its left, belongs to it
+  dwell_window_m: 40      # slow movement this close to a stop may be time at the stop
+  slow_mps: 3
+  signal_near_m: 50       # a stop this close to a traffic signal: the two cannot be told apart
+  bin_min: 15
+  min_buses: 5
