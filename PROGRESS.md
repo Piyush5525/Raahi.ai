@@ -16,7 +16,7 @@ Resume from here. Branch: `master-build` (never push or merge). Started 23 Dec 2
 | M2 backend | PASSED | 2 (review found 6 bugs) |
 | M3 operator dashboard | PASSED | 3 (layout, review fixes) |
 | M4 driver web app | PASSED | 3 (same loops as M3) |
-| M5 end-to-end | not started | |
+| M5 end-to-end | PASSED | 1 (3 runs in a row, 21 of 21 each) |
 | M6 hardening | not started | |
 | M7 final check | not started | |
 
@@ -78,3 +78,15 @@ with screenshots that are looked at. Server gets: state `revision`, closed-road 
 - [x] dashboard: queue, map, evidence, tabs when narrow, confirm before publishing, all states
 - [x] driver: home/search, preview, navigation, report, complete, preferences; English + Hindi (to be reviewed)
 - [x] day and night, 48 px targets, 16 px text, keyboard, screen-reader labels, reduced motion
+
+## M5 plan and checks
+Plan: `start.py` is the one command (builds the screens if needed, serves on 127.0.0.1). The 15 scenarios, plus the
+extra ones from review, run in Edge against the real pilot map. Run the whole set 3 times in a row.
+- [x] one command starts everything (checked: every demo account signs in, both screens load, 127.0.0.1 only)
+- [x] 3 runs in a row, all passing: 21/21, 21/21, 21/21
+
+## M6 plan and checks
+Plan: audit dependencies, test input and rate limits and error answers, scan git history for secrets, measure
+contrast on every screen by day and night, time 20 simulated trips at once. Fix what is serious. Write the docs.
+- [ ] dependency audit  - [ ] input and rate limits  - [ ] errors  - [ ] secrets in history
+- [ ] accessibility  - [ ] 20 trips  - [ ] README, architecture, demo script, known limits
