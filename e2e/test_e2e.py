@@ -623,3 +623,88 @@ def test_21_keyboard_only_narrow_screen_and_empty_queue(demo):
     ops.keyboard.press("Enter")
     expect(ops.get_by_text("Published: Uncertain")).to_be_visible()
     assert readable(ops) == []
+
+
+ACCESS = """() => {
+  const rgb = (c) => (c.match(/[\\d.]+/g) || []).map(Number);
+  const lum = ([r, g, b]) => [r, g, b].map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const behind = (e) => {
+    for (; e; e = e.parentElement) {
+      const c = rgb(getComputedStyle(e).backgroundColor);
+      if (c.length === 3 || c[3] === 1) return c;
+    }
+    return [255, 255, 255];
+  };
+  const bad = [];
+  for (const e of document.querySelectorAll('body *')) {
+    const style = getComputedStyle(e), box = e.getBoundingClientRect();
+    if (!box.width || !box.height || style.visibility === 'hidden' || e.closest(':disabled, .maplibregl-map')) continue;
+    if (e.matches('input, select, textarea') && !(e.labels?.length || e.getAttribute('aria-label')))
+      bad.push('no label: ' + e.outerHTML.slice(0, 60));
+    if (e.matches('button') && !(e.textContent.trim() || e.getAttribute('aria-label'))) bad.push('button without a name');
+    const text = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
+    if (!text || e.matches('option')) continue;
+    const [a, b] = [lum(rgb(style.color)), lum(behind(e))].sort((x, y) => y - x);
+    const large = parseFloat(style.fontSize) >= 24 || (parseFloat(style.fontSize) >= 18.66 && +style.fontWeight >= 700);
+    const ratio = (a + 0.05) / (b + 0.05);
+    if (ratio < (large ? 3 : 4.5)) bad.push(`${ratio.toFixed(2)} "${text.slice(0, 40)}" ${style.color}`);
+  }
+  return bad;
+}"""
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_22_contrast_and_labels(demo, theme):
+    found = {}
+
+    def check(page, name):
+        page.wait_for_timeout(300)
+        if bad := page.evaluate(ACCESS):
+            found[name] = sorted(set(bad))
+
+    def themed(path, size):
+        context = demo.browser.new_context(viewport={"width": size[0], "height": size[1]}, color_scheme=theme)
+        demo.contexts.append(context)
+        page = context.new_page()
+        page.goto(demo.base + path)
+        check(page, path + " sign in")
+        user = "driver" if path == "/drive/" else "operator"
+        page.fill("input[name=username]", user)
+        page.fill("input[name=password]", PASSWORD[user])
+        page.click("button.primary")
+        return page
+
+    driver = themed("/drive/", (390, 844))
+    expect(driver.get_by_role("button", name="AIIMS Emergency", exact=True)).to_be_enabled()
+    check(driver, "home")
+    driver.get_by_role("button", name="AIIMS Emergency", exact=True).click()
+    expect(driver.get_by_test_id("distance")).to_be_visible()
+    check(driver, "preview")
+    driver.get_by_role("button", name="Start navigation").click()
+    expect(driver.get_by_test_id("turn")).to_be_visible()
+    check(driver, "navigation")
+    driver.get_by_role("button", name="Report incident").click()
+    check(driver, "report")
+    driver.get_by_label("I am a passenger").check()
+    driver.get_by_role("button", name="Send report").click()
+    check(driver, "after report")
+    driver.get_by_role("button", name="Preferences").click()
+    check(driver, "preferences")
+    ops = themed("/ops/", (1366, 800))
+    ops.get_by_test_id("card").click()
+    expect(ops.get_by_test_id("evidence")).to_be_visible()
+    check(ops, "evidence")
+    ops.get_by_role("button", name="Closed", exact=True).click()
+    check(ops, "confirm")
+    ops.locator("dialog textarea").fill("SIMULATED: confirmed by phone")
+    ops.get_by_role("button", name="Publish").click()
+    expect(ops.get_by_text("Published: Closed")).to_be_visible()
+    check(ops, "closed")
+    driver.get_by_role("button", name="Back").click()
+    check(driver, "navigation after closure")
+    driver.get_by_role("button", name="End trip").click()
+    check(driver, "complete")
+    assert found == {}
+    driver.evaluate("document.body.insertAdjacentHTML('beforeend', `<p style=\"color:#999;background:#aaa\">faint</p>`)")
+    assert any("faint" in line for line in driver.evaluate(ACCESS))  # the check can fail

@@ -277,12 +277,22 @@ class PilotMap:
     def _tables(self):
         mark = system4.fingerprint()
         records = [json.loads(p.read_text()) for p in (system4.WORK / "hours").glob("*.json")]
+        if not records and not (system4.WORK / "usual_speeds.parquet").exists():  # nothing recorded yet
+            print("No bus recording yet: every road speed is an assumption (config/route.yaml).")
+            return (pd.DataFrame(columns=["link", "bin_start_utc", "low_data"]).astype({"low_data": bool, "bin_start_utc": "datetime64[ns, UTC]"}),
+                    pd.DataFrame(columns=["link", "time_ist", "days", "low_data"]).astype({"low_data": bool}))
         if not records or any(r["fingerprint"] != mark for r in records):
             raise SystemExit("System 4 results are missing or from older code: run  python src/system4.py update")
         return (pd.read_parquet(system4.WORK / "summary_15min.parquet"),
                 pd.read_parquet(system4.WORK / "usual_speeds.parquet"))
 
+    def has_bus_data(self):
+        return len(self.summary) > 0
+
     def latest_time(self):
+        """Where the bus data ends; the present if there is none."""
+        if not self.has_bus_data():
+            return pd.Timestamp.now(tz="UTC")
         return self.summary.bin_start_utc.max() + pd.Timedelta(minutes=15)
 
     def speeds(self, now):

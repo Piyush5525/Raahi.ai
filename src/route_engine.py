@@ -339,8 +339,8 @@ class Trip:
             return None
         return self.driven[-1], self.offset, tuple(self.driven[:-1])
 
-    def _replan(self):
-        return self.engine.route(self.goal, origin=self.origin, on=self._on())
+    def _replan(self, alternatives=True):
+        return self.engine.route(self.goal, origin=self.origin, on=self._on(), alternatives=alternatives)
 
     def advance(self, metres):
         """Simulation: move along the current route. Returns False when there is no route to follow."""
@@ -422,7 +422,7 @@ class Trip:
         self.route.warnings = self.engine.warnings_on(path, offset, state)
         if not self.gps_ok:
             return
-        best = self._replan()
+        best = self._replan(alternatives=False)  # only the best is compared; the rest is three times the work
         rules = self.engine.cfg["detour"]
         current = self.engine.time_of(path, offset, state)[0]
         saving = current - best.eta_s if best.ok else 0
@@ -431,7 +431,7 @@ class Trip:
             self.offered += 1
             if self.offered >= rules["updates"]:
                 if self.auto_detour:
-                    self._announce(best)
+                    self._announce(self._replan())
                 elif self.offer and set(best.path) <= set(self.offer["plan"].path):
                     self.offer.update(plan=best, saving_s=saving)
                 else:

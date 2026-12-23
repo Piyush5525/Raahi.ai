@@ -145,8 +145,8 @@ def create_app(service, extra=None):
             while True:
                 await run_in_threadpool(service.who, token)  # an expired login ends the stream
                 await run_in_threadpool(service.sync)
-                if service.revision != seen:
-                    seen = service.revision
+                if service.stamp(trip_id) != seen:
+                    seen = service.stamp(trip_id)
                     state = await run_in_threadpool(service.state, name, trip_id)
                     plain = {k: v for k, v in state.items() if k != "revision"}
                     if plain != last:
@@ -159,7 +159,7 @@ def create_app(service, extra=None):
                     await asyncio.wait_for(socket.receive_text(), timeout=0.3)  # notices a closed connection
                 except TimeoutError:
                     pass
-        except (Refused, TimeoutError, ValueError, AttributeError):
+        except (Refused, TimeoutError, ValueError, AttributeError, KeyError):  # KeyError: not a text message
             await socket.close(code=1008)
         except WebSocketDisconnect:
             pass

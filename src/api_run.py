@@ -104,7 +104,8 @@ def web_app(service, env, roads=None):
         def map_info(who=Depends(user)):
             return {"centre": PILOT["centre"], "radius_m": PILOT["radius_m"], "attribution": ATTRIBUTION,
                     "starts": yaml.safe_load((ROOT / "config" / "demo.yaml").read_text(encoding="utf-8"))["starts"],
-                    "bus_data_until": f"{latest + IST:%d %b %Y %H:%M} IST"}
+                    "bus_data_until": (f"{latest + IST:%d %b %Y %H:%M} IST" if env.pilot.has_bus_data()
+                                       else "none, all speeds are assumptions")}
 
         if WEB.exists():
             app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
@@ -137,7 +138,7 @@ def main():
     print(f"Driver app:         {base}/drive/   (user: driver)\n"
           f"Operator dashboard: {base}/ops/     (users: operator, operator2, authority)\n"
           f"Passwords are in .env (RAAHI_DEMO_PASSWORD_...). Stop with Ctrl+C.", flush=True)
-    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning", ws_max_size=16_384)
 
 
 if __name__ == "__main__":

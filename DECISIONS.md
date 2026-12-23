@@ -25,3 +25,6 @@ Each is reversible. Newest at the bottom.
 17. (M3/M4) The dashboard says "Open" only after an operator said so; otherwise "Unverified".
 18. (M3/M4) `pytest` alone runs `tests/`; the browser scenarios run with `pytest e2e`.
 19. (M3/M4) The websocket test now skips heartbeat messages before reading a state. Its expected results are unchanged.
+20. (M6) `setuptools` upgraded in `.venv` and pinned; `pip-audit` installed there for the audit.
+21. (M6) With no bus recording at all the demo starts and labels every speed an assumption, instead of refusing.
+22. (M6) A road change now compares only the best route per trip; alternatives are worked out when a route changes.

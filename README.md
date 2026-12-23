@@ -1,9 +1,48 @@
 # Raahi.ai
 
-Traffic-aware ambulance routing for Delhi. This folder holds **System 1: vehicle detection (Part A)
-and tracking + line counting (Part B)**. No training or API yet.
+Traffic-aware ambulance routing for Delhi: a local demo for the 5 km around AIIMS. A SIMULATED ambulance follows a
+route, a report arrives, an operator verifies a closure, and the ambulance is rerouted on screen and by voice.
+**ETAs are estimates, not validated for ambulances.** Not for real use: see [known limits](docs/limits.md).
 
-## Setup (Windows, PowerShell)
+## Run the demo (Windows, PowerShell)
+
+Needs Python 3.12, Node.js 24 and a browser (tested in Microsoft Edge). Run from this folder.
+
+```powershell
+# once: packages, road map, turn restrictions and hospitals (downloads from OpenStreetMap)
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe src\roads.py
+.\.venv\Scripts\python.exe src\route_map.py fetch
+
+# every time
+.\.venv\Scripts\python.exe start.py
+```
+
+`start.py` builds the screens the first time, then prints the two addresses:
+driver app `http://127.0.0.1:8000/drive/`, operator dashboard `http://127.0.0.1:8000/ops/`. Demo passwords are made
+on the first start and written to `.env` (`RAAHI_DEMO_PASSWORD_...`).
+
+Without bus recordings every road speed is a labelled assumption. To use bus speeds, see
+[Pilot area](#pilot-area-roads-and-live-buses) below (needs a Delhi Transport Stack key).
+
+- [Demo script, under 3 minutes](docs/demo_script.md), [architecture](docs/architecture.md),
+  [known limits](docs/limits.md), [storage plan](docs/storage.md)
+- [Speed with 20 simulated trips](results/app/load_report.md), [screenshots](results/e2e/)
+
+### Tests
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest            # rules, routing, backend
+.\.venv\Scripts\python.exe -m pytest e2e        # the screens in Edge, after start.py has built them once
+.\.venv\Scripts\python.exe src\load_check.py    # 20 simulated trips at once
+```
+
+The rest of this file describes the parts, in the order they were built.
+
+## System 1: vehicle detection, tracking and counting
+
+### Setup (Windows, PowerShell)
 
 ```powershell
 py -3.12 -m venv .venv
@@ -19,7 +58,6 @@ The full UVH-26 dataset is about 90 GB. The script downloads only the files it n
 ```powershell
 .\.venv\Scripts\python.exe src\detect.py <image | folder | video> --out results\detect
 .\.venv\Scripts\python.exe src\evaluate.py
-.\.venv\Scripts\python.exe -m pytest tests
 ```
 
 `detect.py` writes annotated media and `detections.csv`

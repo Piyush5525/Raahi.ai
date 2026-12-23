@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from shapely.geometry import LineString
+from starlette.websockets import WebSocketDisconnect
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from api_app import create_app  # noqa: E402
@@ -511,3 +512,46 @@ def test_a_new_trip_ends_the_drivers_earlier_one(world):
     assert world.store.track_size(first["id"]) == 0
     other = world.trip(user="driver2")                            # another driver's trip is left alone
     assert world.state(second["id"])["status"] == "active" and world.state(other["id"], "driver2")["status"] == "active"
+
+
+def test_websocket_refuses_a_binary_message(world):
+    trip = world.trip()
+    for first in (None, world.headers("driver1")["Authorization"].split()[1]):   # before and after signing in
+        with pytest.raises(WebSocketDisconnect) as closed:
+            with world.client.websocket_connect(f"/trips/{trip['id']}/events") as socket:
+                if first:
+                    socket.send_json({"token": first})
+                    next_state(socket)
+                socket.send_bytes(b"junk")
+                while True:
+                    socket.receive_json()
+        assert closed.value.code == 1008
+
+
+def test_trip_starts_are_rate_limited(world):
+    for _ in range(30):
+        world.trip()
+    body = {"origin": latlon("A"), "destination": latlon("D")}
+    assert world.post("driver1", "/trips", body).status_code == 429
+    world.clock.tick(61)
+    assert world.post("driver1", "/trips", body).status_code == 201
+
+
+def test_old_login_failures_are_forgotten(world):
+    for n in range(20):
+        world.client.post("/login", json={"username": f"nobody{n}", "password": "x"})
+    world.clock.tick(61)
+    world.client.post("/login", json={"username": "nobody", "password": "x"})
+    assert list(world.service.failures) == ["nobody"]
+
+
+def test_one_trip_moving_does_not_wake_the_other_streams(world):
+    first, second = world.trip(), world.trip(user="driver2")
+    before = world.service.stamp(first["id"])
+    world.at(second["id"], 100, user="driver2")
+    assert world.service.stamp(first["id"]) == before
+    world.at(first["id"], 100)
+    moved = world.service.stamp(first["id"])
+    assert moved != before
+    world.closed_report(user="op2")
+    assert world.service.stamp(first["id"]) != moved

@@ -23,6 +23,7 @@ ACTIONS = ("request_evidence", "open", "partial", "closed", "close", "uncertain"
 SESSION_S = 12 * 3600
 LOGIN_TRIES, LOGIN_WINDOW_S = 5, 60
 REPORTS_PER_MINUTE = 10
+TRIPS_PER_MINUTE = 30
 ON_ROUTE_M, LOOK_AHEAD_M, ARRIVE_M = 40, 800, 30
 NAMED_ROAD_M = 100  # a report may name a road only if it is this close to it
 SOURCE = {"driver": "app_user", "operator": "operator", "authority": "authority"}
@@ -59,8 +60,9 @@ class Service:
         self.desk = Desk()
         self.decisions = []  # operator decisions: action, report_id, at, actor
         self.trips = {}
-        self.failures, self.report_times = {}, {}
+        self.failures, self.report_times, self.trip_times = {}, {}, {}
         self.revision, self.synced_at, self.road = 0, None, {}
+        self.moves = 0  # revisions that changed one trip's position and nothing else
         self.incidents = []
         self.cameras = {}
         store.drop_all_tracks()
@@ -77,6 +79,7 @@ class Service:
     def login(self, username, password):
         now = self.clock().timestamp()
         with self.lock:
+            self.failures = {name: times for name, times in self.failures.items() if now - times[-1] < LOGIN_WINDOW_S}
             recent = [t for t in self.failures.get(username, []) if now - t < LOGIN_WINDOW_S]
             if len(recent) >= LOGIN_TRIES:
                 raise Refused(429, "too many failed tries; wait a minute")
@@ -303,6 +306,11 @@ class Service:
         if role != "driver":
             raise Refused(403, "only a driver starts a trip")
         with self.lock:
+            now = self.clock()
+            times = [t for t in self.trip_times.get(user, []) if (now - t).total_seconds() < 60]
+            if len(times) >= TRIPS_PER_MINUTE:
+                raise Refused(429, "too many trips started; wait a minute")
+            self.trip_times[user] = [*times, now]
             self.sync(force=True)
             trip = Trip(self.env.engine, self.env.xy(*origin), self.env.xy(*destination), auto_detour=False)
             if trip.message == NOT_SUPPORTED:
@@ -331,6 +339,10 @@ class Service:
             self.revision += 1
             return self.state(user, trip_id)
 
+    def stamp(self, trip_id):
+        """Changes when this trip's state may have: it moved, or something shared changed."""
+        return self.revision - self.moves, self.trips.get(trip_id, {}).get("moves", 0)
+
     def location(self, user, trip_id, lat, lon, gps_lost, seq):
         with self.lock:
             record = self._record(user, trip_id)
@@ -358,6 +370,8 @@ class Service:
                 elif trip.offered or trip.offer:
                     trip.check()
             self.revision += 1
+            self.moves += 1
+            record["moves"] = record.get("moves", 0) + 1
             return self.state(user, trip_id)
 
     def _place(self, record, xy):

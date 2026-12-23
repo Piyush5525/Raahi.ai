@@ -67,6 +67,10 @@ trip + report + closure over HTTP and WebSocket, and a review finds nothing seri
 18. (M4) Reloading on the preview screen started the simulated drive. Fixed, test added.
 19. (M3) A slow old poll answer could replace a newer one. Fixed by review; no test.
 
+20. (M6) Closing a road with 20 trips running blocked the server for 7.7 s; every position update also woke every
+    event stream. Now 1.9 s. Test added for the stream part; `src/load_check.py` measures the whole.
+21. (M6) A binary WebSocket message raised an unhandled error. Fixed, test added.
+
 ## Carried into M6
 - Login lock-out is by name, so anyone local can lock a name for a minute; failure list is not pruned.
 - A vehicle driving the wrong way within 40 m of its route is not noticed.
@@ -88,5 +92,10 @@ extra ones from review, run in Edge against the real pilot map. Run the whole se
 ## M6 plan and checks
 Plan: audit dependencies, test input and rate limits and error answers, scan git history for secrets, measure
 contrast on every screen by day and night, time 20 simulated trips at once. Fix what is serious. Write the docs.
-- [ ] dependency audit  - [ ] input and rate limits  - [ ] errors  - [ ] secrets in history
-- [ ] accessibility  - [ ] 20 trips  - [ ] README, architecture, demo script, known limits
+- [x] dependency audit  - [x] input and rate limits  - [x] errors  - [x] secrets in history
+- [x] accessibility  - [x] 20 trips  - [x] README, architecture, demo script, known limits
+
+M6 findings: npm audit 0 vulnerabilities. pip-audit: setuptools upgraded to 84.1.0; Pillow 13.0.0 has CVE-2026-137940
+with no fixed version listed (the server never opens uploaded images). Git history: no `.env` value and no key-shaped
+string; one empty `.env` was once committed and removed (0 bytes). Added limits: 30 trip starts a minute, old login
+failures forgotten, 16 KB WebSocket messages. Contrast and labels checked in the browser, day and night.

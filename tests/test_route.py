@@ -347,3 +347,21 @@ def write_report():
 
 if __name__ == "__main__":
     write_report()
+
+
+def test_without_any_bus_recording_every_speed_is_a_labelled_assumption(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    import pandas as pd
+
+    import route_map
+    monkeypatch.setattr(route_map.system4, "WORK", tmp_path)          # a fresh copy: nothing recorded yet
+    monkeypatch.setattr(route_map.system4, "fingerprint", lambda: "x")
+    pilot = route_map.PilotMap.__new__(route_map.PilotMap)
+    pilot.network = SimpleNamespace(edges=[SimpleNamespace(highway="primary"), SimpleNamespace(highway="residential")])
+    pilot.links, pilot.link_of = {}, [None, None]
+    pilot.summary, pilot.usual = pilot._tables()
+    assert pilot.has_bus_data() is False
+    speeds = pilot.speeds(pd.Timestamp("2026-01-01 04:00", tz="UTC"))
+    assert [s.source for s in speeds] == ["d assumption", "d assumption"]
+    assert pilot.latest_time().tzinfo is not None
