@@ -236,11 +236,16 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
         <section className={`map-col ${tab === "map" ? "shown" : ""}`} aria-label="Map">
           <MapView roads={roads} lines={lines} dots={dots} places={places} night={night} label="Map of reported places"
             fit={detail?.segments?.length ? { key: detail.id, coords: detail.segments.flatMap((s: any) => s.coords) }
-              : gate && !selected ? { key: gate.id, coords: [[gate.lat, gate.lon]] } : undefined} />
+              : gate && !selected ? { key: gate.id, coords: [[gate.lat, gate.lon]] }
+              // otherwise every ambulance and its route, so that none is cut off at an edge
+              : ambulances.some((a) => a.position) ? { key: `trips:${ambulances.map((a) => `${a.id}:${!!a.position}`).join()}`,
+                coords: ambulances.flatMap((a) => [...a.coords, ...(a.position ? [[a.position.lat, a.position.lon] as LatLon] : [])]) }
+              : undefined} />
         </section>
         <section className={tab === "evidence" ? "shown" : ""} aria-label="Evidence">
           <h2>Evidence</h2>
-          {!selected && <p className="muted">Choose an item in the review queue.</p>}
+          {!selected && <p className="muted" data-testid="evidence-hint">Choose a report in the review queue. Its road section, the reports
+            behind it and the decision buttons appear here.</p>}
           {selected && !detail && <p role="status">Loading…</p>}
           {detail && !confirm && <Evidence incident={detail} onAct={(action) => { setNotice(""); setConfirm({ action, incident: detail }); }} />}
           {confirm && (

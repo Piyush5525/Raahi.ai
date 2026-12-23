@@ -30,6 +30,7 @@ from google.transit import gtfs_realtime_pb2
 
 ROOT = Path(__file__).resolve().parent.parent
 ENV, LIVE = ROOT / ".env", ROOT / "data" / "delhi_bus" / "live"
+ROLLING_S = 20 * 60  # recent.pq (parquet): what live bus speeds are worked out from (src/live_bus.py)
 CONFIRM_S = 5  # a second Ctrl+C within this many seconds stops the recorder
 KEY_NAME, SALT_NAME = "DELHI_GTFS_RT_KEY", "BUS_ID_SALT"
 SCHEMA = pa.schema([("bus", pa.string()), ("route_id", pa.string()), ("trip_id", pa.string()),
@@ -128,12 +129,15 @@ class Recorder:
         self.state_path, self.stop_path = self.folder / "status.json", self.folder / "STOP"
         self.last_seen = {}  # bus -> what identifies its last saved position
         self.hour, self.rows = None, []
+        self.recent = []  # the rows of the last ROLLING_S seconds
         previous = json.loads(self.state_path.read_text()) if self.state_path.exists() else {}
         self.last_ok = previous.get("last_ok")
         self.stats = {"requests": 0, "good": 0, "errors": 0, "rows": 0, "repeats": 0, "outside": 0, "gaps": 0, "ids_blanked": 0}
         for path in sorted(self.folder.glob("buses_*.parquet"))[-2:]:  # so a restart does not save repeats
             for row in pq.read_table(path).to_pylist():
                 self.last_seen[row["bus"]] = self._identity(row["position_time"], row["lat"], row["lon"])
+                if row["fetched_time"].timestamp() >= self.now() - ROLLING_S:
+                    self.recent.append(row)
 
     def hashed(self, vehicle):
         return hmac.new(self.salt, vehicle.encode(), hashlib.sha256).hexdigest()[:16]
@@ -181,6 +185,17 @@ class Recorder:
         pq.write_table(pa.Table.from_pylist(self.rows, schema=SCHEMA), temporary, compression="zstd")
         temporary.replace(path)
 
+    def roll(self, rows, fetched):
+        """A small file of the newest rows, so that the app need not touch the hourly files. A failure here
+        (the app may be reading it) is logged and never stops the recording."""
+        self.recent = [r for r in self.recent + rows if r["fetched_time"].timestamp() >= fetched - ROLLING_S]
+        try:
+            temporary = self.folder / "recent.pq.tmp"
+            pq.write_table(pa.Table.from_pylist(self.recent, schema=SCHEMA), temporary, compression="zstd")
+            temporary.replace(self.folder / "recent.pq")
+        except OSError as error:
+            self.log("rolling file not written", error=type(error).__name__)
+
     def poll(self):
         """One request. Returns (feed time, positions) or raises FetchError."""
         self.stats["requests"] += 1
@@ -191,6 +206,7 @@ class Recorder:
             self.log("gap", seconds=round(fetched - self.last_ok))
         rows = self.keep(positions, fetched)
         self.save(rows, fetched)
+        self.roll(rows, fetched)
         self.stats["good"] += 1
         self.stats["rows"] += len(rows)
         self.last_ok = fetched

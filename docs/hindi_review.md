@@ -72,3 +72,47 @@ Gate labels (`gateText` in [i18n.ts](../web/src/drive/i18n.ts)):
 | `stillNeeded` | Choose the lines marked “Choose…” to send. | भेजने के लिए “चुनें…” वाली पंक्तियाँ चुनें। |
 
 The direction names in the form (उत्तर, दक्षिण, …) also need checking.
+
+## Combined round (not yet checked by a person)
+
+| key | English | Hindi |
+|---|---|---|
+| `lastKnown` | Based on last known position. | पिछली ज्ञात स्थिति के आधार पर। |
+| `positionAge` | position {n} s old | स्थान {n} से. पुराना |
+| `gpsIsOff` | GPS LOSS IS ON | GPS बंद है (अभ्यास) |
+| `longer` | {n} longer | {n} ज़्यादा |
+| `shorter` | {n} shorter | {n} कम |
+| `minuteOne` | 1 minute | 1 मिनट |
+| `minuteMany` | {n} minutes | {n} मिनट |
+| `reported` | {what} reported ahead on {road}. Not confirmed yet. | आगे {road} पर {what} की सूचना। अभी पुष्टि नहीं हुई। |
+| `confirmedAhead` | {what} ahead on {road}. | आगे {road} पर {what}। |
+| `assumedDelay` | Assumed delay {n}, not measured. | अनुमानित देरी {n}, मापी नहीं गई। |
+| `wAccident` | Accident | दुर्घटना |
+| `wBreakdown` | Breakdown | वाहन खराबी |
+| `wBlockage` | Blockage | रुकावट |
+| `wCongestion` | Congestion | जाम |
+| `wOther` | Problem | समस्या |
+| `saves` | New route saves about {n}. | नया रास्ता लगभग {n} बचाता है। |
+| `heavyAhead` | Heavy traffic ahead. | आगे भारी ट्रैफ़िक। |
+| `accidentAhead` | Accident ahead. | आगे दुर्घटना। |
+| `problemAhead` | A problem ahead. | आगे समस्या है। |
+| `fasterNow` | A faster route is open. | एक तेज़ रास्ता खुल गया है। |
+| `keptOld` | Back on your old route. | आप पुराने रास्ते पर हैं। |
+| `stillTraffic` | Traffic ahead, but this is still the fastest route. | आगे ट्रैफ़िक है, पर यही रास्ता अब भी सबसे तेज़ है। |
+| `stillAccident` | Accident ahead, but this is still the fastest route. | आगे दुर्घटना है, पर यही रास्ता अब भी सबसे तेज़ है। |
+| `keepOld` | Keep old route | पुराना रास्ता रखें |
+| `bothTimes` | Old route {a} · new route {b} | पुराना रास्ता {a} · नया रास्ता {b} |
+| `thisTime` | This route: {a} left | यह रास्ता: {a} बाकी |
+| `simTraffic` | SIMULATED traffic | नकली (SIMULATED) ट्रैफ़िक |
+| `slow` | Slow | धीमा |
+| `heavy` | Heavy | भारी |
+| `clear` | Clear all | सब साफ़ करें |
+| `theRoundabout` | the roundabout | गोल चक्कर |
+| `rbStraight` | At the roundabout, go straight | गोल चक्कर पर सीधे जाएँ |
+| `rbExit` | At the roundabout, take the {nth} exit | गोल चक्कर से {nth} निकास लें |
+| `rbLeft` | At the roundabout, turn left | गोल चक्कर पर बाएँ मुड़ें |
+| `rbRight` | At the roundabout, turn right | गोल चक्कर पर दाएँ मुड़ें |
+| `nth` | 1st,2nd,3rd,4th,5th,6th,7th,8th | पहला,दूसरा,तीसरा,चौथा,पाँचवाँ,छठा,सातवाँ,आठवाँ |
+| `mainHospitals` | Main hospitals | मुख्य अस्पताल |
+| `cannotChoose` | Cannot be chosen until checked | जाँच होने तक चुना नहीं जा सकता |
+| `closedAhead` (reworded) | {road} is closed ahead. | आगे {road} बंद है। |

@@ -22,8 +22,26 @@ const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.r
 const minutes = (s: number) => `${Math.max(1, Math.round(s / 60))} min`;
 const clock = (inSeconds: number) => new Date(Date.now() + inSeconds * 1000).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
 const CHANGE_MS = 7000; // how long the old and new routes are shown together
-const verb = (t: Words, action: string) =>
-  action === "left" ? t.turnLeft : action === "right" ? t.turnRight : action === "uturn" ? t.uturn : t.cont;
+/** "roundabout:side:exit number", the number empty when it cannot be counted. */
+const verb = (t: Words, action: string) => {
+  const [kind, side, exit] = action.split(":");
+  if (kind === "roundabout") {
+    const nth = t.nth.split(",")[Number(exit) - 1];
+    return side === "straight" ? t.rbStraight : nth ? t.rbExit.replace("{nth}", nth) : side === "left" ? t.rbLeft : t.rbRight;
+  }
+  return action === "left" ? t.turnLeft : action === "right" ? t.turnRight : action === "uturn" ? t.uturn : t.cont;
+};
+const arrow = (action: string) => {
+  const [kind, side] = action.split(":");
+  return (kind !== "roundabout" ? action : side === "straight" ? "continue" : side) as "left" | "right" | "uturn" | "continue";
+};
+const isRotary = (name: string) => /^\s*(rotary|roundabout)\b/i.test(name);
+/** "Rotary 14" means nothing to a driver: it is "the roundabout". */
+const roadName = (t: Words, name: string) => (isRotary(name) ? t.theRoundabout : name);
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+// the most urgent message bars first; at most two are shown
+const URGENCY: Record<string, number> = { no_route: 0, offline: 1, error: 2, offer: 3, route_changed: 4, gps: 5,
+  warning: 6, partial: 6, fastest: 7, gate: 8, notice: 9 };
 const spokenIds = () => new Set<string>(JSON.parse(sessionStorage.getItem("raahi.spoken") ?? "[]"));
 
 function App() {
@@ -171,6 +189,8 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
   }
 
   // ---- the simulated ambulance ---------------------------------------------
+  const [simRoad, setSimRoad] = useState("");
+  const demo = useRef<HTMLDetailsElement>(null);
   const navigating = active && (screen === "nav" || screen === "preferences" || screen === "report");
   useEffect(() => {
     if (!navigating) return;
@@ -228,24 +248,44 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
   }, [trip?.arrived]);
 
   // ---- speaking: each alert once, a new route only when the map shows it -----
-  const sentence = useCallback((a: any) => {
+  const sentence = useCallback((raw: any) => {
+    const a = raw.road ? { ...raw, road: roadName(t, raw.road) } : raw;
     const basis = a.last_known ? ` ${t.lastKnown}` : "";
+    const span = (seconds: number) => {
+      const n = Math.max(1, Math.round(Math.abs(seconds) / 60));
+      return n === 1 ? t.minuteOne : t.minuteMany.replace("{n}", String(n));
+    };
+    const what = (type: string) => ({ accident: t.wAccident, breakdown: t.wBreakdown, blockage: t.wBlockage,
+      congestion: t.wCongestion }[type as "accident"] ?? t.wOther);
     if (a.kind === "route_changed") {
+      if (a.kept) return t.keptOld + basis;
       if (!a.cause) return t.routeChanged + basis;
-      const what = a.cause === "locked_gate" ? t.isLocked.replace("{road}", gateText(a.road, prefs.lang))
-        : t.closedAhead.replace("{road}", a.road || t.aRoad);
-      const minutes = Math.round((a.delta_s ?? NaN) / 60); // left out when it is not known
-      const cost = Number.isNaN(minutes) ? t.newRouteOnly : minutes === 0 ? t.newRouteSame
-        : t.newRoute.replace("{d}", `${minutes > 0 ? "+" : "−"}${Math.abs(minutes)} min`);
-      return `${what} ${cost}${basis}`;
+      if (a.cause === "closed" || a.cause === "locked_gate") {
+        const why = a.cause === "locked_gate" ? t.isLocked.replace("{road}", gateText(a.road, prefs.lang))
+          : t.closedAhead.replace("{road}", a.road || t.aRoad);
+        const delta = a.delta_s ?? NaN; // left out when it is not known
+        const cost = Number.isNaN(delta) ? t.newRouteOnly : Math.round(delta / 60) === 0 ? t.newRouteSame
+          : t.newRoute.replace("{d}", (delta > 0 ? t.longer : t.shorter).replace("{n}", span(delta)));
+        return `${capital(why)} ${cost}${basis}`;
+      }
+      const why = a.cause === "traffic" ? t.heavyAhead : a.cause === "accident" ? t.accidentAhead
+        : a.cause === "faster" ? t.fasterNow : t.problemAhead;
+      return `${why} ${t.saves.replace("{n}", span(a.old_s - a.new_s))}${basis}`;
     }
+    if (a.kind === "fastest") return a.cause === "traffic" ? t.stillTraffic : t.stillAccident;
     if (a.kind === "no_route") return a.wrong_way ? t.wrongWay : a.locked_gate ? t.lockedGate : a.withdrawn ? t.withdrawn : t.noRoute;
-    if (a.kind === "warning") return `${t.warning}: ${a.road || t.unnamed}.`;
+    if (a.kind === "warning") {
+      const line = (a.confirmed ? t.confirmedAhead : t.reported).replace("{what}", what(a.type)).replace("{road}", a.road || t.unnamed);
+      return a.confirmed && a.assumed_delay_s ? `${line} ${t.assumedDelay.replace("{n}", span(a.assumed_delay_s))}` : line;
+    }
     if (a.kind === "partial") return `${t.partialAhead}: ${a.road || t.unnamed}.`;
     if (a.kind === "gate") return `${t.gate}.`;
     if (a.kind === "offer") return t.offer.replace("{min}", String(Math.round((current.current?.offer?.saving_s ?? 0) / 60)));
     return "";
   }, [t, prefs.lang]);
+  /** Both times behind a decision, shown under its sentence. */
+  const times = (a: any) => a.old_s === undefined ? "" : a.kind === "fastest" ? t.thisTime.replace("{a}", minutes(a.new_s))
+    : t.bothTimes.replace("{a}", minutes(a.old_s)).replace("{b}", minutes(a.new_s));
   const announce = useCallback(() => {
     const now = current.current;
     if (!now) return;
@@ -266,7 +306,7 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
   }, [alertKey, screen]);
 
   const turn = trip?.next_turn;
-  const turnText = turn ? `${verb(t, turn.action)} ${t.onto} ${turn.road || t.unnamed}` : t.ahead;
+  const turnText = turn ? `${verb(t, turn.action)} ${t.onto} ${roadName(t, turn.road) || t.unnamed}` : t.ahead;
   const near = turn && turn.in_m <= 200;
   // a turn is spoken only once the map shows the route it belongs to, so after "route changed"
   const drawn = trip?.route ? `${trip.id}:${trip.route.version}` : "";
@@ -327,6 +367,25 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
     }
   }
 
+  async function keepOld() {
+    try {
+      apply(await api(`/trips/${trip.id}/keep`, token, {}));
+    } catch (x) {
+      setNotice((x as ApiError).message);
+    }
+  }
+
+  /** SIMULATED traffic, for the demonstration only. */
+  async function simulate(level: string) {
+    demo.current?.removeAttribute("open"); // out of the way of the map and of what follows
+    try {
+      apply(await api(`/trips/${trip.id}/demo-traffic`, token, level === "clear" ? { level } : { level, road: simRoad || roadsAhead[0] }));
+    } catch (x) {
+      setNotice((x as ApiError).message);
+    }
+  }
+  const roadsAhead = [...new Set((trip?.route?.turns ?? []).map((x: any) => x.road).filter((name: string) => name && !isRotary(name)))] as string[];
+
   const open = (s: Screen) => { setCame(screen); setNotice(""); setScreen(s); };
 
   const route = trip?.route;
@@ -355,7 +414,8 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
   useEffect(() => { if (screen === "preview" && lockedOut) speak(t.lockedPreview, prefs.lang, prefs.muted); }, [screen === "preview" && lockedOut]);
   const following = screen === "nav" && !overview && !changing && position.current
     ? { at: position.current, bearing: heading.current } : null;
-  const fit = changing ? { key: `${trip.id}:${change!.version}:change`, coords: [...change!.old, ...route.coords] }
+  const fit = changing ? { key: `${trip.id}:${change!.version}:change`,
+    coords: [...change!.old, ...route.coords, ...dots.filter((d) => d.kind !== "gate").map((d) => d.at)] }
     : route ? { key: `${trip.id}:${route.version}:${overview}`, coords: route.coords }
       : lockedOut ? { key: `${trip.id}:locked`, coords: dots.map((d) => d.at) } : undefined;
   const map = (
@@ -363,6 +423,13 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
       stamp={route?.version} onReady={screen === "nav" && route ? () => { announce(); setShown(drawn); } : undefined} />
   );
   const moving = screen === "nav" || screen === "report";
+  const offlineNow = offline || loadFailed;
+  const bars = [offlineNow && { key: "offline", kind: "offline" }, !!error && { key: "error", kind: "error" },
+    gpsLost && screen === "nav" && { key: "gps", kind: "gps" },
+    ...(screen === "nav" ? trip?.alerts ?? [] : []).filter((a: any) => a.kind !== "offer").map((a: any) => ({ key: a.id, kind: a.kind })),
+    screen === "nav" && !!trip?.offer && { key: "offer", kind: "offer" }, screen === "nav" && !!notice && { key: "notice", kind: "notice" },
+  ].filter(Boolean) as { key: string; kind: string }[];
+  const top = new Set([...bars].sort((a, b) => URGENCY[a.kind] - URGENCY[b.kind]).slice(0, 2).map((b) => b.key));
   const next = route?.turns?.[1];
 
   return (
@@ -375,9 +442,9 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
           : <button onClick={() => setScreen(came)}>{t.back}</button>)}
       </header>
       <p className="banner sim">{t.simulated}</p>
-      {(offline || loadFailed) && <p className="banner bad" role="alert">{t.offline}</p>}
-      {gpsLost && screen === "nav" && <p className="banner warn" role="alert">{t.gpsLost}</p>}
-      {error && <p className="banner bad" role="alert">{error}</p>}
+      {top.has("offline") && <p className="banner bad" role="alert">{t.offline}</p>}
+      {top.has("gps") && <p className="banner warn" role="alert">{t.gpsLost}</p>}
+      {top.has("error") && <p className="banner bad" role="alert">{error}</p>}
       <div className="body">
         {screen === "home" && <Home t={t} token={token} info={info} listed={hospitals} lang={prefs.lang} onPick={preview} onOut={onOut} />}
 
@@ -403,27 +470,31 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
         {screen === "nav" && trip && (
           <>
             <div className="turn" role="status">
-              {turn && route && <Icon name={turn.action} size={56} />}
+              {turn && route && <Icon name={arrow(turn.action)} size={56} />}
               <div>
                 {turn && route && <span className="turn-distance">{km(turn.in_m)}</span>}
                 <strong data-testid="turn">{!route ? t.waiting : turn
-                  ? <><span className="turn-verb">{verb(t, turn.action)} {prefs.lang === "en" ? `${t.onto} ` : ""}</span>{turn.road || t.unnamed}</> : turnText}</strong>
-                {route && next && <span className="then">{t.then} <Icon name={next.action} size={20} /> {next.road || t.unnamed}</span>}
+                  ? <><span className="turn-verb">{verb(t, turn.action)} {prefs.lang === "en" ? `${t.onto} ` : ""}</span>{roadName(t, turn.road) || t.unnamed}</> : turnText}</strong>
+                {route && next && <span className="then">{t.then} <Icon name={arrow(next.action)} size={20} /> {roadName(t, next.road) || t.unnamed}</span>}
               </div>
             </div>
             <div className="stage">
               {map}
               <div className="over-top" aria-live="assertive">
-                {trip.alerts.filter((a: any) => a.kind !== "offer").map((a: any) => (
-                  <p key={a.id} data-testid={`alert-${a.withdrawn ? "withdrawn" : a.kind}`}
-                    className={`banner ${a.kind === "no_route" ? "bad" : a.kind === "route_changed" ? "info" : "warn"}`}>
-                    {(a.kind === "warning" || a.kind === "partial") && <><Icon name={a.kind === "partial" ? "partial" : "report"} size={20} /> </>}{sentence(a)}
-                    {a.kind === "gate" && ` ${gateList}`}{a.locked_gate && ` ${gateNames}.`}
-                  </p>
+                {trip.alerts.filter((a: any) => a.kind !== "offer" && top.has(a.id)).sort((a: any, b: any) => URGENCY[a.kind] - URGENCY[b.kind]).map((a: any) => (
+                  <div key={a.id} className={`banner ${a.kind === "no_route" ? "bad" : a.kind === "route_changed" || a.kind === "fastest" ? "info" : "warn"}`}>
+                    <p data-testid={`alert-${a.withdrawn ? "withdrawn" : a.kind}`}>
+                      {(a.kind === "warning" || a.kind === "partial") && <><Icon name={a.kind === "partial" ? "partial" : "report"} size={20} /> </>}{sentence(a)}
+                      {a.kind === "gate" && ` ${gateList}`}{a.locked_gate && ` ${gateNames}.`}
+                    </p>
+                    {times(a) && <p className="times" data-testid="times">{times(a)}</p>}
+                    {a.keep_old && <button onClick={keepOld}>{t.keepOld}</button>}
+                  </div>
                 ))}
-                {trip.offer && (
+                {trip.offer && top.has("offer") && (
                   <div className="banner info" data-testid="offer" role="alertdialog" aria-label={t.accept}>
                     <p>{t.offer.replace("{min}", String(Math.round(trip.offer.saving_s / 60)))}</p>
+                    {times(trip.offer) && <p className="times">{times(trip.offer)}</p>}
                     {trip.offer.gates?.length > 0 && <p>{t.gate}.</p>}
                     <div className="row">
                       <button className="primary" onClick={() => answer(true)}>{t.accept}</button>
@@ -431,13 +502,22 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
                     </div>
                   </div>
                 )}
-                {notice && <p className="banner info" role="status">{notice}</p>}
+                {top.has("notice") && <p className="banner info" role="status">{notice}</p>}
               </div>
               <div className="over-bottom">
-                <details className="demo">
+                <details className="demo" ref={demo}>
                   <summary><span>{t.demo}{gpsLost && <b className="error">{t.gpsIsOff}</b>}</span></summary>
                   <button onClick={() => setGpsLost(!gpsLost)}>{gpsLost ? t.gpsOn : t.gpsOff}</button>
                   <button onClick={() => setBackwards(!backwards)} aria-pressed={backwards}>{backwards ? t.simRight : t.simWrong}</button>
+                  <fieldset data-testid="sim-traffic">
+                    <legend>{t.simTraffic}</legend>
+                    <select aria-label={t.road} value={simRoad} onChange={(e) => setSimRoad(e.target.value)}>
+                      {roadsAhead.map((name) => <option key={name} value={name}>{name}</option>)}
+                    </select>
+                    <button disabled={!roadsAhead.length} onClick={() => simulate("slow")}>{t.slow}</button>
+                    <button disabled={!roadsAhead.length} onClick={() => simulate("heavy")}>{t.heavy}</button>
+                    <button onClick={() => simulate("clear")}>{t.clear}</button>
+                  </fieldset>
                 </details>
                 <button className="chip" aria-pressed={overview} onClick={() => setOverview(!overview)}>
                   <Icon name={overview ? "follow" : "overview"} size={20} /> {overview ? t.follow : t.overview}
@@ -542,10 +622,13 @@ function Home({ t, token, info, listed, lang, onPick, onOut }: {
   }, [origin?.lat, origin?.lon, !!listed]);
   const found = (near?.start === start ? near!.hospitals : [])
     .filter((h) => [h.name, ...(h.also ?? [])].some((n) => n.toLowerCase().includes(query.trim().toLowerCase())));
+  // AIIMS Emergency is first of the main ones; the rest stay nearest first
+  const main = found.filter((h) => h.main !== undefined && h.kind !== "check").sort((a, b) => Number(b.main === 0) - Number(a.main === 0));
   const groups = [
-    { title: t.hospitals, items: found.filter((h) => h.kind !== "clinic" && h.kind !== "check").slice(0, 8) },
+    { title: t.mainHospitals, items: main },
+    { title: t.hospitals, items: found.filter((h) => h.main === undefined && h.kind !== "clinic" && h.kind !== "check").slice(0, 8) },
     { title: t.clinics, items: found.filter((h) => h.kind === "clinic").slice(0, 4) },
-    { title: t.needsChecking, items: found.filter((h) => h.kind === "check"), apart: true },
+    { title: t.needsChecking, items: found.filter((h) => h.kind === "check"), apart: true, locked: true },
   ].filter((g) => g.items.length);
   const away = (h: any) => h.metres !== undefined ? `${km(h.metres)} · ${t.about.replace("{t}", minutes(h.eta_s))}`
     : h.straight_m !== undefined ? t.straight.replace("{d}", km(h.straight_m)) : "";
@@ -562,8 +645,9 @@ function Home({ t, token, info, listed, lang, onPick, onOut }: {
       {groups.map((group, g) => (
         <Group key={group.title} title={group.title} apart={group.apart} open={!!query.trim()}>
           <div className="list">
+            {group.locked && <p className="muted">{t.cannotChoose}</p>}
             {group.items.map((h, n) => (
-              <button key={`${h.name}${h.lat}`} disabled={!origin} onClick={() => onPick(h, origin)}
+              <button key={`${h.name}${h.lat}`} disabled={!origin || group.locked} onClick={() => onPick(h, origin)}
                 aria-labelledby={`h${g}-${n}`} aria-describedby={`d${g}-${n}`}>
                 <span id={`h${g}-${n}`}>{h.name}</span>
                 <span className="muted" id={`d${g}-${n}`}>{away(h)}</span>

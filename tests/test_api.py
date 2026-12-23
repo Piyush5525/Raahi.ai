@@ -255,17 +255,13 @@ def test_no_legal_route_and_reopening(world):
     assert roads(state) == "ABEFCD"
     assert world.decide(first, "reopen").status_code == 200
     state = world.state(trip["id"])
-    assert roads(state) == "ABEFCD" and state["offer"] is None          # 60 s saved is under 3 minutes
+    assert roads(state) == "ABEFCD" and state["offer"] is None          # one check is not enough to change for time
     assert roads(world.trip("driver2")) == "ABCD"
 
 
-def test_partial_detour_is_offered_then_accepted(world):
-    world.service.env.engine.cfg["status"] = {**world.service.env.engine.cfg["status"], "partial_speed_factor": 0.1}
+def test_a_faster_route_is_offered_for_one_report_then_accepted(world):
     trip = world.trip()
-    incident = world.report(passability="partial")["incident_id"]
-    assert world.decide(incident, "partial").status_code == 200
-    state = world.state(trip["id"])
-    assert state["offer"] is None and roads(state) == "ABCD"              # one update is not enough
+    world.report(passability="partial")
     state = world.at(trip["id"], 100)
     assert state["offer"] and state["route"]["version"] == 1              # offered, not applied
     reply = world.post("driver1", f"/trips/{trip['id']}/detour", {"offer_id": state["offer"]["id"], "accept": True})
@@ -274,15 +270,14 @@ def test_partial_detour_is_offered_then_accepted(world):
     assert again.status_code == 409
 
 
-def test_partial_detour_rejected_is_not_offered_again(world):
-    world.service.env.engine.cfg["status"] = {**world.service.env.engine.cfg["status"], "partial_speed_factor": 0.1}
+def test_a_rejected_offer_is_not_made_again(world):
     trip = world.trip()
-    incident = world.report(passability="partial")["incident_id"]
-    world.decide(incident, "partial")
+    world.report(passability="partial")
     state = world.at(trip["id"], 100)
     reply = world.post("driver1", f"/trips/{trip['id']}/detour", {"offer_id": state["offer"]["id"], "accept": False})
     assert reply.status_code == 200 and reply.json()["offer"] is None and reply.json()["route"]["version"] == 1
     for x in (150, 200, 250):
+        world.clock.tick(31)
         assert world.at(trip["id"], x)["offer"] is None
 
 

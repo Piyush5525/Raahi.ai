@@ -2,6 +2,7 @@
 import asyncio
 import contextlib
 from datetime import datetime
+from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, Query, Response, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
@@ -68,6 +69,12 @@ class GateMark(Body):
     state: str = Field(pattern="^(open|locked)$")
     reason: str = Field(max_length=300)
     expected_version: int
+
+
+class DemoTraffic(Body):
+    level: Literal["slow", "heavy", "clear"]
+    road: str | None = Field(None, max_length=200)
+    road_id: str | None = Field(None, max_length=100)
 
 
 class Detour(Body):
@@ -143,6 +150,14 @@ def create_app(service, extra=None):
     @app.post("/trips/{trip_id}/detour")
     def detour(trip_id: str, body: Detour, who=Depends(user)):
         return service.detour(who[0], trip_id, body.offer_id, body.accept)
+
+    @app.post("/trips/{trip_id}/keep")
+    def keep(trip_id: str, who=Depends(user)):
+        return service.keep_old(who[0], trip_id)
+
+    @app.post("/trips/{trip_id}/demo-traffic")
+    def demo_traffic(trip_id: str, body: DemoTraffic, who=Depends(user)):
+        return service.demo_traffic(who[0], trip_id, body.level, body.road, body.road_id)
 
     @app.websocket("/trips/{trip_id}/events")
     async def events(socket: WebSocket, trip_id: str):

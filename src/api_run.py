@@ -10,6 +10,8 @@ import os
 import re
 import secrets
 import threading
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -18,6 +20,7 @@ from fastapi import Depends
 from fastapi.staticfiles import StaticFiles
 
 import bus_recorder
+import live_bus
 from shapely.geometry import LineString, MultiLineString, mapping
 from shapely.ops import linemerge
 
@@ -27,13 +30,14 @@ from api_store import Store
 from eta_network import ROOT
 from hospital_list import curate
 from report_reader import LocalModel, Off
-from route_map import IST, PilotMap
+from route_map import IST, ROUNDABOUT_NAME, PilotMap
 
 ENV = ROOT / ".env"
 DB = ROOT / "data" / "app" / "raahi.db"
 WEB = Path(os.environ.get("RAAHI_WEB_DIST") or ROOT / "web" / "dist")  # the tests build into their own folder
 ACCOUNTS = {"driver": "driver", "operator": "operator", "operator2": "operator", "authority": "authority"}
 SPEED_REFRESH_S = 300
+BUS_REFRESH_S = 60
 ATTRIBUTION = "Road map (c) OpenStreetMap contributors, ODbL. Bus speeds: Delhi Transport Stack (Delhi Buses GTFS-RT)."
 
 
@@ -57,6 +61,8 @@ class PilotEnvironment(Environment):
     def __init__(self, now):
         self.pilot = PilotMap()
         self.engine = self.pilot.engine(pd.Timestamp(now))
+        self.engine.router.speeds = self.pilot.speeds(pd.Timestamp(now), live=True)
+        self.live_buses = {}  # edge -> (Speed, newest bus), kept up to date by watch_buses
         self.speeds_at = now
         self._hospitals = curate(self.pilot.hospitals(self.engine))
 
@@ -76,11 +82,24 @@ class PilotEnvironment(Environment):
         return self._places
 
     def refresh(self, now):
+        """The base speeds, when it is time to work them out again."""
         if (now - self.speeds_at).total_seconds() >= SPEED_REFRESH_S:
-            router = self.engine.router
-            router.speeds = self.pilot.speeds(pd.Timestamp(now))
-            router.vmax = max(s.kmh for s in router.speeds) / 3.6
             self.speeds_at = now
+            return self.pilot.speeds(pd.Timestamp(now), live=True)
+
+    def recent(self):
+        return self.live_buses
+
+    def watch_buses(self):
+        """Every minute, outside the service's lock: bus speeds from the recorder's rolling file."""
+        buses = live_bus.RecentBuses(bus_recorder.LIVE / "recent.pq")
+        while True:
+            try:
+                self.live_buses = buses(datetime.now(timezone.utc))
+            except Exception as error:  # routing carries on with the base speeds
+                self.live_buses = {}
+                print(f"live bus speeds: {type(error).__name__}", flush=True)
+            time.sleep(BUS_REFRESH_S)
 
     def roads(self):
         """Every road segment once, as GeoJSON, for the screens to draw."""
@@ -90,7 +109,8 @@ class PilotEnvironment(Environment):
             if mark in seen:
                 continue
             seen.add(mark)
-            key = (edge.highway.removesuffix("_link"), edge.name, bool(edge.level))
+            name = "" if ROUNDABOUT_NAME.match(edge.name) else edge.name  # not written on the map either
+            key = (edge.highway.removesuffix("_link"), name, bool(edge.level))
             groups.setdefault(key, []).append(LineString([(round(x, 6), round(y, 6)) for x, y in points]))
         features = []
         for (kind, name, raised), lines in groups.items():  # joined up, so that a name has room to be written along it
@@ -130,12 +150,11 @@ def web_app(service, env, roads=None):
 
 
 def build(db=DB):
-    from datetime import datetime, timezone
-
     env = PilotEnvironment(datetime.now(timezone.utc))
     db.parent.mkdir(parents=True, exist_ok=True)
     reader = Off() if os.environ.get("RAAHI_AI") == "off" else LocalModel()
     service = Service(env, Store(db), reader=reader)
+    threading.Thread(target=env.watch_buses, daemon=True).start()
     threading.Thread(target=reader.load, daemon=True).start()  # loaded once; the screens show it waiting
     for name, password in demo_passwords().items():
         service.create_user(name, password, ACCOUNTS[name])

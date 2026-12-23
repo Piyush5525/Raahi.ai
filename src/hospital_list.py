@@ -29,5 +29,6 @@ def curate(listed, config=None):
         if i in gone:
             continue
         why = next((r["why"] for r in config["check"] if same(h, r)), None)
-        out.append({**h, **({"also": also[i]} if i in also else {}), **({"check": why} if why else {})})
+        main = next((n for n, r in enumerate(config.get("main", [])) if same(h, r)), None)
+        out.append({**h, **({} if main is None else {"main": main}), **({"also": also[i]} if i in also else {}), **({"check": why} if why else {})})
     return out

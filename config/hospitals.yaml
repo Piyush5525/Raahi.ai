@@ -27,3 +27,12 @@ check:  # mapped as a hospital, but does not look like one: listed apart, never 
   - {name: MCW Defence Colony, why: "maternity and child welfare centre"}
   - {name: MCW Hauz Khas, why: "maternity and child welfare centre"}
   - {name: MCW Sewa Nagar, why: "maternity and child welfare centre"}
+  - {name: Goyal MRI & Diagnostic Centre, why: "a diagnostic centre by its name"}
+  - {name: HOD Green Park - House Of Diagnostics, why: "a diagnostic centre by its name"}
+main:  # shown first, in this order for equal distance. ASSUMPTION: large hospitals a crew would know; check this
+  - {name: AIIMS Emergency, at: [28.56744, 77.20963]}
+  - {name: Safdarjung Hospital, at: [28.56725, 77.20509]}
+  - {name: Moolchand Khairati Ram Hospital, at: [28.56669, 77.23554]}
+  - {name: Primus Super Specialty Hospital, at: [28.59313, 77.18123]}
+  - {name: Saket City Hospital, at: [28.52741, 77.21423]}
+  - {name: MAX Hospital, at: [28.52735, 77.21168]}

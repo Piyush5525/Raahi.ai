@@ -21,7 +21,7 @@ const degrees = (a: LatLon, b: LatLon) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 /** A few hospital names: short ones, not on top of each other or of the destination (0.005 degrees is ~500 m). */
 export function keyPlaces(hospitals: any[], avoid?: LatLon): Place[] {
   const out: Place[] = [];
-  const short = hospitals.filter((h) => KEY_PLACE.test(h.name) && h.name.length <= 26)
+  const short = hospitals.filter((h) => !h.check && KEY_PLACE.test(h.name) && h.name.length <= 26) // never a doubtful entry
     .sort((a, b) => a.name.length - b.name.length);
   for (const h of short) {
     const at: LatLon = [h.lat, h.lon];
@@ -96,8 +96,8 @@ export default function MapView({ roads, lines, dots, fit, follow, places, night
                 "line-color": { old: night ? "#8b96ab" : "#6b778c", offer: "#7a4fd0", route: night ? "#5aa0ff" : "#1f5fd0", uncertain: "#2f7fd6",
                   partial: "#d98a00", closed: "#d0202f" }[kind],
                 "line-width": kind === "closed" ? 9 : kind === "route" ? 7 : 5,
-                ...(kind === "old" ? { "line-opacity": 0.55 } : {}),
-                ...(kind === "offer" || kind === "uncertain" ? { "line-dasharray": [2, 1.5] } : {}),
+                ...(kind === "old" ? { "line-opacity": 0.85 } : {}),
+                ...(kind === "old" || kind === "offer" || kind === "uncertain" ? { "line-dasharray": [2, 1.5] } : {}),
               },
             })),
             // road names, written with the device's own fonts: main roads first, side streets only close up
@@ -119,11 +119,12 @@ export default function MapView({ roads, lines, dots, fit, follow, places, night
     }
     m.on("load", () => setLoaded(true));
     // for the browser tests: where the camera is and where on the screen the vehicle is
-    m.on("moveend", () => {
+    m.on("moveend", (e: any) => {
       const el = box.current;
       if (!el) return;
       el.dataset.zoom = m.getZoom().toFixed(1);
       el.dataset.bearing = String(Math.round((m.getBearing() + 360) % 360));
+      if (e.heading !== undefined) el.dataset.heading = e.heading; // written together with the bearing it belongs to
     });
     m.on("click", (e) => pick.current?.([e.lngLat.lat, e.lngLat.lng]));
     map.current = m;
@@ -192,7 +193,13 @@ export default function MapView({ roads, lines, dots, fit, follow, places, night
     const room = Math.min(40, Math.max(8, m.getContainer().clientHeight / 6));
     m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     const under = m.getContainer().closest(".stage") ? 56 : 0; // the driver's buttons lie over the foot of the map
-    m.fitBounds(bounds, { padding: { top: room + 8, bottom: room + 16 + under, left: room, right: room }, maxZoom: 16, bearing: 0, animate: false });
+    // message bars lie over the head of the driver's map: nothing that matters may be behind them
+    const bars = m.getContainer().closest(".stage")?.querySelector<HTMLElement>(".over-top")?.offsetHeight ?? 0;
+    // top and bottom must leave some map between them, or the map library refuses to move at all
+    const height = m.getContainer().clientHeight;
+    const top = Math.min(room + 24 + bars, height * 0.5);
+    const bottom = Math.max(0, Math.min(room + 24 + under, height - top - 70));
+    m.fitBounds(bounds, { padding: { top, bottom, left: room + 12, right: room + 12 }, maxZoom: 16, bearing: 0, animate: false });
   }, [loaded, fit?.key, !!follow]);
 
   useEffect(() => {
@@ -202,8 +209,8 @@ export default function MapView({ roads, lines, dots, fit, follow, places, night
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // padding at the top puts the centre, and so the vehicle, two thirds of the way down
     m.easeTo({ center: lngLat(follow.at), zoom: 16.3, bearing: follow.bearing ?? 0,
-      padding: { top: Math.round(height * 0.4), bottom: 0, left: 0, right: 0 }, duration: still ? 0 : 500 });
-    if (box.current) box.current.dataset.heading = follow.bearing === null ? "unknown" : String(Math.round(follow.bearing));
+      padding: { top: Math.round(height * 0.4), bottom: 0, left: 0, right: 0 }, duration: still ? 0 : 500 },
+      { heading: follow.bearing === null ? "unknown" : String(Math.round(follow.bearing)) });
   }, [loaded, follow?.at[0], follow?.at[1], follow?.bearing, !!follow]);
 
   return (

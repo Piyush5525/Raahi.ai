@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
+import pandas as pd
 import pytest
 import uvicorn
 from playwright.sync_api import expect, sync_playwright
@@ -243,9 +244,9 @@ class Demo:
 @pytest.fixture
 def demo(env, browser, tmp_path):
     d = Demo(env, browser, tmp_path)
-    cfg, gps = dict(d.env.engine.cfg["status"]), dict(d.env.engine.cfg["gps"])
+    kept = {k: dict(d.env.engine.cfg[k]) for k in ("status", "gps", "reroute")}
     yield d
-    d.env.engine.cfg["status"], d.env.engine.cfg["gps"] = cfg, gps
+    d.env.engine.cfg.update(kept)
     d.close()
     assert not d.errors, d.errors
 
@@ -346,7 +347,7 @@ def test_02_app_report_warns_only(demo):
     page.get_by_role("button", name="Send report").click()
     expect(page.get_by_test_id("alert-warning")).to_be_visible()
     version(page, 1)
-    assert demo.trip()["route"]["coords"] == before and spoken(page, "Unconfirmed report") == 1
+    assert demo.trip()["route"]["coords"] == before and spoken(page, "reported ahead") == 1
     ops = demo.operator()
     expect(ops.get_by_test_id("card")).to_contain_text("Unverified")
     demo.shot(page, "02_driver_warned")
@@ -412,11 +413,11 @@ def test_05_closure_on_the_opposite_side(demo):
 
 @pytest.mark.parametrize("accept", [True, False], ids=["accepted", "rejected"])
 def test_06_partial_detour(demo, accept):
-    # SIMULATED heavy blockage, so that the other way saves more than 3 minutes
-    demo.env.engine.cfg["status"] = {**demo.env.engine.cfg["status"], "partial_speed_factor": 0.02}
+    # SIMULATED long assumed delay, so that the other way is clearly faster; one report only, so it is offered
+    demo.env.engine.cfg["reroute"] = {**demo.env.engine.cfg["reroute"],
+                                      "delay_s": {**demo.env.engine.cfg["reroute"]["delay_s"], "accident": 3600}}
     page = demo.driver()
-    incident = demo.report(*demo.route_point(0.5), passability="partial")["incident_id"]
-    assert demo.status(incident, "partial").status_code == 200
+    demo.report(*demo.route_point(0.5), passability="unsure")
     offer = page.get_by_test_id("offer")
     expect(offer).to_be_visible()
     version(page, 1)  # offered, not applied
@@ -458,17 +459,17 @@ def test_09_duplicate_alert(demo):
     lat, lon, heading = demo.route_point(0.5)
     first = demo.report(lat, lon, heading, report_id="same-report")
     expect(page.get_by_test_id("alert-warning")).to_have_count(1)
-    page.wait_for_function("() => window.__spoken.some(s => s.includes('Unconfirmed report'))")
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('reported ahead'))")
     again = demo.report(lat, lon, heading, report_id="same-report")
     assert (first["status"], again["status"]) == ("accepted", "duplicate")
     page.wait_for_timeout(2000)
     expect(page.get_by_test_id("alert-warning")).to_have_count(1)
-    assert spoken(page, "Unconfirmed report") == 1
+    assert spoken(page, "reported ahead") == 1
     page.reload()  # the same alert must not be spoken again after reconnecting
     expect(page.locator(".phone")).to_have_attribute("data-screen", "nav")
     expect(page.get_by_test_id("alert-warning")).to_have_count(1)
     page.wait_for_timeout(2000)
-    assert spoken(page, "Unconfirmed report") == 0
+    assert spoken(page, "reported ahead") == 0
 
 
 def test_10_old_update_arrives_late(demo):
@@ -771,7 +772,18 @@ def test_22_contrast_and_labels(demo, theme):
 
 # ---- fix round 1: gates, wrong way, restart -----------------------------------
 
-def test_23_gate_is_warned_about_then_locked_by_an_operator(demo):
+@pytest.fixture
+def fixed_bus_data(demo, monkeypatch):
+    """Road speeds as the bus data stood at a fixed time, so that the route does not change with the day's recording."""
+    pilot = demo.env
+    at = pd.Timestamp("2026-12-23T09:00Z")
+    monkeypatch.setattr(pilot.engine.router, "speeds", pilot.pilot.speeds(at, live=True))
+    monkeypatch.setattr(pilot.engine.router, "vmax", max(s.kmh for s in pilot.engine.router.speeds) / 3.6)
+    monkeypatch.setattr(pilot, "refresh", lambda now: None)
+    demo.service.traffic.base = list(pilot.engine.router.speeds)
+
+
+def test_23_gate_is_warned_about_then_locked_by_an_operator(demo, fixed_bus_data):
     # from the south the gate-free way to this hospital is much longer, so the gated route is used, with a warning
     page = demo.driver(start="south", hospital="Cygnus Orthocare Hospital", go=False)
     before = demo.trip()
@@ -840,11 +852,11 @@ def test_24_wrong_way_within_40_m_is_noticed(demo):
 def test_25_trip_survives_a_server_restart(demo):
     page = demo.driver()
     demo.report(*demo.route_point(0.8))                 # unverified: a warning that must not be spoken twice
-    page.wait_for_function("() => window.__spoken.some(s => s.includes('Unconfirmed report'))")
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('reported ahead'))")
     reroute(demo, page)
     page.wait_for_function("() => window.__spoken.some(s => s.includes('New route'))")
     before = demo.trip()
-    said = spoken(page, "New route"), spoken(page, "Unconfirmed report")
+    said = spoken(page, "New route"), spoken(page, "reported ahead")
     demo.stop_server()
     expect(page.get_by_text("Connection lost")).to_be_visible()
     demo.start_server_again()
@@ -855,7 +867,7 @@ def test_25_trip_survives_a_server_restart(demo):
     assert [a["id"] for a in after["alerts"]] == [a["id"] for a in before["alerts"]]
     assert after["position"] != before["position"], "the trip did not carry on"
     version(page, 2)
-    assert (spoken(page, "New route"), spoken(page, "Unconfirmed report")) == said
+    assert (spoken(page, "New route"), spoken(page, "reported ahead")) == said
     expect(page.locator(".phone")).to_have_attribute("data-screen", "nav")
     demo.shot(page, "25_after_restart")
 
@@ -1024,7 +1036,7 @@ def test_31_a_new_route_says_what_closed_and_shows_old_and_new(demo):
     assert alert["cause"] == "closed" and alert["road"] == "Aurobindo Marg" and alert["delta_s"] > 30
     minutes = round(alert["delta_s"] / 60)
     expect(page.get_by_test_id("alert-route_changed")).to_have_text(
-        f"Aurobindo Marg closed ahead. New route, about +{minutes} min.")
+        f"Aurobindo Marg is closed ahead. New route, about {minutes} minutes longer.")
     assert alert["delta_s"] == pytest.approx(demo.trip()["route"]["eta_s"] - before, abs=30)
     expect(page.locator(".map")).to_have_attribute("data-follow", "false")     # old and new route, briefly
     expect(page.locator(".dot.closure")).to_contain_text("Closed")

@@ -18,11 +18,25 @@ status:
   partial_speed_factor: 0.4 # ASSUMPTION: a partly blocked road is driven at this share of its speed
   report_radius_m: 30       # a report is put on the road segments this close to it
   report_bearing_deg: 45    # and pointing within this of the reported direction
+traffic:
+  recent_max_age_min: 15    # a bus speed older than this is not "recent"
+  slow_share: 0.6           # ASSUMPTION: below this share of the normal speed counts as a slowdown
+  simulated_share:          # ASSUMPTION: the demo's SIMULATED traffic drives at this share of the normal speed
+    slow: 0.5
+    heavy: 0.2
 gps:
   keep_route_s: 60          # ASSUMPTION: this long after GPS is lost, a route from the last known position is still given
-detour:
-  min_saving_s: 180         # an optional detour must save this much ...
-  updates: 2                # ... on this many updates in a row. A verified closure does not wait.
+reroute:                    # always the shortest reliable time; a confirmed closure needs none of this
+  min_saving_s: 60          # ASSUMPTION: another route must save this much ...
+  checks: 2                 # ... on this many checks in a row
+  check_s: 30               # an active trip is checked this often, and at once after a change
+  wait_s: 120               # after a change, no other change made for time
+  turn_guard_m: 40          # ASSUMPTION: a turn closer than this is not changed; the driver could not act safely
+  delay_s:                  # ASSUMPTION: delay added for a report where no live speed says how slow it is
+    accident: 240
+    blockage: 240
+    breakdown: 120
+    congestion: 120
 alternatives:
   count: 2
   penalty: 1.5

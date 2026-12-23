@@ -20,6 +20,7 @@ from report_reader import MAX_TEXT, Off
 from reports_camera import CameraReporter
 from route_engine import CLEAR, CLOSED, ETA_LABEL, NOT_SUPPORTED, PARTIAL, WARNING, Trip, Update
 from route_map import HOSPITAL_NOTE, incident_state, segments_near
+from traffic import Traffic
 
 ROLES = ("driver", "operator", "authority")
 DECIDERS = ("operator", "authority")
@@ -55,7 +56,11 @@ class Environment:
         return segments_near(self.engine.router.net, self.xy(lat, lon), direction, road_id)
 
     def refresh(self, now):
-        """Bring speeds up to date, if this map has live ones."""
+        """New base speeds, if this map has any just now."""
+
+    def recent(self):
+        """edge -> (Speed, when its newest bus passed): measured in the last minutes."""
+        return {}
 
     def places(self):
         """(name, xy) of mapped places, if this map has them."""
@@ -83,6 +88,8 @@ class Service:
         # starts from the clock, so that after a restart a screen does not take new states for old ones
         self.revision, self.synced_at, self.road = int(clock().timestamp() * 1000), None, None
         self.moves = 0  # revisions that changed one trip's position and nothing else
+        self.traffic, self.traffic_on = Traffic(env.engine.router.speeds), False
+        env.engine.delays, env.engine.live, env.engine.slow = {}, set(), set()
         self.incidents = []
         self.cameras = {}
         self.gate_versions, self.map_mark = {}, None
@@ -109,8 +116,11 @@ class Service:
             return
         trip, node = record["trip"], self.env.engine.router.node_xy
         self._remember(record)
+        if trip.decision and trip.decision["id"] > record.get("logged", 0):
+            record["logged"] = trip.decision["id"]
+            self.store.add_event("reroute", {**trip.decision, "trip_id": trip_id, "at": self.clock().isoformat()})
         data = {k: record[k] for k in ("owner", "seq", "position", "arrived")}
-        data["change"] = record.get("change")
+        data["change"], data["logged"] = record.get("change"), record.get("logged", 0)
         data.update(seen=record.get("seen"), lost_at=record.get("lost_at"))
         data.update(map=self._map_mark(), ends=[node[trip.origin], node[trip.goal]], trip=trip.snapshot())
         for gate_id in trip.locked_by:  # tell the operator, once for each gate and trip
@@ -140,8 +150,10 @@ class Service:
         else:
             record["change"] = None
             return
-        delta = engine.time_of(path, offset, state)[0] - engine.time_of(old, at, state)[0]
-        record["change"] = {"version": trip.version, "cause": cause, "road": road, "delta_s": round(delta)}
+        new_s, old_s = engine.time_of(path, offset, state)[0], engine.time_of(old, at, state)[0]
+        record["change"] = {"version": trip.version, "cause": cause, "road": road, "delta_s": round(new_s - old_s),
+                            "old_s": round(old_s), "new_s": round(new_s)}
+        trip.decide("closed", cause=cause, road=road, old_s=round(old_s), new_s=round(new_s))
 
     def _resume(self):
         """Active trips as they were saved. One left untouched for longer than a login lasts is ended."""
@@ -161,7 +173,7 @@ class Service:
                 continue
             self.trips[trip_id] = {**{k: data[k] for k in ("owner", "seq", "position", "arrived")},
                                    "trip": Trip.restore(engine, kept), "status": "active", "heading_from": None,
-                                   "off": 0, "change": data.get("change"),
+                                   "off": 0, "change": data.get("change"), "logged": data.get("logged", 0),
                                    "seen": data.get("seen"), "lost_at": data.get("lost_at")}
             self._remember(self.trips[trip_id])
 
@@ -199,6 +211,8 @@ class Service:
 
     def _apply(self, kind, payload):
         """Replay one stored event into System 5, or a gate mark into the engine."""
+        if kind == "reroute":  # a record of why a route was changed; nothing to replay
+            return None
         if kind == "gate_alert":
             alert = self.gate_alerts.setdefault(payload["gate_id"], {"at": payload["at"], "trips": set()})
             alert["trips"].add(payload["trip_id"])
@@ -264,7 +278,7 @@ class Service:
                 return
             self.synced_at = now
             self._expire_lost(now)
-            self.env.refresh(now)
+            traffic = self._apply_traffic(now)
             self.incidents = self.desk.incidents(now)
             updates = {}
             for incident in self.incidents:
@@ -275,15 +289,101 @@ class Service:
                 updates[incident.incident_id] = Update(incident.incident_id, self.version_of(incident), state,
                                                        tuple(edges), str(first.type), tuple(offsets))
             self.env.engine.board.latest = updates
+            self.env.engine.delays = self._delays()
             road = ({edge: (state, offset) for edge, (state, offset, _) in self.env.engine.board.state().items()},
-                    dict(self.env.engine.marks))
-            if road != self.road:
+                    dict(self.env.engine.marks),
+                    {name: (sorted(d["edges"]), d["sure"]) for name, d in self.env.engine.delays.items()}, traffic)
+            changed = road != self.road
+            if changed:
                 self.road = road
                 self.revision += 1
-                for trip_id, record in self.trips.items():
-                    if record["status"] == "active" and not record["arrived"]:
-                        record["trip"].check()
+            stamp = now.timestamp()
+            for trip_id, record in self.trips.items():
+                if record["status"] == "active" and not record["arrived"] \
+                        and (changed or stamp - record.get("checked_at", 0) >= self.env.engine.cfg["reroute"]["check_s"]):
+                    record["checked_at"] = stamp
+                    before = self._shown(record["trip"])
+                    record["trip"].check(stamp)
+                    if changed or before != self._shown(record["trip"]):
                         self._save(trip_id)
+                        if not changed:
+                            self.revision += 1
+
+    @staticmethod
+    def _shown(trip):
+        return trip.version, trip.offered, trip.offer and trip.offer["id"], trip.decision and trip.decision["id"]
+
+    def _apply_traffic(self, now):
+        """Put the newest speeds on the router. Returns what differs from the base, to notice a change."""
+        engine, traffic = self.env.engine, self.traffic
+        base = self.env.refresh(now)
+        if base is not None:
+            traffic.base = list(base)
+        traffic.set_recent(self.env.recent())
+        live = bool(traffic.recent or traffic.simulated)
+        if not live and not self.traffic_on:
+            if base is None:
+                traffic.base = engine.router.speeds
+                return {}
+        engine.router.speeds = traffic.speeds(now)
+        engine.router.vmax = max(s.kmh for s in engine.router.speeds) / 3.6
+        self.traffic_on = live
+        changed = {i for i in (*traffic.recent, *traffic.simulated) if engine.router.speeds[i] != traffic.base[i]}
+        engine.live, engine.slow = changed, traffic.slowed(changed, now)
+        return {i: round(engine.router.speeds[i].kmh, 1) for i in changed}
+
+    def _delays(self):
+        """The assumed delays of reports that do not close the road. Where the speed is measured now, that
+        speed says how slow it is and nothing is added."""
+        engine, out = self.env.engine, {}
+        seconds = engine.cfg["reroute"]["delay_s"]
+        for incident in self.incidents:
+            state = self.road_state(incident)
+            if state not in (WARNING, PARTIAL):
+                continue
+            first, (edges, offsets) = self.where(incident)
+            kind = str(first.type)
+            if kind not in seconds or set(edges) & engine.live or (state == PARTIAL and incident.status == "verified"
+                                                                   and kind != "accident"):
+                continue
+            sure = state == PARTIAL or incident.status == "verified" or incident.sources >= 2
+            out[incident.incident_id] = {"edges": dict(zip(edges, offsets)), "type": kind, "sure": sure,
+                                         "seconds": seconds[kind]}
+        return out
+
+    def demo_traffic(self, user, trip_id, level, road=None, road_id=None):
+        """SIMULATED traffic for the demo: on a road ahead on this trip by name, or one road segment."""
+        with self.lock:
+            record = self._record(user, trip_id)
+            if record["status"] != "active":
+                raise Refused(409, "the trip has ended")
+            net = self.env.engine.router.net
+            if level == "clear" and not road and not road_id:
+                self.traffic.simulated.clear()
+            else:
+                if road_id:
+                    edges = [i for i, e in enumerate(net.edges) if f"{e.u}-{e.v}" == road_id]
+                else:
+                    edges = [i for i in record["trip"].ahead()[0] if net.edges[i].name == road]
+                if not edges:
+                    raise Refused(422, "no such road ahead on this trip")
+                self.traffic.simulate(edges, level)
+            self.sync(force=True)
+            self._save(trip_id)
+            return self.state(user, trip_id)
+
+    def keep_old(self, user, trip_id):
+        with self.lock:
+            record = self._record(user, trip_id)
+            if record["status"] != "active":
+                raise Refused(409, "the trip has ended")
+            self.sync(force=True)
+            if not record["trip"].keep_old(self.clock().timestamp()):
+                raise Refused(409, "the old route can no longer be taken")
+            record["change"] = None
+            self.revision += 1
+            self._save(trip_id)
+            return self.state(user, trip_id)
 
     def _expire_lost(self, now):
         """GPS lost for too long: routes planned from the last known position are withdrawn."""
@@ -557,8 +657,9 @@ class Service:
             if len(times) >= TRIPS_PER_MINUTE:
                 raise Refused(429, "too many trips started; wait a minute")
             self.trip_times[user] = [*times, now]
+            self.traffic.simulated.clear()  # a new demonstration starts without the last one's SIMULATED traffic
             self.sync(force=True)
-            trip = Trip(self.env.engine, self.env.xy(*origin), self.env.xy(*destination), auto_detour=False)
+            trip = Trip(self.env.engine, self.env.xy(*origin), self.env.xy(*destination))
             if trip.message == NOT_SUPPORTED:
                 raise Refused(422, NOT_SUPPORTED)
             for old, record in list(self.trips.items()):  # one active trip per driver; nothing is left tracking
@@ -618,8 +719,6 @@ class Service:
                     pass  # which road and direction is not clear yet: plan nothing from an old position
                 elif was_lost or trip.route is None:
                     trip.regain_gps()
-                elif trip.offered or trip.offer:
-                    trip.check()
             self.revision += 1
             self.moves += 1
             record["moves"] = record.get("moves", 0) + 1
@@ -717,6 +816,7 @@ class Service:
             if record["status"] != "active":
                 raise Refused(409, "the trip has ended")
             self.sync(force=True)
+            record["trip"].now = self.clock().timestamp()
             done = record["trip"].accept(offer_id) if accept else record["trip"].reject(offer_id)
             if not done:
                 raise Refused(409, "that offer is no longer open")
@@ -741,16 +841,26 @@ class Service:
                        position_age_s=self._age(record))
             if trip.route:
                 path, offset = trip.ahead()
-                eta, low, high, _ = engine.time_of(path, offset, engine.board.state())
+                with engine.believing(trip.believed):
+                    eta, low, high, used = engine.time_of(path, offset, engine.board.state())
                 turns = [{"in_m": d, "action": a, "road": road} for d, a, road in engine.turn_list(path, offset)
                          if d >= 0]
                 metres = sum(engine.router.net.edges[i].length for i in path) - offset
                 out["route"] = {"version": trip.version, "coords": self.coords(trip.route.path), "metres": round(metres),
                                 "eta_s": round(eta), "eta_low_s": round(low), "eta_high_s": round(high),
-                                "shares": trip.route.shares, "turns": turns, "label": ETA_LABEL}
+                                "shares": {k: v / sum(used.values()) for k, v in sorted(used.items())} if sum(used.values()) else {},
+                                "turns": turns, "label": ETA_LABEL}
                 out["next_turn"] = turns[0] if turns else None
+                decision = trip.decision if trip.decision and trip.decision["version"] == trip.version else None
                 if trip.version > 1:
                     why = record.get("change")
+                    switch = trip.switch if trip.switch and trip.switch["version"] == trip.version else None
+                    if switch:
+                        why = {**{k: switch[k] for k in ("cause", "road", "old_s", "new_s", "version")},
+                               "delta_s": switch["new_s"] - switch["old_s"],
+                               "keep_old": switch["kind"] == "switched" and trip.can_keep_old()}
+                        if switch["kind"] == "kept":
+                            why["kept"] = True
                     out["alerts"].append({**(why if why and why["version"] == trip.version else {}),
                                           **({"last_known": True} if trip.from_last_known else {}),
                                           "id": f"route-{trip.version}", "kind": "route_changed",
@@ -759,9 +869,13 @@ class Service:
                 if out["gates"]:
                     out["alerts"].append({"id": f"gate-{trip.version}", "kind": "gate"})
                 out["alerts"] += self._warnings(path, offset)
+                if decision and decision["kind"] == "fastest" and trip._slow_ahead(path, offset) and not trip.offer:
+                    out["alerts"].append({"id": f"fastest-{decision['road']}-{decision['cause']}", "kind": "fastest",
+                                          **{k: decision[k] for k in ("cause", "road", "old_s", "new_s")}})
                 if trip.offer:
                     plan = trip.offer["plan"]
                     out["offer"] = {"id": trip.offer["id"], "saving_s": round(trip.offer["saving_s"]),
+                                    **{k: trip.offer[k] for k in ("cause", "old_s", "new_s") if k in trip.offer},
                                     "eta_s": round(plan.eta_s), "coords": self.coords(plan.path),
                                     "gates": [self._gate(engine.gates[g]) for g in plan.gates]}
                     out["alerts"].append({"id": f"offer-{trip.offer['id']}", "kind": "offer"})
@@ -784,8 +898,11 @@ class Service:
             for n, edge in enumerate(update.edges):
                 passed = update.offsets and path and edge == path[0] and update.offsets[n] <= offset
                 if edge in path and not passed:
+                    delay = self.env.engine.delays.get(update.source_id)
                     out.append({"id": f"warn-{update.source_id}-{update.state}",
                                 "kind": "partial" if update.state == PARTIAL else "warning",
+                                "confirmed": bool(delay and delay["sure"]),
+                                "assumed_delay_s": delay["seconds"] if delay else None,
                                 "road": net.edges[edge].name, "type": update.why})
                     break
         return sorted(out, key=lambda a: a["id"])

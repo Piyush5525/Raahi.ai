@@ -5,6 +5,7 @@ Map data (c) OpenStreetMap contributors (ODbL). Bus speeds come from Delhi Trans
     python src/route_map.py hospitals
 """
 import json
+import re
 import time
 import math
 import sys
@@ -272,6 +273,9 @@ def segments_near(network, xy, direction, road_id=None):
     return found, offsets
 
 
+ROUNDABOUT_NAME = re.compile(r"\s*(rotary|roundabout)\b", re.IGNORECASE)  # "Rotary 14" means nothing to a driver
+
+
 def incident_state(incident):
     claims = {claim for _, claim in incident.claims}
     if incident.road_closed:
@@ -294,6 +298,7 @@ class PilotMap:
         graph = ox.load_graphml(system4.MAP)
         nodes, ways = raw_map()
         shapes, self.lonlat, way_ids, ends = [], [], [], []
+        ring = []  # edges tagged or named as a roundabout
         for u, v, data in graph.edges(data=True):  # same order as the network
             points = list(data["geometry"].coords) if data.get("geometry") is not None else \
                 [(graph.nodes[n]["x"], graph.nodes[n]["y"]) for n in (u, v)]
@@ -302,6 +307,9 @@ class PilotMap:
             ids = data["osmid"]
             way_ids.append(ids if isinstance(ids, list) else [ids])
             ends.append((u, v))
+            if data.get("junction") == "roundabout" or ROUNDABOUT_NAME.match(str(data.get("name") or "")):
+                ring.append(len(ends) - 1)
+        self.roundabouts = set(ring)
 
         stop = {key(n["lon"], n["lat"]) for n in nodes.values() if n.get("tags", {}).get("barrier") in CFG["barriers"]
                 and n.get("tags", {}).get("access") not in ("yes", "permissive")}
@@ -378,7 +386,7 @@ class PilotMap:
             return pd.Timestamp.now(tz="UTC")
         return self.summary.bin_start_utc.max() + pd.Timedelta(minutes=15)
 
-    def speeds(self, now):
+    def speeds(self, now, live=False):
         """One Speed per edge, by the order: recent bus, usual bus, road-type median, assumption."""
         rules = CFG["speed"]
 
@@ -392,6 +400,8 @@ class PilotMap:
         recent = good[(end <= now) & (end > now - pd.Timedelta(minutes=rules["recent_min"]))]
         recent = {r.link: measured(r, "a recent bus")
                   for r in recent.sort_values("bin_start_utc").itertuples()}
+        if live:  # the running app takes "recent" from the last 15 minutes only (src/live_bus.py)
+            recent = {}
         local = now + IST
         of_day = f"{local.hour:02d}:{local.minute // 15 * 15:02d}"
         usual = self.usual[(~self.usual.low_data) & (self.usual.days >= rules["usual_min_days"])
@@ -421,6 +431,7 @@ class PilotMap:
         router = Router(self.network, self.speeds(now), self.banned, self.unusable, self.notes)
         engine = Engine(router, centre=self.centre, radius_m=PILOT["radius_m"])
         engine.set_gates(self.gate_list)
+        engine.roundabouts = self.roundabouts
         return engine
 
     def hospitals(self, engine):

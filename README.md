@@ -215,6 +215,20 @@ Plain Python, on the same 5 km map. **ETAs are estimates, not validated for ambu
 - Hospitals come from OpenStreetMap and say nothing about beds or readiness.
 - Reports: [scenarios](results/route/cases_report.md), [pilot map](results/route/bench_report.md).
 
+## Traffic and automatic rerouting
+
+The driver is kept on the route with the shortest time that can be relied on. Times are estimates, not validated.
+
+- **Speed sources, best first:** SIMULATED traffic set in the demo; bus speed of the last 15 minutes (the recorder
+  must be running a version that writes `data/delhi_bus/live/recent.pq`); usual bus speed; road-type median; assumption.
+  TomTom is not used: see [docs/tomtom_terms.md](docs/tomtom_terms.md).
+- **Rerouting:** every 30 s and after any change. A route at least 60 s faster on two checks is taken, then at least
+  2 minutes pass before another such change. A confirmed closure changes it at once. One unconfirmed report only
+  offers the faster route. Numbers are assumptions in `config/route.yaml`.
+- **Demo:** Demo controls on the driver screen, "SIMULATED traffic": pick a road ahead, Slow or Heavy.
+- **Comparison (simulated):** `python src/reroute_compare.py --trips 200`, results in `results/reroute/`.
+- **Hospitals:** `config/hospitals_checked.yaml` is for a person to check; nothing in it is verified.
+
 ## Groups
 
 | group | classes |

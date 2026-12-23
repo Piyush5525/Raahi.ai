@@ -7,6 +7,7 @@ for ambulances.
 """
 import heapq
 import math
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -30,7 +31,8 @@ class Speed:
     kmh: float
     low_kmh: float
     high_kmh: float
-    source: str  # a recent bus, b usual bus, c road-type median, d assumption
+    source: str  # a recent bus, b usual bus, c road-type median, d assumption, SIMULATED traffic
+    age_s: float = None  # how old, for live sources
 
 
 @dataclass(frozen=True)
@@ -190,7 +192,32 @@ class Engine:
         self.places = self._main_nodes()
         self.place_xy = np.array([router.node_xy[n] for n in self.places])
         self.marks = {}  # gate id -> "open" or "locked", as an operator said
+        self.delays = {}  # report id -> {"edges": {edge: offset}, "seconds", "sure", "type"}: an ASSUMED delay
+        self.live = set()  # edges whose speed is measured or SIMULATED now
+        self.believed = frozenset()  # unconfirmed reports whose delay counts in this search
+        self.slow = set()  # edges clearly slower than normal now
+        self.roundabouts = set()  # edges that are part of a roundabout
         self.set_gates(())
+
+    # ---- delays -------------------------------------------------------------
+
+    @contextmanager
+    def believing(self, reports):
+        before, self.believed = self.believed, frozenset(reports)
+        try:
+            yield
+        finally:
+            self.believed = before
+
+    def delayed(self, edge, offset=0.0):
+        """[(report id, seconds)] still ahead on an edge, of the delays that count."""
+        return [(name, d["seconds"]) for name, d in self.delays.items()
+                if edge in d["edges"] and (d["sure"] or name in self.believed)
+                and not (offset > 0 and d["edges"][edge] <= offset)]
+
+    def factor(self, edge, status):
+        """A partly blocked road is slowed by assumption, unless its speed is known now."""
+        return self.cfg["status"]["partial_speed_factor"] if status == PARTIAL and edge not in self.live else 1.0
 
     # ---- gates -------------------------------------------------------------
 
@@ -276,12 +303,15 @@ class Engine:
     def costs(self, state=None):
         """Seconds per usable edge under the current road status. Verified closures are simply absent."""
         state = self.board.state() if state is None else state
-        factor = self.cfg["status"]["partial_speed_factor"]
         out = {}
         for i in range(len(self.router.net.edges)):
             status = state.get(i, (CLEAR,))[0]
             if status != CLOSED and i not in self.router.unusable:
-                out[i] = self.router.seconds(i, factor if status == PARTIAL else 1.0)
+                out[i] = self.router.seconds(i, self.factor(i, status))
+        for d in self.delays.values():
+            for i in d["edges"]:
+                if i in out:
+                    out[i] += max((s for _, s in self.delayed(i)), default=0)
         return out
 
     def _starts(self, origin, on, costs, state, barred=frozenset()):
@@ -296,8 +326,8 @@ class Engine:
         if barred & set(self.gates_ahead([edge], offset)):
             return []  # a gate that may not be passed is ahead on this very road
         length = self.router.net.edges[edge].length
-        factor = self.cfg["status"]["partial_speed_factor"] if status == PARTIAL else 1.0
-        rest = self.router.seconds(edge, factor) * max(length - offset, 0.0) / length
+        rest = self.router.seconds(edge, self.factor(edge, status)) * max(length - offset, 0.0) / length
+        rest += max((s for _, s in self.delayed(edge, offset)), default=0)
         return [(rest, edge, self.router.state_after((*history, edge)))]
 
     def route(self, goal, origin=None, on=None, alternatives=True, use_heuristic=True):
@@ -373,17 +403,18 @@ class Engine:
     def time_of(self, path, offset, state):
         """(estimate, fast, slow) seconds and metres per speed source for driving a path."""
         eta = low = high = 0.0
-        metres = {}
-        factor = self.cfg["status"]["partial_speed_factor"]
+        metres, delays = {}, {}
         for n, i in enumerate(path):
             length = self.router.net.edges[i].length - (offset if n == 0 else 0.0)
             speed = self.router.speeds[i]
-            f = factor if state.get(i, (CLEAR,))[0] == PARTIAL else 1.0
+            f = self.factor(i, state.get(i, (CLEAR,))[0])
+            delays.update(self.delayed(i, offset if n == 0 else 0.0))  # each report once
             eta += length / (speed.kmh * f / 3.6)
             low += length / (speed.high_kmh * f / 3.6)
             high += length / (speed.low_kmh * f / 3.6)
             metres[speed.source] = metres.get(speed.source, 0.0) + length
-        return eta, low, high, metres
+        extra = sum(delays.values())
+        return eta + extra, low + extra, high + extra, metres
 
     def warnings_on(self, path, offset, state):
         out = []
@@ -400,6 +431,10 @@ class Engine:
             if status in (WARNING, PARTIAL) and not (n == 0 and where is not None and where <= offset):
                 text = f"{'partly blocked' if status == PARTIAL else 'unconfirmed report'} on " \
                        f"{self.router.net.edges[i].name or 'an unnamed road'}: {why}".rstrip(": ")
+                if text not in out:
+                    out.append(text)
+            for name, seconds in self.delayed(i, offset if n == 0 else 0.0):
+                text = f"assumed delay of {round(seconds / 60)} min for a reported {self.delays[name]['type']}"
                 if text not in out:
                     out.append(text)
         return out
@@ -420,14 +455,21 @@ class Engine:
         """Turn instructions with the metres from the start of the route."""
         words = {"uturn": "make a U-turn onto", "left": "turn left onto", "right": "turn right onto",
                  "continue": "continue onto"}
-        return [(d, f"{words[action]} {road or 'unnamed road'}") for d, action, road in self.turn_list(path, offset)]
+        return [(d, f"{words.get(action) or 'at the roundabout, take the exit onto'} {road or 'unnamed road'}")
+                for d, action, road in self.turn_list(path, offset)]
 
     def turn_list(self, path, offset=0.0):
         """(metres ahead, left / right / uturn / continue, road name) for each turn on a path."""
         net, out, travelled = self.router.net, [], -offset
-        for a, b in zip(path, path[1:]):
+        for n, (a, b) in enumerate(zip(path, path[1:])):
             first, second = net.edges[a], net.edges[b]
             travelled += first.length
+            if b in self.roundabouts:  # one instruction, given where the roundabout is entered
+                if a not in self.roundabouts or n == 0:
+                    out += self._roundabout(path, n if a in self.roundabouts else n + 1, round(travelled))
+                continue
+            if a in self.roundabouts:
+                continue
             change = (second.bearing(0) - first.bearing(first.length) + 180) % 360 - 180
             if turn(second.bearing(0), first.bearing(first.length)) > 150:
                 out.append((round(travelled), "uturn", second.name))
@@ -437,19 +479,54 @@ class Engine:
                 out.append((round(travelled), "continue", second.name))
         return out
 
+    def _roundabout(self, path, start, metres):
+        """[(metres, "roundabout:side:exit number", road)] for the ring entered at path[start]. The number is
+        left empty when it cannot be counted: already on the ring, or a ring not whole in this map."""
+        net = self.router.net
+        leave = next((n for n in range(start, len(path)) if path[n] not in self.roundabouts), None)
+        if leave is None:
+            return []
+        out_of = net.edges[path[leave]]
+        entered = net.edges[path[start - 1]] if start and path[start - 1] not in self.roundabouts else None
+        before = entered or net.edges[path[start]]
+        angle = (out_of.bearing(min(20, out_of.length)) - before.bearing(max(before.length - 20, 0)) + 180) % 360 - 180
+        side = "straight" if abs(angle) <= self.cfg["turns"]["angle_deg"] else "right" if angle > 0 else "left"
+        number = ""
+        if entered is not None and self._whole_ring(net.edges[path[start]].u):
+            exits = {net.edges[i].u for i in path[start + 1:leave + 1]
+                     if any(j not in self.roundabouts and j not in self.router.unusable
+                            for j in net.out.get(net.edges[i].u, ()))}
+            number = str(len(exits)) if exits else ""
+        return [(metres, f"roundabout:{side}:{number}", out_of.name)]
+
+    def _whole_ring(self, node):
+        """True if the roundabout edges lead from this node back to it."""
+        net, seen, todo = self.router.net, set(), [node]
+        while todo:
+            for i in net.out.get(todo.pop(), ()):
+                if i in self.roundabouts:
+                    end = net.edges[i].v
+                    if end == node:
+                        return True
+                    if end not in seen:
+                        seen.add(end)
+                        todo.append(end)
+        return False
+
 
 class Trip:
     """One ambulance on its way. `version` goes up every time what the crew is told to drive changes."""
 
-    def __init__(self, engine, origin_xy, goal_xy, auto_detour=True):
-        """auto_detour False: an optional detour is only offered (self.offer) until accept() or reject()."""
+    def __init__(self, engine, origin_xy, goal_xy):
+        """self.offer: a faster route because of an unconfirmed report, until accept() or reject()."""
         self.engine, self.version, self.gps_ok, self.offered = engine, 0, True, 0
-        self.auto_detour, self.offer, self.offers, self.rejected = auto_detour, None, 0, []
+        self.offer, self.offers, self.rejected = None, 0, []
         self.driven, self.offset, self.route, self.at = [], 0.0, None, 0  # at: place of the current edge in route
         self.held, self.message = False, ""  # held: no route until the vehicle is placed on a road again
         # expired: GPS lost too long to plan from the last known position. from_last_known: this route was
         # planned from it
         self.expired, self.from_last_known = True, False
+        self._reset_decisions()
         self.locked_by = []  # gate ids, when a locked gate is why there is no route
         self.origin, self.goal = engine.snap(origin_xy), engine.snap(goal_xy)
         if self.origin is None or self.goal is None:
@@ -457,9 +534,26 @@ class Trip:
             return
         self._announce(engine.route(self.goal, origin=self.origin))
 
+    def _reset_decisions(self):
+        self.believed = set()  # unconfirmed reports the driver chose to act on
+        self.now, self.changed_at = None, None  # seconds, when the caller keeps time
+        self.previous = None  # edges of the route before the last change made for time
+        self.decision, self.decisions = None, 0
+        self.switch = None  # the decision that made the present route; later ones must not hide it
+
+    def decide(self, kind, **details):
+        """Why the route changed, or did not. Kept until the next one."""
+        self.decisions += 1
+        self.decision = {"id": self.decisions, "kind": kind, "version": self.version, **details}
+        if kind in ("switched", "kept"):
+            self.switch = self.decision
+
     def _announce(self, plan):
         """Called only with a finished result, so nothing half-made is ever shown."""
         self.version += 1
+        if self.version > 1:
+            self.changed_at = self.now
+        self.previous = None
         self.offered, self.offer = 0, None
         self.from_last_known = False
         self.route = plan if plan.ok and plan.path else None
@@ -480,11 +574,13 @@ class Trip:
     def snapshot(self):
         """Everything needed to carry on after a restart, as plain JSON types."""
         kept = lambda plan: None if plan is None else {"path": plan.path, "offset": plan.start_offset}
-        return {**{k: getattr(self, k) for k in ("version", "gps_ok", "offered", "auto_detour", "offers", "driven",
+        return {**{k: getattr(self, k) for k in ("version", "gps_ok", "offered", "offers", "driven",
                                                  "offset", "at", "origin", "goal", "message", "held", "locked_by",
-                                                 "expired", "from_last_known")},
+                                                 "expired", "from_last_known", "changed_at", "previous",
+                                                 "decision", "decisions", "switch")},
+                "believed": sorted(self.believed),
                 "rejected": [sorted(r) for r in self.rejected], "route": kept(self.route),
-                "offer": None if not self.offer else {"id": self.offer["id"], "saving_s": self.offer["saving_s"],
+                "offer": None if not self.offer else {**{k: v for k, v in self.offer.items() if k != "plan"},
                                                       **kept(self.offer["plan"])}}
 
     @classmethod
@@ -492,17 +588,21 @@ class Trip:
         """A trip as it was. Call check() before giving any guidance from it."""
         trip = cls.__new__(cls)
         trip.engine = engine
-        for k in ("version", "gps_ok", "offered", "auto_detour", "offers", "driven", "offset", "at", "origin",
+        for k in ("version", "gps_ok", "offered", "offers", "driven", "offset", "at", "origin",
                   "goal", "message", "held"):
             setattr(trip, k, data[k])
         trip.locked_by = data.get("locked_by", [])
         trip.expired, trip.from_last_known = data.get("expired", True), data.get("from_last_known", False)
         trip.rejected = [set(r) for r in data["rejected"]]
+        trip._reset_decisions()
+        for k in ("changed_at", "previous", "decision", "decisions", "switch"):
+            setattr(trip, k, data.get(k, getattr(trip, k)))
+        trip.believed = set(data.get("believed", []))
         state = engine.board.state()
         again = lambda kept: engine.describe(kept["path"], kept["offset"], state)
         trip.route = again(data["route"]) if data["route"] else None
-        trip.offer = None if not data["offer"] else {"id": data["offer"]["id"], "saving_s": data["offer"]["saving_s"],
-                                                     "plan": again(data["offer"])}
+        trip.offer = None if not data["offer"] else {
+            **{k: v for k, v in data["offer"].items() if k not in ("path", "offset")}, "plan": again(data["offer"])}
         return trip
 
     def gates_to_pass(self):
@@ -516,8 +616,29 @@ class Trip:
             return None
         return self.driven[-1], self.offset, tuple(self.driven[:-1])
 
+    def _committed(self):
+        """The edges ahead that cannot be changed: the one being driven, and the next if its turn is this close."""
+        path, offset = self.ahead()
+        if not path or not self.driven or path[0] != self.driven[-1]:
+            return []
+        length = lambda i: self.engine.router.net.edges[i].length
+        out, metres = [path[0]], length(path[0]) - offset
+        while metres < self.engine.cfg["reroute"]["turn_guard_m"] and len(out) < len(path):
+            out.append(path[len(out)])
+            metres += length(out[-1])
+        return out
+
     def _replan(self, alternatives=True):
-        return self.engine.route(self.goal, origin=self.origin, on=self._on(), alternatives=alternatives)
+        with self.engine.believing(self.believed):
+            keep = self._committed()
+            if len(keep) > 1:
+                last = keep[-1]
+                on = (last, self.engine.router.net.edges[last].length, (*self.driven[:-1], *keep[:-1]))
+                plan = self.engine.route(self.goal, origin=self.origin, on=on, alternatives=False)
+                state = self.engine.board.state()
+                if plan.ok and not self.engine.blocked(keep, self.offset, state, [self.origin, self.goal], True):
+                    return self.engine.describe([*keep[:-1], *plan.path], self.offset, state)
+            return self.engine.route(self.goal, origin=self.origin, on=self._on(), alternatives=alternatives)
 
     def advance(self, metres):
         """Simulation: move along the current route. Returns False when there is no route to follow."""
@@ -583,9 +704,10 @@ class Trip:
         else:
             self.check()
 
-    def check(self):
-        """Look again at what lies ahead. A verified closure acts at once; anything optional must save enough,
-        twice in a row."""
+    def check(self, now=None):
+        """Look again at what lies ahead. A verified closure acts at once; a change made for time must save
+        enough on two checks in a row, and not too soon after the last change. now: seconds."""
+        self.now = now
         if self.goal is None or self.origin is None or self.held:
             return
         state = self.engine.board.state()
@@ -606,35 +728,98 @@ class Trip:
                 self._announce(self._replan())
                 self.from_last_known = not self.gps_ok and self.route is not None
             return
-        self.route.warnings = self.engine.warnings_on(path, offset, state)
+        with self.engine.believing(self.believed):
+            self.route.warnings = self.engine.warnings_on(path, offset, state)
         if not self.gps_ok:
             return
-        best = self._replan(alternatives=False)  # only the best is compared; the rest is three times the work
-        rules = self.engine.cfg["detour"]
-        current = self.engine.time_of(path, offset, state)[0]
-        saving = current - best.eta_s if best.ok else 0
-        if best.ok and best.path != path and saving >= rules["min_saving_s"] \
-                and not any(set(best.path[1:]) <= refused for refused in self.rejected):
-            self.offered += 1
-            if self.offered >= rules["updates"]:
-                if self.auto_detour:
-                    self._announce(self._replan())
-                elif self.offer and set(best.path) <= set(self.offer["plan"].path):
-                    self.offer.update(plan=best, saving_s=saving)
-                else:
+        self._offer_for_reports(path, offset, state)
+        self._compare(path, offset, state)
+
+    def _times(self, path, offset, state, believed):
+        """(time left on this route, the best other plan) if these reports are taken as true."""
+        kept, self.believed = self.believed, set(believed)
+        try:
+            best = self._replan(alternatives=False)  # only the best is compared; the rest is three times the work
+            with self.engine.believing(self.believed):
+                return self.engine.time_of(path, offset, state)[0], best
+        finally:
+            self.believed = kept
+
+    def _worth(self, path, current, best):
+        """True if another route saves enough and was not already refused."""
+        return best.ok and best.path != path and current - best.eta_s >= self.engine.cfg["reroute"]["min_saving_s"] - 0.5 \
+            and not any(set(best.path[1:]) <= refused for refused in self.rejected)
+
+    def _slow_ahead(self, path, offset):
+        """(cause, road) of what delays the road ahead, or None."""
+        with self.engine.believing(self.believed):
+            for n, i in enumerate(path):
+                found = self.engine.delayed(i, offset if n == 0 else 0.0)
+                if found:
+                    return self.engine.delays[found[0][0]]["type"], self.engine.router.net.edges[i].name
+        for i in path:
+            if i in self.engine.slow:
+                return "traffic", self.engine.router.net.edges[i].name
+        return None
+
+    def _compare(self, path, offset, state):
+        rules = self.engine.cfg["reroute"]
+        current, best = self._times(path, offset, state, self.believed)
+        cause = self._slow_ahead(path, offset)
+        if not self._worth(path, current, best):
+            self.offered = 0
+            if cause and not (self.decision and self.decision["kind"] in ("fastest", "switched", "kept")
+                              and self.decision["version"] == self.version and self.decision["road"] == cause[1]):
+                self.decide("fastest", cause=cause[0], road=cause[1], old_s=round(current), new_s=round(current))
+            return
+        self.offered += 1
+        waiting = self.now is not None and self.changed_at is not None and self.now - self.changed_at < rules["wait_s"]
+        if self.offered < rules["checks"] or waiting:
+            return
+        # why it is faster: what is slow on the route being left, else a road that has become clear
+        self._switch(path, current, *(cause or ("faster", "")))
+
+    def _switch(self, old, current, cause, road):
+        plan = self._replan()
+        if not plan.ok:
+            return False
+        self._announce(plan)
+        self.previous = list(old)
+        self.decide("switched", cause=cause, road=road, old_s=round(current), new_s=round(plan.eta_s),
+                    saving_s=round(current - plan.eta_s))
+        return True
+
+    def _offer_for_reports(self, path, offset, state):
+        """An unconfirmed report ahead: not acted on, but the faster way is offered."""
+        ahead = {name for n, i in enumerate(path) for name, d in self.engine.delays.items()
+                 if not d["sure"] and name not in self.believed and i in d["edges"]
+                 and not (n == 0 and d["edges"][i] <= offset)}
+        if ahead:
+            current, best = self._times(path, offset, state, self.believed | ahead)
+            if self._worth(path, current, best):
+                first = self.engine.delays[sorted(ahead)[0]]
+                if not self.offer or self.offer["believe"] != sorted(ahead):
                     self.offers += 1
-                    self.offer = {"id": self.offers, "plan": best, "saving_s": saving}
-        else:
-            self.offered, self.offer = 0, None
+                    self.offer = {"id": self.offers}
+                self.offer.update(plan=best, saving_s=current - best.eta_s, believe=sorted(ahead),
+                                  cause=first["type"], old_s=round(current), new_s=round(best.eta_s))
+                return
+        self.offer = None
 
     def accept(self, offer_id):
-        """Take an offered detour, worked out again from where the vehicle is now."""
-        if not self.offer or self.offer["id"] != offer_id or not self.gps_ok:
+        """Take an offered route, worked out again from where the vehicle is now."""
+        if not self.offer or self.offer["id"] != offer_id or not self.gps_ok or not self.route:
             return False
-        best = self._replan()
-        if not best.ok:
+        offer, state = self.offer, self.engine.board.state()
+        old, offset = self.ahead()
+        before = set(self.believed)
+        self.believed |= set(offer.get("believe", ()))
+        with self.engine.believing(self.believed):
+            current = self.engine.time_of(old, offset, state)[0]
+        road = self._slow_ahead(old, offset)
+        if not self._switch(old, current, offer.get("cause", "faster"), road[1] if road else ""):
+            self.believed = before
             return False
-        self._announce(best)
         return True
 
     def reject(self, offer_id):
@@ -642,6 +827,28 @@ class Trip:
             return False
         self.rejected.append(set(self.offer["plan"].path))
         self.offer, self.offered = None, 0
+        return True
+
+    def can_keep_old(self):
+        """The route before the last change can still be driven from here."""
+        if not (self.previous and self.route and self.gps_ok and self.driven and self.driven[-1] in self.previous):
+            return False
+        rest = self.previous[self.previous.index(self.driven[-1]):]
+        return not self.engine.blocked(rest, self.offset, self.engine.board.state(), [self.origin, self.goal], True)
+
+    def keep_old(self, now=None):
+        if not self.can_keep_old():
+            return False
+        self.now = now
+        rest = self.previous[self.previous.index(self.driven[-1]):]
+        left, road = self.route.path[self.at:], self.decision.get("road", "") if self.decision else ""
+        state = self.engine.board.state()
+        with self.engine.believing(self.believed):
+            current = self.engine.time_of(left, self.offset, state)[0]
+            plan = self.engine.describe(rest, self.offset, state)
+        self.rejected.append(set(left))
+        self._announce(plan)
+        self.decide("kept", cause="driver", road=road, old_s=round(current), new_s=round(plan.eta_s))
         return True
 
     def locate(self, index, offset):

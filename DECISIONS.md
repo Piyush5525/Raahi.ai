@@ -108,3 +108,24 @@ Each is reversible. Newest at the bottom.
     the operator's does.
 58. (Combined A) **FOR YOU TO CHECK:** two server tests and browser test 12 expected an immediate withdrawal. Their
     expected results are unchanged; their GPS loss now lasts longer than the 60 s (test 12: the limit is set to 1 s).
+
+59. (Combined B) TomTom is **not used**: its terms (2.1, 11.6.9) exclude turn-by-turn navigation and health-critical
+    use. docs/tomtom_terms.md. No request was made with the key.
+60. (Combined B) Recent bus speed = last 15 minutes, matched by position and direction, at least 5 buses on a road
+    stretch (System 4's rule). The recorder writes data/delhi_bus/live/recent.pq; the app never opens the hourly file
+    being written (on Windows that could stop the recorder). **The recorder must be restarted for this.**
+61. (Combined C) Rerouting by time: 60 s saving on two checks, 30 s apart, then 120 s before another; closures at
+    once; no turn changed within 40 m; assumed delay where no live speed exists (all ASSUMPTION, config/route.yaml).
+62. (Combined C) **FOR YOU TO CHECK:** your new rule replaces "offer a detour, save 3 minutes", so the tests of the
+    old rule were changed: two server tests (now offer on one unconfirmed report), three route cases (threshold 1
+    minute in place of 3) and browser test 6.
+63. (Combined C) The browser tests of the old message wording now expect yours ("... reported ahead on ...",
+    "... is closed ahead. New route, about N minutes longer."). **FOR YOU TO CHECK.**
+64. (Combined D) Roundabouts: one instruction on entry; exit number only when the ring is whole in the map and the
+    route enters it from outside. "Rotary N" is never said or written.
+65. (Combined D) "Main hospitals" is a judgement (config/hospitals.yaml, ASSUMPTION). Two diagnostic centres joined
+    "needs checking"; those entries are shown but cannot be chosen. The SIMULATED label line is not counted among the
+    two message bars.
+66. (Combined) **FOR YOU TO CHECK:** browser test 23 needs a route that passes a gate, and which route that is follows
+    the day's bus data (rebuilt 22:07). It now uses the speeds as of 2026-12-23 09:00 UTC; expectations unchanged.
+67. (Combined) Offer-only mode removed from the routing engine (nothing used it). A new trip clears SIMULATED traffic.

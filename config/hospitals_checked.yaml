@@ -1,0 +1,547 @@
+# For a person to check, one entry at a time. status: not checked / correct / wrong (say what).
+# Nothing here has been verified. Positions are from OpenStreetMap; the app does not read this file.
+hospitals:
+- name: AIIMS Emergency
+  lat: 28.56744
+  lon: 77.20963
+  osm: node/7130306819
+  listed_as: main
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+  - check that this point is the emergency gate itself
+- name: Aakash Hospital
+  lat: 28.53504
+  lon: 77.21487
+  osm: node/6779419616
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Aashlok Hospital
+  lat: 28.56647
+  lon: 77.19898
+  osm: node/7544955483
+  listed_as: offered
+  status: not checked
+- name: Aayana Clinic
+  lat: 28.55089
+  lon: 77.20039
+  osm: way/352567439
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Adarsh Hospital
+  lat: 28.53514
+  lon: 77.22232
+  osm: node/7544955518
+  listed_as: offered
+  status: not checked
+- name: Adiva Hospital
+  lat: 28.5584
+  lon: 77.20642
+  osm: node/4927143358
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Apollo Spectra Hospitals
+  lat: 28.55559
+  lon: 77.24124
+  osm: node/5276893421
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Ariston Multispeciality Hospital
+  lat: 28.53799
+  lon: 77.24826
+  osm: node/13816044078
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: C.G.H.S. Maternity & Gynae Hospital
+  lat: 28.5655
+  lon: 77.17688
+  osm: way/351121261
+  listed_as: offered
+  status: not checked
+- name: Center for Sight
+  lat: 28.56008
+  lon: 77.19099
+  osm: node/14427444901
+  listed_as: offered
+  status: not checked
+- name: Charak Palika Hospital NDMC
+  lat: 28.58531
+  lon: 77.17702
+  osm: node/7138493205
+  listed_as: offered
+  status: not checked
+- name: Cygnus Orthocare Hospital
+  lat: 28.54608
+  lon: 77.19733
+  osm: node/5253691568
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Delhi Common Wealth Women Association
+  lat: 28.55568
+  lon: 77.23695
+  osm: node/7138632264
+  listed_as: needs checking, cannot be chosen
+  status: not checked
+  doubts:
+  - name of an association
+- name: Diyos
+  lat: 28.56602
+  lon: 77.19465
+  osm: node/6771396260
+  listed_as: needs checking, cannot be chosen
+  status: not checked
+  doubts:
+  - name does not say what it is
+  - no street address in the map data, so the position cannot be compared
+- name: Doctor Rajendra Prasad Centre for Opthalmic Sciences
+  lat: 28.5668
+  lon: 77.20889
+  osm: node/5544380960
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Dr B R Sur Homoeopathic Medical college and Hospital
+  lat: 28.58627
+  lon: 77.16843
+  osm: node/7138493147
+  listed_as: offered
+  status: not checked
+- name: Dr. Agarwal's Healthcare Limited
+  lat: 28.56472
+  lon: 77.24475
+  osm: node/14017751395
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Dr. Sudha`s Ayurveda Kendra
+  lat: 28.561
+  lon: 77.18888
+  osm: node/1194036839
+  listed_as: needs checking, cannot be chosen
+  status: not checked
+  doubts:
+  - ayurveda centre
+  - no street address in the map data, so the position cannot be compared
+- name: Dr. Swati Srivastava | Gynecologist in Delhi
+  lat: 28.52918
+  lon: 77.21376
+  osm: way/765444353
+  listed_as: needs checking, cannot be chosen
+  status: not checked
+  doubts:
+  - one doctor's listing
+- name: Fortis C-DOC Hospital
+  lat: 28.54699
+  lon: 77.24949
+  osm: node/5372989287
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Gamca
+  lat: 28.57032
+  lon: 77.23694
+  osm: node/4481183892
+  listed_as: needs checking, cannot be chosen
+  status: not checked
+  doubts:
+  - name of a medical-test centres' association
+- name: Goyal MRI & Diagnostic Centre
+  lat: 28.56471
+  lon: 77.18933
+  osm: node/2318172256
+  listed_as: needs checking, cannot be chosen
+  status: not checked
+  doubts:
+  - a diagnostic centre by its name
+- name: HOD Green Park - House Of Diagnostics
+  lat: 28.56047
+  lon: 77.20748
+  osm: way/1097656462
+  listed_as: needs checking, cannot be chosen
+  status: not checked
+  doubts:
+  - a diagnostic centre by its name
+- name: Healing Touch Hospital
+  lat: 28.54277
+  lon: 77.20738
+  osm: node/7138534385
+  listed_as: offered
+  status: not checked
+- name: Indian Cancer Institute
+  lat: 28.54838
+  lon: 77.24197
+  osm: node/11775278179
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Institute of Brain and Spine
+  lat: 28.5656
+  lon: 77.24425
+  osm: node/6012565041
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: JNU Health Centre
+  lat: 28.54951
+  lon: 77.16761
+  osm: node/11242142952
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Jayprakash Infotech
+  lat: 28.6095
+  lon: 77.2117
+  osm: node/14076163807
+  listed_as: needs checking, cannot be chosen
+  status: not checked
+  doubts:
+  - name of a computer business
+- name: Lajpat Nagar Colony Hospital
+  lat: 28.56917
+  lon: 77.24479
+  osm: way/1266549560
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Leekha Nursing Home
+  lat: 28.55203
+  lon: 77.20804
+  osm: node/7138534325
+  listed_as: offered
+  status: not checked
+- name: MAX Hospital
+  lat: 28.52735
+  lon: 77.21168
+  osm: way/150520027
+  listed_as: main
+  status: not checked
+- name: MCW Defence Colony
+  lat: 28.56767
+  lon: 77.23401
+  osm: way/764108613
+  listed_as: needs checking, cannot be chosen
+  status: not checked
+  doubts:
+  - maternity and child welfare centre
+- name: MCW Hauz Khas
+  lat: 28.54323
+  lon: 77.20321
+  osm: way/1354255639
+  listed_as: needs checking, cannot be chosen
+  status: not checked
+  doubts:
+  - maternity and child welfare centre
+  - no street address in the map data, so the position cannot be compared
+- name: MCW Sewa Nagar
+  lat: 28.57705
+  lon: 77.22604
+  osm: node/7138632241
+  listed_as: needs checking, cannot be chosen
+  status: not checked
+  doubts:
+  - maternity and child welfare centre
+- name: Madhukar Rainbow Children's Hospital
+  lat: 28.52931
+  lon: 77.20472
+  osm: way/584849988
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Manav Medicare Centre
+  lat: 28.57069
+  lon: 77.21996
+  osm: node/7138632176
+  listed_as: offered
+  status: not checked
+- name: Max Medcentre
+  lat: 28.56454
+  lon: 77.23992
+  osm: node/6475002025
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Max Multi Speciality Centre
+  lat: 28.54346
+  lon: 77.2143
+  osm: node/5277289181
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Medeor Hospital
+  lat: 28.53746
+  lon: 77.18107
+  osm: node/7138534339
+  listed_as: offered
+  status: not checked
+- name: Metro Hospital and Heart Institute
+  lat: 28.56472
+  lon: 77.24379
+  osm: node/7099811528
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Minimal Access Smart Surgery Hospital
+  lat: 28.54678
+  lon: 77.24955
+  osm: way/1290597493
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Moolchand Khairati Ram Hospital
+  lat: 28.56669
+  lon: 77.23554
+  osm: way/44316348
+  listed_as: main
+  status: not checked
+- name: National Institute of TB and Respiratory Diseases
+  lat: 28.52965
+  lon: 77.19028
+  osm: node/6257609191
+  listed_as: offered
+  status: not checked
+- name: Neptune Hospital
+  lat: 28.53243
+  lon: 77.20265
+  osm: node/7544955449
+  listed_as: offered
+  status: not checked
+- name: Oncoplus Hospital
+  lat: 28.56976
+  lon: 77.22674
+  osm: node/10264783705
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Palika Maternity Hospital
+  lat: 28.58386
+  lon: 77.22181
+  osm: way/1163845332
+  listed_as: offered
+  status: not checked
+- name: Parivar Sewa Sansthan
+  lat: 28.56728
+  lon: 77.24736
+  osm: node/7138632238
+  listed_as: needs checking, cannot be chosen
+  status: not checked
+  doubts:
+  - name of a family-planning charity
+- name: Phoenix Hopsital
+  lat: 28.55007
+  lon: 77.24403
+  osm: node/7138632202
+  listed_as: offered
+  status: not checked
+- name: Prem Chiktsa Kendra
+  lat: 28.574
+  lon: 77.17736
+  osm: node/7138493169
+  listed_as: needs checking, cannot be chosen
+  status: not checked
+  doubts:
+  - small treatment centre by its name
+- name: Primus Super Specialty Hospital
+  lat: 28.59313
+  lon: 77.18123
+  osm: way/262439881
+  listed_as: main
+  status: not checked
+- name: Pristyn Care Elantis
+  lat: 28.56502
+  lon: 77.24776
+  osm: node/14017793419
+  listed_as: needs checking, cannot be chosen
+  status: not checked
+  doubts:
+  - unclear whether it takes emergencies
+  - no street address in the map data, so the position cannot be compared
+- name: Pt. Madan Mohan Malviya Hospital
+  lat: 28.53555
+  lon: 77.2139
+  osm: way/438994150
+  listed_as: offered
+  status: not checked
+- name: Pushpawati Singhania Hospital and Research Institute
+  lat: 28.53312
+  lon: 77.22543
+  osm: node/4328150391
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: R G Hospitals
+  lat: 28.55407
+  lon: 77.24406
+  osm: node/14131315914
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: SCI IVF Hospital
+  lat: 28.54952
+  lon: 77.23378
+  osm: node/9485904214
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+  - SCI IVF and SCI International are 47 m apart; may be one place
+- name: SCI International Hospital
+  lat: 28.54989
+  lon: 77.23402
+  osm: way/1247152360
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+  - SCI IVF and SCI International are 47 m apart; may be one place
+- name: Safdarjung Hospital
+  lat: 28.57738
+  lon: 77.17746
+  osm: node/7544955471
+  listed_as: needs checking, cannot be chosen
+  status: not checked
+  doubts:
+  - about 3 km from the real one; address is an office block in New Moti Bagh
+- name: Safdarjung Hospital
+  lat: 28.56725
+  lon: 77.20509
+  osm: way/454523330
+  listed_as: main
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Saket City Hospital
+  lat: 28.52741
+  lon: 77.21423
+  osm: way/284837724
+  listed_as: main
+  status: not checked
+- name: Sama Hospital
+  lat: 28.55448
+  lon: 77.22703
+  osm: node/6134780515
+  listed_as: offered
+  status: not checked
+- name: Satyam Medical Centre
+  lat: 28.5413
+  lon: 77.18645
+  osm: node/7138534411
+  listed_as: offered
+  status: not checked
+- name: Sawan Neelu Angel's Multispeciality Hospital
+  lat: 28.52212
+  lon: 77.2152
+  osm: node/7544955490
+  listed_as: offered
+  status: not checked
+- name: Shamsi Clinic
+  lat: 28.53032
+  lon: 77.21403
+  osm: way/147110696
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Sports Injury Centre, Safdarjung Hospital (Part of SJH), New Delhi
+  lat: 28.56815
+  lon: 77.20543
+  osm: node/7138493195
+  listed_as: offered
+  status: not checked
+  doubts:
+  - part of Safdarjung; may not be a general emergency door
+- name: Sukhda Hospital
+  lat: 28.54693
+  lon: 77.24454
+  osm: node/1135148185
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Sukhmani Hospital
+  lat: 28.55972
+  lon: 77.2005
+  osm: node/7138534316
+  listed_as: offered
+  status: not checked
+- name: Sunil Hospital and Nursing Home
+  lat: 28.53587
+  lon: 77.20916
+  osm: node/7138534395
+  listed_as: offered
+  status: not checked
+- name: Talwar Medical Centre
+  lat: 28.53639
+  lon: 77.24417
+  osm: node/7138632167
+  listed_as: offered
+  status: not checked
+- name: Tibetan Medical and Astro Institute
+  lat: 28.58783
+  lon: 77.2515
+  osm: way/266888510
+  listed_as: needs checking, cannot be chosen
+  status: not checked
+  doubts:
+  - traditional medicine and astrology institute
+  - no street address in the map data, so the position cannot be compared
+- name: Triton Hospital
+  lat: 28.54728
+  lon: 77.25472
+  osm: way/583665557
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
+- name: Vardaan Hospital
+  lat: 28.53723
+  lon: 77.21494
+  osm: node/7138534317
+  listed_as: offered
+  status: not checked
+- name: Vashishta Clinics & Hospital
+  lat: 28.53524
+  lon: 77.20793
+  osm: node/7544955436
+  listed_as: offered
+  status: not checked
+- name: Vibhu Nursing Home
+  lat: 28.53476
+  lon: 77.20839
+  osm: node/7138534407
+  listed_as: offered
+  status: not checked
+- name: Vimhans
+  lat: 28.56798
+  lon: 77.25159
+  osm: way/168898336
+  listed_as: offered
+  status: not checked
+  doubts:
+  - no street address in the map data, so the position cannot be compared
