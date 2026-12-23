@@ -432,6 +432,7 @@ def test_10_old_update_arrives_late(demo):
 
 def test_11_connection_lost_and_restored(demo):
     page = demo.driver()
+    expect(page.locator(".map[data-ready=true]")).to_be_attached()  # the screenshot needs the map downloaded first
     demo.wire.cut()
     expect(page.get_by_text("Connection lost")).to_be_visible()
     demo.shot(page, "11_offline")

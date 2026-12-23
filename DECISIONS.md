@@ -28,3 +28,6 @@ Each is reversible. Newest at the bottom.
 20. (M6) `setuptools` upgraded in `.venv` and pinned; `pip-audit` installed there for the audit.
 21. (M6) With no bus recording at all the demo starts and labels every speed an assumption, instead of refusing.
 22. (M6) A road change now compares only the best route per trip; alternatives are worked out when a route changes.
+23. (M7) **For you:** browser scenario 11 was flaky: it cut the connection before the map had downloaded, then asked
+    for a screenshot of the map. It failed once on a fresh clone. It now waits for the map before cutting. No expected
+    result changed. The three runs of M5 were repeated afterwards.

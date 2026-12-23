@@ -12,12 +12,13 @@
 - routes found: 500; no route: 0
 - cost mismatches: 0 (largest difference 0.000000 s)
 - paths breaking a turn ban, one-way, U-turn or access rule: 0
+- routes passing a mapped gate that may be locked: 243 of 500
 
 ## Calculation time
 
-- A*, one route: 50 ms median, 125 ms at the 95th percentile
-- Dijkstra, one route: 87 ms median, 166 ms at the 95th percentile
-- full answer (route, turns, alternatives): 282 ms median, 602 ms at the 95th percentile
+- A*, one route: 69 ms median, 178 ms at the 95th percentile
+- Dijkstra, one route: 122 ms median, 237 ms at the 95th percentile
+- full answer (route, turns, alternatives): 400 ms median, 883 ms at the 95th percentile
 - alternatives offered: none 28, one 68, two 404
 
 ## Speed source, share of route length

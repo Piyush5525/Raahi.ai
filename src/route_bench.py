@@ -76,7 +76,9 @@ def main():
              "## A* against Dijkstra", "",
              f"- routes found: {len(plans)}; no route: {none}",
              f"- cost mismatches: {mismatch} (largest difference {largest:.6f} s)",
-             f"- paths breaking a turn ban, one-way, U-turn or access rule: {broken}", "",
+             f"- paths breaking a turn ban, one-way, U-turn or access rule: {broken}",
+             f"- routes passing a mapped gate that may be locked: "
+             f"{sum(any(i in pilot.notes for i in x.path) for _, _, x in plans)} of {len(plans)}", "",
              "## Calculation time", "",
              f"- A*, one route: {q(astar)}", f"- Dijkstra, one route: {q(dijkstra)}",
              f"- full answer (route, turns, alternatives): {q(full)}",
