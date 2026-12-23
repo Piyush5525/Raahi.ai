@@ -124,6 +124,25 @@ Rules only, in memory: no database, no API, no trained model. Plain Python recor
 - Limits: reports with an unknown direction are only linked, so one event often shows as several incidents;
   two events within 100 m on the same road and direction become one; a reworded copy counts as a new source.
 
+## Pilot area: roads and live buses
+
+5 km around AIIMS, New Delhi (`config/pilot.yaml`).
+
+```powershell
+.\.venv\Scripts\python.exe src\roads.py                      # road map -> results/eta/
+.\.venv\Scripts\python.exe src\bus_recorder.py start          # runs in this window; Ctrl+C or `stop` ends it
+.\.venv\Scripts\python.exe src\bus_recorder.py status
+.\.venv\Scripts\python.exe src\bus_recorder.py stop           # from another window
+```
+
+- **Road map data (c) [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL.**
+  [Report](results/eta/roads_report.md) and [preview](results/eta/roads_preview.png). Most roads have no speed limit
+  or lane count mapped.
+- **Bus data: [Delhi Transport Stack](https://delhi.transportstack.in)** (Delhi Buses GTFS-RT, DTC and DoT). Its
+  licence requires this credit and does not allow redistributing the data on its own, so **recorded data is never
+  committed** (`data/` is ignored). The key is `DELHI_GTFS_RT_KEY` in `.env`; vehicle IDs are saved only as salted
+  hashes.
+
 ## Groups
 
 | group | classes |
