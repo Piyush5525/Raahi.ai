@@ -173,6 +173,19 @@ Fixes: nothing over "Closed" at 360 x 640; "Bus data:" in Hindi; hospital duplic
 
 Pass checks:
 - [ ] tests/test_reader.py, tests/test_hospitals.py and browser scenarios 33-41 pass
-- [ ] dev results reviewed and tuned on the 40 dev reports only; the 40 test reports run once
-- [ ] AI compared with the keyword baseline, per field and language
+- [x] dev results reviewed and tuned on the 40 dev reports only; the 40 test reports run once
+- [x] AI compared with the keyword baseline, per field and language
 - [ ] all unit tests pass; browser set passes 3 times in a row, at the end
+
+## Combined round
+
+Pass checks:
+- [x] A: the cause of "GPS lost ... Route withdrawn" found; the ambulance moves while the operator window is used; a
+      route from the last known position for up to 60 s (tests/test_gps.py, browser 42-43)
+- [x] B: one traffic interface with source and age; TomTom terms read and the source not used; live bus file;
+      SIMULATED traffic control (tests/test_traffic.py)
+- [x] C: rerouting by time, spoken in English and Hindi (tests/test_reroute.py, e2e/test_reroute_e2e.py)
+- [x] C9: 200 SIMULATED trips compared; worse trips counted (results/reroute/summary.md)
+- [x] D: hospitals listed for checking, main hospitals first, route-change view, roundabout wording, layout fixes
+- [ ] E: AI report reader (above)
+- [ ] end: all unit tests; browser set 3 times; changed screens looked at in day, night and Hindi

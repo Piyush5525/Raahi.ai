@@ -229,6 +229,20 @@ The driver is kept on the route with the shortest time that can be relied on. Ti
 - **Comparison (simulated):** `python src/reroute_compare.py --trips 200`, results in `results/reroute/`.
 - **Hospitals:** `config/hospitals_checked.yaml` is for a person to check; nothing in it is verified.
 
+## AI report reader (optional)
+
+Turns a short message in English, Hindi or Hinglish into a filled report form, which the driver checks and sends. It
+only fills the form: it never verifies, closes or reopens a road. Without the model the plain form still works.
+
+```powershell
+# once: about 7.6 GB, Apache-2.0
+.\.venv\Scripts\hf.exe download Qwen/Qwen3-4B --revision 1cfa9a7208912126459214e8b04321603b3df60c --local-dir models\llm\Qwen3-4B
+.\.venv\Scripts\python.exe src\report_eval.py dev      # score on the development reports
+```
+
+Results on 80 fictional reports are in `results/report_reader/`. They were written by the same author as the reader,
+so fill in `tests/my_reports.csv` with your own reports for an independent check.
+
 ## Groups
 
 | group | classes |

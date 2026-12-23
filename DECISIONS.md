@@ -81,10 +81,11 @@ Each is reversible. Newest at the bottom.
 46. (Design 1) The map credit is shortened to "© OpenStreetMap · Delhi Transport Stack" so it fits one line.
 
 
-47. (Reader) Model: Qwen3.5-4B, Apache-2.0 (commercial use allowed), revision 851bf6e, 9.3 GB download into models/
-    (git-ignored; on E: because C: had 7.4 GB free). Run in 4-bit with bitsandbytes (MIT) and held to a JSON schema
-    with xgrammar (Apache-2.0). Gemma 4 E4B is also Apache-2.0 but its weights are 16 GB. To change the model, give
-    the service another reader (src/report_reader.py).
+47. (Reader) Model: Qwen3-4B, Apache-2.0 (commercial use allowed), revision
+    1cfa9a7208912126459214e8b04321603b3df60c, about 7.6 GB in models/ (git-ignored; on E: because C: was nearly full).
+    Run in 4-bit with bitsandbytes (MIT) and held to a JSON schema with xgrammar (Apache-2.0). Qwen3.5-4B was tried
+    first and dropped: its linear-attention layers ran on a slow fallback here. To change the model, give the service
+    another reader (src/report_reader.py).
 48. (Reader) The model only copies words. Road and place names come from code that matches those words to our map.
     A road named in part, or matching several, is asked about.
 49. (Reader) "closed", "open" and a direction are kept only if the text has a word for them. Sentences that order the
@@ -129,3 +130,11 @@ Each is reversible. Newest at the bottom.
 66. (Combined) **FOR YOU TO CHECK:** browser test 23 needs a route that passes a gate, and which route that is follows
     the day's bus data (rebuilt 22:07). It now uses the speeds as of 2026-12-23 09:00 UTC; expectations unchanged.
 67. (Combined) Offer-only mode removed from the routing engine (nothing used it). A new trip clears SIMULATED traffic.
+68. (Reader) After the first run on the 40 development reports, two general additions to the prompt (what "unknown"
+    and "other" mean, a "road is fine again" example, "takkar"). Type went from 34 to 38 of 40. Then the 40 held-back
+    reports were run once; nothing was changed after that. All fields right: AI 32 of 40, keyword baseline 13; on type
+    alone both got 38.
+69. (Combined C9) 200 SIMULATED trips: rerouting saved 1 s on average; 26 trips were 30 s or more faster and 25 were
+    30 s or more **worse** (up to 300 s). Five bad trips replayed with jams that never end all gained (158 to 349 s),
+    so the losses seen there come from jams that clear while the longer way is being driven, which the router cannot
+    know in advance. No setting was tuned on this. **FOR YOU TO CHECK:** whether a saving of 60 s is enough to switch.
