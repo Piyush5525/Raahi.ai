@@ -74,6 +74,33 @@ Rules only, on live System 1 tracks. Status is `open`, `partial`, `suspected_clo
 - With the signal unknown, a queue beside moving traffic is `uncertain`, so a real breakdown with a queue
   behind it is not reported as `partial`.
 
+## Possible collision (System 3): EXPERIMENT, NOT USED
+
+**Not part of Raahi.ai's pipeline, and nothing may import it** (a test checks this).
+
+- **Weak results:** at about one false alarm a minute on validation it found only about 20-27 of 105 accidents, and
+  within one camera it scores about 0.6-0.7 where 0.5 is no skill.
+- **Scene-clue risk:** a model that sees one frame scored as well as the one that sees two seconds, and many training
+  clips contain only accident windows, so it may be recognising scenes and not crashes.
+- **Non-commercial licence:** the data is CC BY-NC-SA 4.0, and that covers anything trained on it.
+
+Video-based pilot on the real clips of the ACCIDENT dataset. It only says **possible collision** for an operator to
+check, never a confirmed accident. [Validation results](results/collision_pilot.md), [excluded clips](results/collision/exclusions.md).
+
+```powershell
+.\.venv\Scripts\python.exe src\collision_download.py   # real videos only (4.92 GB), never the synthetic part
+.\.venv\Scripts\python.exe src\collision_data.py       # exclusions, splits, leakage check
+.\.venv\Scripts\python.exe src\collision_features.py   # DINOv2-small features, resumable
+.\.venv\Scripts\python.exe src\collision_train.py      # resumable
+.\.venv\Scripts\python.exe src\collision_report.py     # validation only; the test split is not used
+```
+
+**Data licence: CC BY-NC-SA 4.0, non-commercial use only, share-alike.** Anything trained on these clips, including
+the model weights made here, is for non-commercial use. Dataset:
+[picekl/accident](https://www.kaggle.com/datasets/picekl/accident), "ACCIDENT: A Benchmark Dataset for Vehicle
+Accident Detection from Traffic Surveillance Videos" by Lukas Picek, Michal Cermak, Marek Hanzl and Vojtech Cermak
+([arXiv 2604.09819](https://arxiv.org/abs/2604.09819)). Backbone: DINOv2 ViT-S/14, Apache 2.0.
+
 ## Groups
 
 | group | classes |

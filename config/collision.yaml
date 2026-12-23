@@ -1,0 +1,30 @@
+# System 3 pilot (possible collision, for an operator). Fixed before any training.
+seed: 42
+model_seeds: [0, 1, 2]
+
+sample_fps: 8
+window_s: 2.0
+stride_s: 0.5
+normal_gap_s: 1.0        # normal: the window ends at least this long before the accident
+after_s: 3.0             # incident: contains the accident, or starts within this long after it
+event_merge_s: 2.0       # alarms closer than this are one event
+
+label_mismatch_s: 0.5    # exclude: accident_time vs accident_frame / real FPS
+end_margin_s: 0.5        # exclude: accident within this of the end of the video
+val_share: 0.25          # of the source videos in the geo-aware training part
+pilot_clips: 300
+
+backbone: facebook/dinov2-small   # Apache 2.0
+size: 224                # every crop (whole frame or tile) is resized to size x size
+tiles: 3                 # tiles x tiles grid
+tile_frac: 0.4           # each tile covers this share of width and height (neighbours overlap)
+
+hidden: 128
+dropout: 0.3
+lr: 0.0005
+weight_decay: 0.01
+epochs: 30
+patience: 8              # epochs without a better validation PR-AUC
+batch: 64
+windows_per_class: 4     # per clip and epoch, so long clips do not dominate
+tile_pos_weight: 5.0

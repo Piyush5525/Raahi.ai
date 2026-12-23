@@ -2,6 +2,7 @@
 # PyTorch comes from the CUDA 13.0 wheel index:
 --extra-index-url https://download.pytorch.org/whl/cu130
 huggingface_hub==2.8.0
+kagglehub==1.0.4
 matplotlib==3.11.2
 numpy==2.5.5
 opencv-python==5.1.0.95
@@ -13,3 +14,4 @@ torchvision==0.29.1+cu130
 ultralytics==8.4.254
 lap==0.5.14
 PyYAML==6.0.5
+transformers==5.27.1
