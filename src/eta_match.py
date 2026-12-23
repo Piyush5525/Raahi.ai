@@ -159,11 +159,13 @@ def matched_runs(network, fixes, cands, start, emissions, steps, routes, reasons
         path = routes[k][key][1]
         if run is None:
             run = {"path": [path[0]], "times": [fixes[start + k][0]], "s": [cands[start + k][chosen[k]][1]],
-                   "base": 0.0}
+                   "base": 0.0,
+                   "xy": [fixes[start + k][1:]]}
             runs.append(run)
         for i in path[1:]:
             run["base"] += network.edges[run["path"][-1]].length
             run["path"].append(i)
         run["times"].append(fixes[start + k + 1][0])
+        run["xy"].append(fixes[start + k + 1][1:])
         run["s"].append(max(run["base"] + cands[start + k + 1][chosen[k + 1]][1], run["s"][-1]))
     return runs

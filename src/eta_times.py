@@ -47,7 +47,17 @@ def passing(s, times, x, leaving):
     return float(times[j] + (x - s[j]) / (s[k] - s[j]) * (times[k] - times[j]))
 
 
-def traversals(network, links, run, served, cfg=CFG["times"]):
+def standing(run, times, t_in, t_out, within):
+    """Were all the fixes from just before entry to just after exit this close together?"""
+    if "xy" not in run:
+        return False
+    first = max(int(np.searchsorted(times, t_in, "right")) - 1, 0)
+    last = int(np.searchsorted(times, t_out, "left"))
+    points = np.array(run["xy"][first:last + 1])
+    return bool(np.hypot(*(points[:, None] - points[None]).T).max() <= within)
+
+
+def traversals(network, links, run, served, cfg=CFG["times"], dropped=None):
     """Every link the run drove from one end to the other. served: stop_ids of the bus's route, or None."""
     path, s, times = run["path"], np.array(run["s"]), np.array(run["times"], float)
     starts = np.concatenate([[0.0], np.cumsum([network.edges[i].length for i in path])])
@@ -70,6 +80,12 @@ def traversals(network, links, run, served, cfg=CFG["times"]):
         t_in = passing(s, times, begin, leaving=True)
         t_out = passing(s, times, end, leaving=False)
         if t_out <= t_in:
+            continue
+        why = "link under %d m" % cfg["min_link_m"] if links.length[n] < cfg["min_link_m"] else \
+            "bus standing still" if standing(run, times, t_in, t_out, cfg["standing_m"]) else None
+        if why:
+            if dropped is not None:
+                dropped.append((why, t_out))
             continue
         at_stops = [x for x in links.stops.get(n, []) if served is None or x[0] in served]
         dwell, flagged, by_signal = 0.0, False, False

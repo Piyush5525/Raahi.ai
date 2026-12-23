@@ -22,16 +22,16 @@ Trip cuts and dropped fixes: too short 826, split: long gap 1453, stale fix drop
 ## Coverage
 
 - links: 11033 (median length 131 m; 1983 are 300-500 m, 8838 shorter)
-- link traversals timed: 7867
-- links with any data: 1058 (9.6% of links, 13.7% of length)
-- link + 15 minute cells with data: 3224; with 5+ buses: 411 (12.7%)
-- links with 5+ buses in at least one 15 minutes: 209
-- usual-speed cells (link + time of day, all days) with 5+ bus-days: 411 of 3224
+- link traversals timed: 6591; not timed: link under 50 m 1267, bus standing still 9
+- links with any data: 862 (7.8% of links, 13.4% of length)
+- link + 15 minute cells with data: 2711; with 5+ buses: 340 (12.5%)
+- links with 5+ buses in at least one 15 minutes: 181
+- usual-speed cells (link + time of day, all days) with 5+ bus-days: 340 of 2711
 
 ## Stops
 
-- traversals with likely stop time: 536 (6.8%); 40 of them beside a traffic signal, where stop and signal waiting cannot be told apart
-- median over 5+ bus cells: 26.0 km/h with stop time, 26.7 km/h without
+- traversals with likely stop time: 534 (8.1%); 39 of them beside a traffic signal, where stop and signal waiting cannot be told apart
+- median over 5+ bus cells: 24.9 km/h with stop time, 25.9 km/h without
 
 ## Example links at different times (IST)
 
@@ -55,9 +55,9 @@ Trip cuts and dropped fixes: too short 826, split: long gap 1453, stale fix drop
 | 6776 | Mahatma Gandhi Marg | 341 | 23 Dec 07:45 | 18.9 (17.1-21.1) | 20.6 | 11 |  |
 | 6776 | Mahatma Gandhi Marg | 341 | 23 Dec 08:00 | 22.2 (19.0-24.3) | 23.2 | 15 |  |
 | 6776 | Mahatma Gandhi Marg | 341 | 23 Dec 08:15 | 23.1 (20.0-24.6) | 24.6 | 9 |  |
-| 494 | Ashram Railway Flyover | 24 | 23 Dec 07:00 | 27.4 (25.6-32.5) | 27.4 | 5 |  |
-| 494 | Ashram Railway Flyover | 24 | 23 Dec 07:15 | 31.5 (31.3-31.8) | 31.5 | 2 | low data |
-| 494 | Ashram Railway Flyover | 24 | 23 Dec 07:30 | 31.1 (29.0-34.4) | 31.1 | 14 |  |
-| 494 | Ashram Railway Flyover | 24 | 23 Dec 07:45 | 30.8 (28.6-32.8) | 30.8 | 13 |  |
-| 494 | Ashram Railway Flyover | 24 | 23 Dec 08:00 | 30.4 (27.7-33.8) | 30.4 | 13 |  |
-| 494 | Ashram Railway Flyover | 24 | 23 Dec 08:15 | 31.8 (24.0-36.4) | 31.8 | 9 |  |
+| 687 | Ashram Railway Flyover | 125 | 23 Dec 07:00 | 23.3 (16.0-26.4) | 29.0 | 7 |  |
+| 687 | Ashram Railway Flyover | 125 | 23 Dec 07:15 | 24.3 (24.3-24.3) | 24.3 | 1 | low data |
+| 687 | Ashram Railway Flyover | 125 | 23 Dec 07:30 | 23.7 (19.9-26.7) | 23.7 | 13 |  |
+| 687 | Ashram Railway Flyover | 125 | 23 Dec 07:45 | 20.6 (18.8-23.9) | 22.8 | 12 |  |
+| 687 | Ashram Railway Flyover | 125 | 23 Dec 08:00 | 19.6 (17.6-22.7) | 21.4 | 12 |  |
+| 687 | Ashram Railway Flyover | 125 | 23 Dec 08:15 | 21.3 (20.9-23.4) | 22.4 | 8 |  |

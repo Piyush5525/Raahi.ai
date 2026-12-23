@@ -112,9 +112,11 @@ def process_hour(hour, files, world):
             served = world.route_stops.get(trip[0]["route_id"])
             delay = float(np.median([r["age_s"] for r in trip]))
             for run in runs:
-                for x in traversals(world.network, world.links, run, served):
+                dropped = []
+                for x in traversals(world.network, world.links, run, served, dropped=dropped):
                     if start <= x["t_out"] < end:
                         found.append({**x, "bus": bus, "feed_delay_s": delay})
+                stats.update(f"not timed: {why}" for why, t_out in dropped if start <= t_out < end)
             if len(fixes) >= 8:
                 share = sum(w is None for w in why) / len(why)
                 candidates.append((share, len(fixes), fixes, runs, why))
@@ -221,7 +223,8 @@ def report(world, table, infos, summary, usual):
               "", "## Coverage", "",
               f"- links: {len(links.links)} (median length {np.median(links.length):.0f} m; "
               f"{sum(300 <= x <= 500 for x in links.length)} are 300-500 m, {sum(x < 300 for x in links.length)} shorter)",
-              f"- link traversals timed: {len(table)}",
+              f"- link traversals timed: {len(table)}; not timed: "
+              + (", ".join(f"{k[11:]} {v}" for k, v in total.items() if k.startswith("not timed: ")) or "none"),
               f"- links with any data: {len(seen)} ({percent(len(seen), len(links.links))} of links, "
               f"{percent(sum(links.length[n] for n in seen), sum(links.length))} of length)",
               f"- link + 15 minute cells with data: {len(summary)}; with 5+ buses: {len(enough)} "

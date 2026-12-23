@@ -115,3 +115,31 @@ def test_u_turn():
     got = eta_sim.figures(eta_sim.run("U-turn", 60))
     assert got["matched path that is right"] >= 0.95
     assert got["true path recovered"] >= 0.30
+
+
+# ---- short links and standing buses (expected results written before the code) ------------------------------
+
+def one_link(step, n):
+    net = line_world(n, step)
+    return net, Links(net, build_links(net))
+
+
+def test_link_under_50_m_is_never_timed():
+    for length, expected in ((40.0, 0), (60.0, 1)):
+        net, links = one_link(length, 1)
+        run = {"path": [0], "s": np.array([0.0, length]), "times": [0, 30], "xy": [(-10, 0), (length + 60, 0)]}
+        assert len(traversals(net, links, run, None)) == expected
+
+
+def test_standing_bus_with_gps_jitter_is_not_timed():
+    net, links = one_link(60.0, 1)
+    jitter = [(10, 5), (35, -8), (20, 12), (45, 0)]                     # all within 50 m of each other
+    run = {"path": [0], "s": np.array([0.0, 30, 30, 60]), "times": [0, 30, 60, 90], "xy": jitter}
+    assert traversals(net, links, run, None) == []
+
+
+def test_bus_that_waited_and_then_drove_on_is_still_timed():
+    net, links = one_link(100.0, 1)
+    run = {"path": [0], "s": np.array([0.0, 50, 52, 100]), "times": [0, 30, 60, 90],
+           "xy": [(-20, 0), (50, 0), (52, 0), (130, 0)]}
+    assert len(traversals(net, links, run, None)) == 1

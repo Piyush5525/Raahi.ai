@@ -28,3 +28,5 @@ times:
   signal_near_m: 50       # a stop this close to a traffic signal: the two cannot be told apart
   bin_min: 15
   min_buses: 5
+  min_link_m: 50          # shorter links are never timed: the speed is mostly GPS noise
+  standing_m: 50          # all fixes around a timing this close together: the bus stood still, GPS moved
