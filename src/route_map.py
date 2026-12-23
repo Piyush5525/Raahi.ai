@@ -5,6 +5,7 @@ Map data (c) OpenStreetMap contributors (ODbL). Bus speeds come from Delhi Trans
     python src/route_map.py hospitals
 """
 import json
+import time
 import math
 import sys
 from collections import Counter
@@ -26,7 +27,7 @@ HOSPITAL_NOTE = "From OpenStreetMap only: this says nothing about beds, an emerg
 IST = timedelta(hours=5, minutes=30)
 
 
-def fetch():
+def fetch(wait_s=20, tries=4):
     import requests
 
     lat, lon, radius = PILOT["centre"]["lat"], PILOT["centre"]["lon"], PILOT["radius_m"]
@@ -34,8 +35,16 @@ def fetch():
                "hospitals": f'nwr["amenity"="hospital"](around:{radius},{lat},{lon});out center tags;'}
     DATA.mkdir(parents=True, exist_ok=True)
     for name, query in queries.items():
-        reply = requests.post("https://overpass-api.de/api/interpreter", data={"data": "[out:json][timeout:120];" + query},
-                              headers={"User-Agent": "routing-research-client"}, timeout=180)
+        for attempt in range(1, tries + 1):  # the public OpenStreetMap server is often busy
+            reply = requests.post("https://overpass-api.de/api/interpreter",
+                                  data={"data": "[out:json][timeout:120];" + query},
+                                  headers={"User-Agent": "routing-research-client"}, timeout=180)
+            if reply.status_code not in (429, 502, 503, 504):
+                break
+            if attempt == tries:
+                raise SystemExit(f"The OpenStreetMap server is busy ({reply.status_code}). Run this again later.")
+            print(f"server busy ({reply.status_code}), trying again in {wait_s * attempt} s", flush=True)
+            time.sleep(wait_s * attempt)
         reply.raise_for_status()
         (DATA / f"{name}.json").write_text(reply.text, encoding="utf-8")
         print(name, len(reply.json()["elements"]))

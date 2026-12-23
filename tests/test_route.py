@@ -365,3 +365,20 @@ def test_without_any_bus_recording_every_speed_is_a_labelled_assumption(tmp_path
     speeds = pilot.speeds(pd.Timestamp("2026-01-01 04:00", tz="UTC"))
     assert [s.source for s in speeds] == ["d assumption", "d assumption"]
     assert pilot.latest_time().tzinfo is not None
+
+
+def test_fetch_waits_out_a_busy_map_server(tmp_path, monkeypatch):
+    import requests
+
+    import route_map
+    replies = [502, 200, 504, 200]
+
+    def post(*args, **kwargs):
+        reply = requests.Response()
+        reply.status_code, reply._content = replies.pop(0), b'{"elements": []}'
+        return reply
+
+    monkeypatch.setattr(requests, "post", post)
+    monkeypatch.setattr(route_map, "DATA", tmp_path)
+    route_map.fetch(wait_s=0)
+    assert replies == [] and (tmp_path / "hospitals.json").exists()
