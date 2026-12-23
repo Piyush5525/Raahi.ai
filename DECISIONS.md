@@ -141,3 +141,7 @@ Each is reversible. Newest at the bottom.
 
 70. (Overnight 1) TomTom code removed as asked; its one test line now lists the two sources left. docs/tomtom_terms.md
     stays. The key in your .env is unused: delete it if you like (I do not edit .env).
+
+71. (Overnight 2) A slowdown is a link below 0.6 of its own median speed for the day, from 15 minute windows every 5
+    minutes with 5 or more buses, without stop time, and without links that have a mapped signal within 30 m. One day
+    of data gives 11 finished slowdowns (middle 10 min): too few to use. How long a jam lasts stays an assumption.
