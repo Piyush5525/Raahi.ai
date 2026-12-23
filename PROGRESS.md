@@ -160,3 +160,7 @@ Pass checks:
 - [x] every screen looked at, at 390 x 844, 360 x 640 and 1366 x 768, day, night and Hindi
 - [x] review of the full diff finds nothing serious
 
+
+Left open: at 360 x 640, the 7-second route-change view can draw the "Safdarjung Hospital" name over the
+"Closed" label (results/review/round1/after/driver_5_new_route_360_day.jpg). "Bus data:" on the route preview is
+still English on Hindi screens.
