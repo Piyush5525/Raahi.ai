@@ -270,7 +270,9 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
       }
       const why = a.cause === "traffic" ? t.heavyAhead : a.cause === "accident" ? t.accidentAhead
         : a.cause === "faster" ? t.fasterNow : t.problemAhead;
-      return `${why} ${t.saves.replace("{n}", span(a.old_s - a.new_s))}${basis}`;
+      // the saving is the difference of the two times as they are shown under the sentence
+      const saved = (Math.round(a.old_s / 60) - Math.round(a.new_s / 60)) * 60;
+      return `${why} ${t.saves.replace("{n}", span(saved))}${basis}`;
     }
     if (a.kind === "fastest") return a.cause === "traffic" ? t.stillTraffic : t.stillAccident;
     if (a.kind === "no_route") return a.wrong_way ? t.wrongWay : a.locked_gate ? t.lockedGate : a.withdrawn ? t.withdrawn : t.noRoute;
@@ -504,7 +506,7 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
                 )}
                 {top.has("notice") && <p className="banner info" role="status">{notice}</p>}
               </div>
-              <div className="over-bottom">
+              <div className="over-bottom" style={changing ? { display: "none" } : undefined}>
                 <details className="demo" ref={demo}>
                   <summary><span>{t.demo}{gpsLost && <b className="error">{t.gpsIsOff}</b>}</span></summary>
                   <button onClick={() => setGpsLost(!gpsLost)}>{gpsLost ? t.gpsOn : t.gpsOff}</button>

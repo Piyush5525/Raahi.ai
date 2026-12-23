@@ -192,7 +192,9 @@ export default function MapView({ roads, lines, dots, fit, follow, places, night
     const bounds = fit.coords.reduce((b, p) => b.extend(lngLat(p)), new LngLatBounds(lngLat(fit.coords[0]), lngLat(fit.coords[0])));
     const room = Math.min(40, Math.max(8, m.getContainer().clientHeight / 6));
     m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
-    const under = m.getContainer().closest(".stage") ? 56 : 0; // the driver's buttons lie over the foot of the map
+    // the driver's buttons lie over the foot of the map, except while a route change is being shown
+    const buttons = m.getContainer().closest(".stage")?.querySelector<HTMLElement>(".over-bottom");
+    const under = buttons?.offsetHeight ? 56 : 0;
     // message bars lie over the head of the driver's map: nothing that matters may be behind them
     const bars = m.getContainer().closest(".stage")?.querySelector<HTMLElement>(".over-top")?.offsetHeight ?? 0;
     // top and bottom must leave some map between them, or the map library refuses to move at all

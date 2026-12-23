@@ -3,6 +3,8 @@
 The thresholds are shortened or the simulated slowdown made severe so that a test takes seconds; every such
 change is set here and undone afterwards.
 """
+import re
+
 import pytest
 from playwright.sync_api import expect
 
@@ -53,6 +55,7 @@ def test_heavy_traffic_reroutes_says_so_and_the_old_route_can_be_kept(demo):
     expect(changed).to_contain_text("Heavy traffic ahead. New route saves about", timeout=15000)
     expect(page.get_by_test_id("times")).to_contain_text("Old route")
     said(page, "Heavy traffic ahead. New route saves about")
+    saving_matches_the_two_times(changed)
     assert demo.trip()["route"]["coords"] != before
     demo.shot(page, "44_traffic_reroute")
     page.wait_for_timeout(5000)
@@ -96,8 +99,16 @@ def test_an_accident_is_announced_then_reroutes_when_a_second_person_reports_it(
     changed = page.get_by_test_id("alert-route_changed")
     expect(changed).to_contain_text("Accident ahead. New route saves about", timeout=15000)
     said(page, "Accident ahead. New route saves about")
+    saving_matches_the_two_times(changed)
     expect(page.get_by_test_id("offer")).to_have_count(0)
     demo.shot(page, "46_accident_reroute")
+
+
+def saving_matches_the_two_times(banner):
+    text = banner.inner_text() + " / " + banner.page.get_by_test_id("times").inner_text()
+    saved = re.search(r"saves about (\d+) minute", text)
+    old, new = (int(n) for n in re.search(r"Old route (\d+) min.*new route (\d+) min", text, re.S).groups())
+    assert int(saved.group(1)) == max(1, old - new), text
 
 
 @pytest.mark.parametrize("night", [False, True], ids=["day", "night"])
@@ -144,8 +155,10 @@ def test_a_route_change_shows_ambulance_closure_and_hospital_clear_of_the_bars(d
         box = page.locator(f".stage .dot.{kind}").first.bounding_box()
         assert stage["x"] <= box["x"] and box["x"] + box["width"] <= stage["x"] + stage["width"], kind
         assert bars["y"] + bars["height"] <= box["y"] + 2 and box["y"] + box["height"] <= stage["y"] + stage["height"], kind
+    expect(page.locator(".over-bottom")).to_be_hidden()      # no button lies over the route, the closure or a name
     assert page.locator(".over-top .banner, .phone > .banner:not(.sim)").count() <= 2
     demo.shot(page, f"48_route_change_all_visible_{size[0]}")
+    expect(page.locator(".over-bottom")).to_be_visible(timeout=15000)    # the buttons come back
 
 
 @pytest.mark.parametrize("night", [False, True], ids=["day", "night"])
