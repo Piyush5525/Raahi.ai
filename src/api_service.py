@@ -237,6 +237,8 @@ class Service:
                "conflict": incident.status == "needs_review",
                "age_s": round((now - max(r.observed_at for r in incident.reports)).total_seconds()),
                "evidence_requested": any(d["action"] == "request_evidence" for d in self._mine(incident)),
+               "decision": next((d["action"] for d in reversed(self._mine(incident))
+                                 if d["action"] != "request_evidence"), None),
                "possible_matches": incident.possible_matches}
         if full:
             out["segments"] = [{"road": net.edges[i].name or "unnamed road", "level": net.edges[i].level,
@@ -305,6 +307,9 @@ class Service:
             trip = Trip(self.env.engine, self.env.xy(*origin), self.env.xy(*destination), auto_detour=False)
             if trip.message == NOT_SUPPORTED:
                 raise Refused(422, NOT_SUPPORTED)
+            for old, record in list(self.trips.items()):  # one active trip per driver; nothing is left tracking
+                if record["owner"] == user and record["status"] == "active":
+                    self.end_trip(user, old)
             trip_id = secrets.token_urlsafe(9)
             self.trips[trip_id] = {"owner": user, "trip": trip, "status": "active", "position": None, "seq": -1,
                                    "heading_from": None, "off": 0, "arrived": trip.message == "already there"}
@@ -418,10 +423,11 @@ class Service:
             self.sync()
             out = {"id": trip_id, "status": record["status"], "position": record["position"], "route": None,
                    "message": "trip ended", "gps_ok": True, "arrived": record["arrived"], "offer": None,
-                   "alerts": [], "next_turn": None, "label": ETA_LABEL}
+                   "alerts": [], "next_turn": None, "label": ETA_LABEL, "revision": self.revision, "closed": []}
             if record["status"] != "active":
                 return out
             trip, engine = record["trip"], self.env.engine
+            out["closed"] = [self.coords([i]) for i, s in sorted(engine.board.state().items()) if s[0] == CLOSED]
             out.update(message=trip.message, gps_ok=trip.gps_ok)
             if trip.route:
                 path, offset = trip.ahead()
@@ -446,7 +452,8 @@ class Service:
                                     "eta_s": round(plan.eta_s), "coords": self.coords(plan.path)}
                     out["alerts"].append({"id": f"offer-{trip.offer['id']}", "kind": "offer"})
             elif not record["arrived"]:
-                out["alerts"].append({"id": f"noroute-{trip.version}", "kind": "no_route"})
+                lost = {} if trip.gps_ok else {"withdrawn": True}  # a route was taken away while the position is unknown
+                out["alerts"].append({"id": f"noroute-{trip.version}", "kind": "no_route", **lost})
             return out
 
     def _warnings(self, path, offset):

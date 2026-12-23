@@ -19,3 +19,9 @@ Each is reversible. Newest at the bottom.
 11. (M2) Bus speeds follow the real clock. Old data is not treated as "recent", so most roads use road-type medians.
 12. (M2) Demo passwords are appended to `.env` as RAAHI_DEMO_PASSWORD_*; no other line is read or changed.
 13. (M2) Installed in `.venv`: fastapi, uvicorn, httpx.
+14. (M3/M4) Browser tests drive the installed Microsoft Edge; `playwright` added to `.venv`, no browser downloaded.
+15. (M3/M4) The partial-closure scenarios set the slow factor to 0.02 inside the test only (SIMULATED), so an offer appears.
+16. (M3/M4) Starting a new trip ends the same driver's earlier active trip and deletes its track.
+17. (M3/M4) The dashboard says "Open" only after an operator said so; otherwise "Unverified".
+18. (M3/M4) `pytest` alone runs `tests/`; the browser scenarios run with `pytest e2e`.
+19. (M3/M4) The websocket test now skips heartbeat messages before reading a state. Its expected results are unchanged.

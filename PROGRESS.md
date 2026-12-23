@@ -14,8 +14,8 @@ Resume from here. Branch: `master-build` (never push or merge). Started 23 Dec 2
 | M0 health check | PASSED | 1 |
 | M1 routing engine | PASSED | 3 (turn restrictions, gate warning, review fixes) |
 | M2 backend | PASSED | 2 (review found 6 bugs) |
-| M3 operator dashboard | not started | |
-| M4 driver web app | not started | |
+| M3 operator dashboard | PASSED | 3 (layout, review fixes) |
+| M4 driver web app | PASSED | 3 (same loops as M3) |
 | M5 end-to-end | not started | |
 | M6 hardening | not started | |
 | M7 final check | not started | |
@@ -57,6 +57,24 @@ trip + report + closure over HTTP and WebSocket, and a review finds nothing seri
 - [x] Systems 2 and 5 and routing connected  - [x] reconnect without repeated alerts  - [x] storage plan written
 - [x] live run on the real map over HTTP and WebSocket  - [x] full suite 239 passed
 
+11. (M4) A turn of the new route could be spoken before "route changed" and before the map showed it. Fixed, test added.
+12. (M3) An unverified report saying "passable" showed a green "Open" badge. Fixed, test added.
+13. (M3) Six action buttons were clipped and unreadable. Fixed, layout check added.
+14. (M4) End trip and Report were below the fold while driving. Fixed, check added.
+15. (M4) A trip lost by the server left its old route on screen. Fixed, test added.
+16. (M2) A driver's earlier trips stayed active and kept their tracks. Fixed, test added.
+17. (M4) Lost connection and lost GPS were only shown, not spoken. Fixed (GPS speech has no test of its own).
+18. (M4) Reloading on the preview screen started the simulated drive. Fixed, test added.
+19. (M3) A slow old poll answer could replace a newer one. Fixed by review; no test.
+
 ## Carried into M6
 - Login lock-out is by name, so anyone local can lock a name for a minute; failure list is not pruned.
 - A vehicle driving the wrong way within 40 m of its route is not noticed.
+
+## M3 + M4 plan and checks
+Plan: one Vite + React + TypeScript project in `web/` with pages `/ops/` and `/drive/`, served by the backend.
+Browser tests in `e2e/` (real Edge, real pilot map, fresh database per scenario) are the pass checks for both,
+with screenshots that are looked at. Server gets: state `revision`, closed-road shapes, WebSocket heartbeat.
+- [x] dashboard: queue, map, evidence, tabs when narrow, confirm before publishing, all states
+- [x] driver: home/search, preview, navigation, report, complete, preferences; English + Hindi (to be reviewed)
+- [x] day and night, 48 px targets, 16 px text, keyboard, screen-reader labels, reduced motion

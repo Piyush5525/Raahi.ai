@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from api_service import Refused
 
 MAX_BODY = 16_384
+HEARTBEAT_S = 5
 
 
 class Body(BaseModel):
@@ -139,16 +140,21 @@ def create_app(service, extra=None):
             first = await asyncio.wait_for(socket.receive_json(), timeout=5)
             token = str(first.get("token", ""))
             name = (await run_in_threadpool(service.who, token))[0]
-            seen, last = None, None
+            seen, last, beat = None, None, 0.0
+            clock = asyncio.get_running_loop().time
             while True:
                 await run_in_threadpool(service.who, token)  # an expired login ends the stream
                 await run_in_threadpool(service.sync)
                 if service.revision != seen:
                     seen = service.revision
                     state = await run_in_threadpool(service.state, name, trip_id)
-                    if state != last:
-                        last = state
+                    plain = {k: v for k, v in state.items() if k != "revision"}
+                    if plain != last:
+                        last = plain
                         await socket.send_json(state)
+                if clock() - beat > HEARTBEAT_S:  # lets the screen tell a quiet road from a dead connection
+                    beat = clock()
+                    await socket.send_json({"ping": True})
                 try:
                     await asyncio.wait_for(socket.receive_text(), timeout=0.3)  # notices a closed connection
                 except TimeoutError:

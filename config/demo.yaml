@@ -1,0 +1,6 @@
+# Where the SIMULATED ambulance may start in the demo. Ordinary points on the map, not real depots.
+starts:
+  - {id: north, lat: 28.5995, lon: 77.2190, en: "North of AIIMS", hi: "एम्स के उत्तर में"}
+  - {id: south, lat: 28.5355, lon: 77.2090, en: "South of AIIMS", hi: "एम्स के दक्षिण में"}
+  - {id: west, lat: 28.5665, lon: 77.1790, en: "West of AIIMS", hi: "एम्स के पश्चिम में"}
+  - {id: east, lat: 28.5700, lon: 77.2400, en: "East of AIIMS", hi: "एम्स के पूर्व में"}

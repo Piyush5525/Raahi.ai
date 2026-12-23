@@ -1,0 +1,625 @@
+"""The M5 scenarios in a real browser (Edge) on the real pilot map. The ambulance is SIMULATED.
+
+Run: .venv\\Scripts\\python.exe -m pytest e2e -q        (build the web app first: npm run build in web/)
+Each scenario has its own server and empty database. Screenshots go to results/e2e/.
+"""
+import math
+import re
+import socket
+import sys
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import httpx
+import pytest
+import uvicorn
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+from api_run import PilotEnvironment, web_app  # noqa: E402
+from api_service import Service  # noqa: E402
+from api_store import Store  # noqa: E402
+
+SHOTS = ROOT / "results" / "e2e"
+PASSWORD = {n: f"e2e-{n}-password" for n in ("driver", "driver2", "operator", "operator2")}
+ROLE = {"driver": "driver", "driver2": "driver", "operator": "operator", "operator2": "operator"}
+COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+expect.set_options(timeout=30_000)
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class Wire:
+    """A cable between the browser and the server that can be pulled out and put back."""
+
+    def __init__(self, target):
+        self.target, self.up, self.open = target, True, []
+        self.listener = socket.socket()
+        self.listener.bind(("127.0.0.1", 0))
+        self.listener.listen(64)
+        self.port = self.listener.getsockname()[1]
+        threading.Thread(target=self._accept, daemon=True).start()
+
+    def _accept(self):
+        while True:
+            try:
+                client, _ = self.listener.accept()
+            except OSError:
+                return
+            if not self.up:
+                client.close()
+                continue
+            server = socket.create_connection(("127.0.0.1", self.target))
+            self.open += [client, server]
+            for a, b in ((client, server), (server, client)):
+                threading.Thread(target=self._pipe, args=(a, b), daemon=True).start()
+
+    def _pipe(self, a, b):
+        try:
+            while data := a.recv(65536):
+                b.sendall(data)
+        except OSError:
+            pass
+        for s in (a, b):
+            try:
+                s.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    def cut(self):
+        self.up = False
+        for s in self.open:
+            try:
+                s.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+        self.open = []
+
+    def restore(self):
+        self.up = True
+
+    def close(self):
+        self.cut()
+        self.listener.close()
+
+
+@pytest.fixture(scope="session")
+def env():
+    pilot = PilotEnvironment(datetime.now(timezone.utc))
+    return pilot, pilot.roads()
+
+
+@pytest.fixture(scope="session")
+def browser():
+    with sync_playwright() as p:
+        b = p.chromium.launch(channel="msedge", args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"])
+        yield b
+        b.close()
+
+
+class Demo:
+    def __init__(self, env, browser, tmp_path):
+        self.env, roads = env
+        self.cfg = self.env.engine.cfg
+        self.service = Service(self.env, Store(tmp_path / "e2e.db"))
+        for name, password in PASSWORD.items():
+            self.service.create_user(name, password, ROLE[name])
+        self.port = free_port()
+        self.server = uvicorn.Server(uvicorn.Config(web_app(self.service, self.env, roads), host="127.0.0.1",
+                                                    port=self.port, log_level="warning"))
+        self.thread = threading.Thread(target=self.server.run, daemon=True)
+        self.thread.start()
+        while not self.server.started:
+            time.sleep(0.05)
+        self.wire = Wire(self.port)
+        self.base = f"http://127.0.0.1:{self.wire.port}"
+        self.browser, self.contexts, self.errors, self.clients = browser, [], [], {}
+
+    def close(self):
+        for c in self.contexts:
+            c.close()
+        self.wire.close()
+        self.server.should_exit = True
+        self.thread.join(10)
+
+    # ---- screens ------------------------------------------------------------
+
+    def page(self, path, user, size, prefs=None):
+        context = self.browser.new_context(viewport={"width": size[0], "height": size[1]})
+        if prefs:
+            context.add_init_script(f"localStorage.getItem('raahi.prefs') || localStorage.setItem('raahi.prefs', '{prefs}')")
+        self.contexts.append(context)
+        page = context.new_page()
+        page.on("pageerror", lambda e: self.errors.append(str(e)))
+        page.goto(self.base + path)
+        page.fill("input[name=username]", user)
+        page.fill("input[name=password]", PASSWORD[user])
+        page.click("button.primary")
+        return page
+
+    def driver(self, speed=1, start="north", hospital="AIIMS Emergency", go=True):
+        page = self.page("/drive/", "driver", (390, 844), f'{{"speed":{speed}}}')
+        page.select_option("select[name=start]", start)
+        page.get_by_role("button", name=hospital, exact=True).click()
+        expect(page.locator(".phone")).to_have_attribute("data-screen", "preview")
+        if go:
+            page.get_by_role("button", name="Start navigation").click()
+            expect(page.locator(".phone")).to_have_attribute("data-screen", "nav")
+        return page
+
+    def operator(self, user="operator", size=(1366, 800)):
+        page = self.page("/ops/", user, size)
+        expect(page.get_by_role("heading", name="Review queue")).to_be_visible()
+        return page
+
+    def shot(self, page, name):
+        SHOTS.mkdir(parents=True, exist_ok=True)
+        expect(page.locator(".map[data-ready=true]").first).to_be_attached()
+        page.wait_for_timeout(700)  # let the map finish painting
+        page.screenshot(path=str(SHOTS / f"{name}.png"))
+
+    def decide(self, page, action, reason="SIMULATED: confirmed by phone"):
+        page.get_by_role("button", name=action, exact=True).click()
+        page.locator("dialog textarea").fill(reason)
+        page.locator("dialog").get_by_role("button", name="Publish").click()
+
+    # ---- the API, for the parts a scenario does not need a screen for -----
+
+    def api(self, user):
+        if user not in self.clients:
+            client = httpx.Client(base_url=f"http://127.0.0.1:{self.port}", timeout=60)
+            token = client.post("/login", json={"username": user, "password": PASSWORD[user]}).json()["token"]
+            client.headers["Authorization"] = f"Bearer {token}"
+            self.clients[user] = client
+        return self.clients[user]
+
+    def trip(self):
+        record = next(iter(self.service.trips.values()))
+        return self.service.state(record["owner"], next(iter(self.service.trips)))
+
+    def route_point(self, fraction):
+        """(lat, lon, compass heading) part of the way along the current route."""
+        coords = self.trip()["route"]["coords"]
+        metres = lambda a, b: math.hypot((b[0] - a[0]) * 111_320, (b[1] - a[1]) * 111_320 * math.cos(math.radians(a[0])))
+        steps = [metres(a, b) for a, b in zip(coords, coords[1:])]
+        left = sum(steps) * fraction
+        for (a, b), length in zip(zip(coords, coords[1:]), steps):
+            if left <= length and length > 0:
+                part = left / length
+                bearing = math.degrees(math.atan2((b[1] - a[1]) * math.cos(math.radians(a[0])), b[0] - a[0])) % 360
+                return (a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part,
+                        COMPASS[int((bearing + 22.5) // 45) % 8])
+            left -= length
+        raise ValueError("fraction beyond the route")
+
+    def report(self, lat, lon, direction, passability="closed", user="driver2", **extra):
+        reply = self.api(user).post("/reports", json={"lat": lat, "lon": lon, "type": "accident",
+                                                      "passability": passability, "direction": direction,
+                                                      "stopped_or_passenger": True, **extra})
+        assert reply.status_code in (200, 201), reply.text
+        return reply.json()
+
+    def status(self, incident_id, action, user="operator", reason="SIMULATED: confirmed by phone"):
+        client = self.api(user)
+        version = client.get(f"/incidents/{incident_id}").json()["version"]
+        return client.post(f"/incidents/{incident_id}/status",
+                           json={"action": action, "reason": reason, "expected_version": version})
+
+    def uses_closed(self):
+        state = self.trip()
+        if not state["route"]:
+            return False
+        on = set(zip(map(tuple, state["route"]["coords"]), map(tuple, state["route"]["coords"][1:])))
+        return any((tuple(a), tuple(b)) in on for line in state["closed"] for a, b in zip(line, line[1:]))
+
+
+@pytest.fixture
+def demo(env, browser, tmp_path):
+    d = Demo(env, browser, tmp_path)
+    cfg = dict(d.env.engine.cfg["status"])
+    yield d
+    d.env.engine.cfg["status"] = cfg
+    d.close()
+    assert not d.errors, d.errors
+
+
+def version(page, n):
+    expect(page.locator(".phone")).to_have_attribute("data-version", str(n))
+
+
+def spoken(page, words):
+    return sum(words in s for s in page.evaluate("window.__spoken"))
+
+
+def readable(page):
+    """Controls at least 48 px high and no text under 16 px."""
+    return page.evaluate("""() => {
+      const bad = [];
+      const seen = e => e.offsetParent !== null && !e.closest('.maplibregl-marker, dialog:not([open])');
+      for (const e of document.querySelectorAll('button, select, input:not([type=radio]):not([type=checkbox]), textarea, label.check'))
+        if (seen(e) && e.getBoundingClientRect().height < 47.5) bad.push('small: ' + (e.textContent || e.name));
+      for (const e of document.querySelectorAll('body *'))
+        if (seen(e) && !e.closest('.map') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())
+            && parseFloat(getComputedStyle(e).fontSize) < 16) bad.push('text: ' + e.textContent.slice(0, 40));
+      for (const e of document.querySelectorAll('button'))
+        if (seen(e) && e.scrollWidth > e.clientWidth + 1) bad.push('clipped: ' + e.textContent);
+      return bad;
+    }""")
+
+
+def reroute(demo, driver):
+    """A closure in the middle of the current route. Returns the incident id."""
+    incident = demo.report(*demo.route_point(0.5))["incident_id"]
+    assert demo.status(incident, "close").status_code == 200
+    version(driver, 2)
+    return incident
+
+
+# ---- the scenarios ----------------------------------------------------------
+
+def test_01_normal_trip(demo):
+    page = demo.driver(speed=10, go=False)
+    assert readable(page) == []
+    expect(page.get_by_text("Estimate, not validated for ambulances")).to_be_visible()
+    demo.shot(page, "01_preview")
+    page.get_by_role("button", name="Start navigation").click()
+    version(page, 1)
+    expect(page.get_by_test_id("turn")).not_to_be_empty()
+    assert readable(page) == []
+    for name in ("Report incident", "End trip", "Mute voice"):  # reachable without scrolling while driving
+        box = page.get_by_role("button", name=name).bounding_box()
+        assert box["y"] + box["height"] <= 844, name
+    demo.shot(page, "01_navigation")
+    expect(page.locator(".phone")).to_have_attribute("data-screen", "complete", timeout=150_000)
+    assert spoken(page, "Route changed") == 0 and spoken(page, "Arrived") == 1
+    page.screenshot(path=str(SHOTS / "01_complete.png"))
+
+
+def test_02_app_report_warns_only(demo):
+    page = demo.driver()
+    before = demo.trip()["route"]["coords"]
+    page.get_by_role("button", name="Report incident").click()
+    expect(page.get_by_role("button", name="Send report")).to_be_disabled()
+    page.get_by_text("I am a passenger").click()
+    assert readable(page) == []
+    page.screenshot(path=str(SHOTS / "02_report.png"))
+    page.get_by_role("button", name="Send report").click()
+    expect(page.get_by_test_id("alert-warning")).to_be_visible()
+    version(page, 1)
+    assert demo.trip()["route"]["coords"] == before and spoken(page, "Unconfirmed report") == 1
+    ops = demo.operator()
+    expect(ops.get_by_test_id("card")).to_contain_text("Unverified")
+    demo.shot(page, "02_driver_warned")
+
+
+def test_03_operator_closes_road_ahead(demo):
+    page = demo.driver()
+    ops = demo.operator()
+    demo.report(*demo.route_point(0.5))
+    version(page, 1)
+    ops.get_by_test_id("card").click()
+    expect(ops.get_by_test_id("evidence")).to_contain_text("Linked reports")
+    assert readable(ops) == []
+    demo.shot(ops, "03_ops_evidence")
+    ops.get_by_role("button", name="Closed", exact=True).click()
+    expect(ops.get_by_test_id("confirm-road")).not_to_be_empty()
+    expect(ops.get_by_test_id("confirm-direction")).to_contain_text("bound")
+    ops.screenshot(path=str(SHOTS / "03_ops_confirm.png"))
+    ops.locator("dialog textarea").fill("SIMULATED: police confirmed")
+    ops.locator("dialog").get_by_role("button", name="Publish").click()
+    version(page, 2)
+    expect(page.get_by_test_id("alert-route_changed")).to_be_visible()
+    expect(page.locator(".map[data-ready=true]")).to_be_attached()
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('Route changed'))")
+    assert spoken(page, "Route changed") == 1 and not demo.uses_closed() and demo.trip()["closed"]
+    demo.shot(page, "03_driver_rerouted")
+    demo.shot(ops, "03_ops_closed")
+
+
+def test_04_closure_behind(demo):
+    page = demo.driver(speed=10)
+    lat, lon, heading = demo.route_point(0.01)
+    behind, _ = demo.env.segments(lat, lon, heading)
+    record = next(iter(demo.service.trips.values()))
+    deadline = time.time() + 60
+    while not (record["trip"].driven and record["trip"].at > 0 and not set(record["trip"].ahead()[0]) & set(behind)):
+        assert time.time() < deadline, "the ambulance did not get past the first segment"
+        time.sleep(0.5)
+    incident = demo.report(lat, lon, heading)["incident_id"]
+    assert demo.status(incident, "close").status_code == 200
+    page.wait_for_timeout(3000)
+    version(page, 1)
+    expect(page.get_by_test_id("alert-warning")).to_have_count(0)
+    assert spoken(page, "Route changed") == 0
+
+
+def test_05_closure_on_the_opposite_side(demo):
+    page = demo.driver()
+    on_route = set(next(iter(demo.service.trips.values()))["trip"].route.path)
+    for fraction in [x / 20 for x in range(4, 19)]:
+        lat, lon, heading = demo.route_point(fraction)
+        opposite = COMPASS[(COMPASS.index(heading) + 4) % 8]
+        edges, _ = demo.env.segments(lat, lon, opposite)
+        if edges and not set(edges) & on_route:
+            break
+    else:
+        pytest.fail("no two-way stretch on this route")
+    incident = demo.report(lat, lon, opposite)["incident_id"]
+    assert demo.status(incident, "close").status_code == 200
+    page.wait_for_timeout(3000)
+    version(page, 1)
+    assert demo.trip()["closed"] and not demo.uses_closed() and spoken(page, "Route changed") == 0
+
+
+@pytest.mark.parametrize("accept", [True, False], ids=["accepted", "rejected"])
+def test_06_partial_detour(demo, accept):
+    # SIMULATED heavy blockage, so that the other way saves more than 3 minutes
+    demo.env.engine.cfg["status"] = {**demo.env.engine.cfg["status"], "partial_speed_factor": 0.02}
+    page = demo.driver()
+    incident = demo.report(*demo.route_point(0.5), passability="partial")["incident_id"]
+    assert demo.status(incident, "partial").status_code == 200
+    offer = page.get_by_test_id("offer")
+    expect(offer).to_be_visible()
+    version(page, 1)  # offered, not applied
+    demo.shot(page, f"06_offer_{'accept' if accept else 'reject'}")
+    page.get_by_role("button", name="Use new route" if accept else "Keep this route").click()
+    expect(offer).to_have_count(0)
+    version(page, 2 if accept else 1)
+    page.wait_for_timeout(4000)
+    expect(offer).to_have_count(0)
+
+
+def test_07_no_legal_route_then_08_reopening(demo):
+    page = demo.driver()
+    net = demo.env.engine.router.net
+    record = next(iter(demo.service.trips.values()))
+    goal = record["trip"].goal
+    incidents = []
+    for i in net.into[goal]:  # close every way into the destination
+        edge = net.edges[i]
+        middle = edge.line.interpolate(edge.length / 2)
+        lat, lon = demo.env.latlon(middle.x, middle.y)
+        incidents.append(demo.report(lat, lon, "unknown", road_id=f"{edge.u}-{edge.v}")["incident_id"])
+    for incident in dict.fromkeys(incidents):
+        assert demo.status(incident, "close").status_code == 200
+    expect(page.get_by_test_id("alert-no_route")).to_be_visible()
+    assert demo.trip()["route"] is None
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('No legal route'))")
+    demo.shot(page, "07_no_route")
+    for incident in dict.fromkeys(incidents):
+        assert demo.status(incident, "reopen").status_code == 200
+    expect(page.get_by_test_id("alert-no_route")).to_have_count(0)
+    assert demo.trip()["route"] is not None
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('Route changed'))")
+    demo.shot(page, "08_reopened")
+
+
+def test_09_duplicate_alert(demo):
+    page = demo.driver()
+    lat, lon, heading = demo.route_point(0.5)
+    first = demo.report(lat, lon, heading, report_id="same-report")
+    expect(page.get_by_test_id("alert-warning")).to_have_count(1)
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('Unconfirmed report'))")
+    again = demo.report(lat, lon, heading, report_id="same-report")
+    assert (first["status"], again["status"]) == ("accepted", "duplicate")
+    page.wait_for_timeout(2000)
+    expect(page.get_by_test_id("alert-warning")).to_have_count(1)
+    assert spoken(page, "Unconfirmed report") == 1
+    page.reload()  # the same alert must not be spoken again after reconnecting
+    expect(page.locator(".phone")).to_have_attribute("data-screen", "nav")
+    expect(page.get_by_test_id("alert-warning")).to_have_count(1)
+    page.wait_for_timeout(2000)
+    assert spoken(page, "Unconfirmed report") == 0
+
+
+def test_10_old_update_arrives_late(demo):
+    page = demo.driver()
+    old = demo.trip()
+    reroute(demo, page)
+    shown = page.get_by_test_id("distance").inner_text()
+    page.evaluate("(old) => window.__apply(old)", old)
+    page.wait_for_timeout(500)
+    version(page, 2)
+    assert page.get_by_test_id("distance").inner_text()[:2] == shown[:2]
+
+
+def test_11_connection_lost_and_restored(demo):
+    page = demo.driver()
+    demo.wire.cut()
+    expect(page.get_by_text("Connection lost")).to_be_visible()
+    demo.shot(page, "11_offline")
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('Connection lost'))")
+    incident = demo.report(*demo.route_point(0.5))["incident_id"]
+    assert demo.status(incident, "close").status_code == 200
+    version(page, 1)  # it cannot know yet
+    demo.wire.restore()
+    version(page, 2)
+    expect(page.get_by_text("Connection lost")).to_have_count(0)
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('Route changed'))")
+    page.wait_for_timeout(2000)
+    assert spoken(page, "Route changed") == 1
+
+
+def test_12_gps_lost(demo):
+    page = demo.driver()
+    page.wait_for_timeout(2500)
+    page.get_by_role("button", name="Simulate GPS loss").click()
+    expect(page.get_by_text("GPS lost. The position shown is old.")).to_be_visible()
+    page.wait_for_timeout(1500)
+    incident = demo.report(*demo.route_point(0.5))["incident_id"]
+    assert demo.status(incident, "close").status_code == 200
+    expect(page.get_by_test_id("alert-withdrawn")).to_be_visible()
+    assert demo.trip()["route"] is None
+    demo.shot(page, "12_gps_lost")
+    page.get_by_role("button", name="Restore GPS").click()
+    expect(page.get_by_test_id("alert-withdrawn")).to_have_count(0)
+    version(page, 3)
+    assert demo.trip()["route"] is not None and not demo.uses_closed()
+
+
+def test_13_trip_ended_then_old_alert(demo):
+    page = demo.driver()
+    old = demo.trip()
+    spot = demo.route_point(0.5)
+    page.get_by_role("button", name="End trip").click()
+    expect(page.locator(".phone")).to_have_attribute("data-screen", "complete")
+    before = page.evaluate("window.__spoken.length")
+    incident = demo.report(*spot)["incident_id"]
+    assert demo.status(incident, "close").status_code == 200
+    page.evaluate("(old) => window.__apply(old)", old)
+    page.wait_for_timeout(2000)
+    expect(page.locator(".phone")).to_have_attribute("data-screen", "complete")
+    assert page.evaluate("window.__spoken.length") == before
+    record = next(iter(demo.service.trips))
+    assert demo.service.store.track_size(record) == 0
+
+
+def test_14_driver_tries_an_operator_action(demo):
+    incident = demo.report(28.5995, 77.2190, "unknown")["incident_id"]
+    reply = demo.api("driver").post(f"/incidents/{incident}/status",
+                                    json={"action": "close", "reason": "I say so", "expected_version": 1})
+    assert reply.status_code == 403 and demo.api("driver").get("/incidents").status_code == 403
+    page = demo.page("/ops/", "driver", (1024, 700))
+    expect(page.get_by_text("A driver account cannot use the operator dashboard.")).to_be_visible()
+    assert demo.api("operator").get(f"/incidents/{incident}").json()["road_state"] != "closed"
+    page.screenshot(path=str(SHOTS / "14_driver_refused.png"))
+
+
+def test_15_two_operators_conflict(demo):
+    incident = demo.report(28.5995, 77.2190, "unknown")["incident_id"]
+    first, second = demo.operator("operator"), demo.operator("operator2", (820, 900))
+    for page in (first, second):
+        page.get_by_test_id("card").click()
+    second.get_by_role("button", name="Open", exact=True).click()  # looking at the old version
+    second.locator("dialog textarea").fill("looked clear")
+    demo.decide(first, "Closed")
+    expect(first.get_by_text(re.compile("Published: Closed"))).to_be_visible()
+    second.locator("dialog").get_by_role("button", name="Publish").click()
+    expect(second.get_by_text("Not published: this item changed")).to_be_visible()
+    assert demo.api("operator").get(f"/incidents/{incident}").json()["road_state"] == "closed"
+    assert readable(second) == []
+    second.screenshot(path=str(SHOTS / "15_conflict_narrow.png"))
+
+
+def test_16_hindi_and_night(demo):
+    page = demo.driver()
+    page.get_by_role("button", name="Preferences").click()
+    page.select_option("select[name=lang]", "hi")
+    page.select_option("select[name=theme]", "night")
+    expect(page.get_by_text("Hindi text and voice have not yet been checked").or_(
+        page.get_by_text("हिंदी पाठ और आवाज़ की अभी किसी व्यक्ति ने जाँच नहीं की है।"))).to_be_visible()
+    assert readable(page) == []
+    page.screenshot(path=str(SHOTS / "16_preferences_hindi_night.png"))
+    page.get_by_role("button", name="वापस").click()
+    reroute(demo, page)
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('रास्ता बदल गया'))")
+    assert readable(page) == []
+    demo.shot(page, "16_navigation_hindi_night")
+
+
+def test_17_trip_or_login_gone_on_the_server(demo):
+    page = demo.driver()
+    demo.service.trips.clear()  # as after a server restart
+    expect(page.get_by_text("This trip is no longer on the server.")).to_be_visible()
+    expect(page.locator(".phone")).to_have_attribute("data-screen", "home")
+    page.get_by_role("button", name="AIIMS Emergency", exact=True).click()
+    page.get_by_role("button", name="Start navigation").click()
+    demo.service.store.db.execute("DELETE FROM tokens")  # as when the login runs out
+    expect(page.get_by_role("heading", name="Driver sign in")).to_be_visible()
+
+
+def test_18_unverified_passable_report_is_not_shown_as_open(demo):
+    demo.driver()
+    trip = next(iter(demo.service.trips.values()))["trip"]
+    path, _ = trip.ahead()
+    edge = next(i for i in path if demo.env.pilot.network.edges[i].name)
+    lat, lon = demo.service.coords([edge])[1]
+    token = httpx.post(f"{demo.base}/login", json={"username": "driver2", "password": PASSWORD["driver2"]}).json()["token"]
+    reply = httpx.post(f"{demo.base}/reports", headers={"Authorization": f"Bearer {token}"}, json={
+        "lat": lat, "lon": lon, "type": "accident", "passability": "open", "direction": "unknown",
+        "stopped_or_passenger": True})
+    assert reply.status_code == 201, reply.text
+    ops = demo.operator()
+    card = ops.get_by_test_id("card")
+    expect(card).to_contain_text("Unverified")
+    expect(card.locator(".badge")).not_to_contain_text("Open")
+    card.click()
+    demo.decide(ops, "Open")
+    expect(card.locator(".badge")).to_contain_text("Open")
+
+
+def test_19_new_route_is_announced_before_any_of_its_turns(demo):
+    page = demo.driver()
+    expect(page.get_by_test_id("turn")).to_be_visible()
+    page.wait_for_timeout(2000)
+    page.evaluate("""async () => {
+        const token = JSON.parse(sessionStorage.getItem('raahi.drive')).token;
+        const id = JSON.parse(sessionStorage.getItem('raahi.trip')).id;
+        const state = await (await fetch('/trips/' + id, {headers: {Authorization: 'Bearer ' + token}})).json();
+        state.revision += 1000;
+        state.route.version += 1;
+        state.next_turn = {action: 'right', road: 'TEST ROAD', in_m: 50};
+        state.alerts = [{id: 'route-999', kind: 'route_changed'}];
+        window.__spoken.length = 0;
+        window.__apply(state);
+    }""")
+    page.wait_for_function("() => window.__spoken.length >= 2")
+    said = page.evaluate("() => window.__spoken")
+    assert said[0].startswith("Route changed"), said
+    assert "TEST ROAD" in said[1], said
+
+
+def test_20_preview_survives_reload_without_starting_to_drive(demo):
+    page = demo.driver(go=False)
+    page.reload()
+    expect(page.locator(".phone")).to_have_attribute("data-screen", "preview")
+
+
+def test_21_keyboard_only_narrow_screen_and_empty_queue(demo):
+    ops = demo.operator(size=(420, 800))
+    expect(ops.get_by_text("This does not mean every road is open.")).to_be_visible()
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    ops.screenshot(path=str(SHOTS / "21_empty_queue.png"))
+    demo.driver()
+    trip = next(iter(demo.service.trips.values()))["trip"]
+    path, _ = trip.ahead()
+    edge = next(i for i in path if demo.env.pilot.network.edges[i].name)
+    lat, lon = demo.service.coords([edge])[1]
+    token = httpx.post(f"{demo.base}/login", json={"username": "driver2", "password": PASSWORD["driver2"]}).json()["token"]
+    httpx.post(f"{demo.base}/reports", headers={"Authorization": f"Bearer {token}"}, json={
+        "lat": lat, "lon": lon, "type": "breakdown", "passability": "unsure", "direction": "unknown",
+        "stopped_or_passenger": True}).raise_for_status()
+
+    def tab_to(locator):
+        for _ in range(40):
+            if locator.evaluate("e => e === document.activeElement"):
+                return
+            ops.keyboard.press("Tab")
+        raise AssertionError(f"cannot reach {locator} with Tab")
+
+    tab_to(ops.get_by_test_id("card"))
+    ops.keyboard.press("Enter")
+    expect(ops.get_by_test_id("evidence")).to_be_visible()
+    tab_to(ops.get_by_role("tab", name="Map"))
+    ops.keyboard.press("Enter")
+    expect(ops.locator(".map[data-ready=true]")).to_be_visible()
+    box = ops.locator(".map").bounding_box()
+    assert box["width"] > 300 and box["height"] > 300, box
+    demo.shot(ops, "21_map_narrow")
+    tab_to(ops.get_by_role("tab", name="Evidence"))
+    ops.keyboard.press("Enter")
+    tab_to(ops.get_by_role("button", name="Uncertain", exact=True))
+    ops.keyboard.press("Enter")
+    expect(ops.locator("dialog textarea")).to_be_focused()
+    ops.keyboard.type("SIMULATED: keyboard only")
+    tab_to(ops.get_by_role("button", name="Publish"))
+    ops.keyboard.press("Enter")
+    expect(ops.get_by_text("Published: Uncertain")).to_be_visible()
+    assert readable(ops) == []

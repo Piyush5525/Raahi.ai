@@ -396,20 +396,28 @@ def test_gps_lost_then_closure_withdraws_the_route(world):
     assert back["gps_ok"] and roads(back) == "ABEFCD"
 
 
+def next_state(socket):
+    """The next trip state, skipping heartbeats."""
+    message = socket.receive_json()
+    while "ping" in message:
+        message = socket.receive_json()
+    return message
+
+
 def test_websocket_gives_latest_state_and_stable_alert_ids(world):
     trip = world.trip()
     token = world.headers("driver1")["Authorization"].split()[1]
     with world.client.websocket_connect(f"/trips/{trip['id']}/events") as socket:
         socket.send_json({"token": token})
-        first = socket.receive_json()
+        first = next_state(socket)
         assert first["route"]["version"] == 1
         world.closed_report()
-        second = socket.receive_json()
+        second = next_state(socket)
         while second["route"]["version"] == 1:
-            second = socket.receive_json()
+            second = next_state(socket)
     with world.client.websocket_connect(f"/trips/{trip['id']}/events") as socket:   # connection restored
         socket.send_json({"token": token})
-        again = socket.receive_json()
+        again = next_state(socket)
     assert again["route"]["version"] == second["route"]["version"] == 2
     assert [a["id"] for a in again["alerts"]] == [a["id"] for a in second["alerts"]]
 
@@ -479,7 +487,27 @@ def test_websocket_closes_when_the_login_expires(world):
     with pytest.raises(WebSocketDisconnect):
         with world.client.websocket_connect(f"/trips/{trip['id']}/events") as socket:
             socket.send_json({"token": token})
-            socket.receive_json()
+            next_state(socket)
             world.clock.tick(13 * 3600)
-            socket.receive_json()
-            socket.receive_json()
+            next_state(socket)
+            next_state(socket)
+
+
+def test_incident_says_what_the_operator_last_decided(world):
+    incident = world.report(passability="open")["incident_id"]
+    assert world.incident(incident)["decision"] is None          # nobody has confirmed anything
+    assert world.decide(incident, "request_evidence").status_code == 200
+    assert world.incident(incident)["decision"] is None
+    assert world.decide(incident, "open").status_code == 200
+    assert world.incident(incident)["decision"] == "open"
+
+
+def test_a_new_trip_ends_the_drivers_earlier_one(world):
+    first = world.trip()
+    world.at(first["id"], 100)
+    second = world.trip()
+    assert world.state(first["id"])["status"] == "ended"
+    assert world.state(second["id"])["status"] == "active"
+    assert world.store.track_size(first["id"]) == 0
+    other = world.trip(user="driver2")                            # another driver's trip is left alone
+    assert world.state(second["id"])["status"] == "active" and world.state(other["id"], "driver2")["status"] == "active"

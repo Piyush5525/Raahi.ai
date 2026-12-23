@@ -10,6 +10,7 @@ import re
 import secrets
 
 import pandas as pd
+import yaml
 from fastapi import Depends
 from fastapi.staticfiles import StaticFiles
 
@@ -83,18 +84,11 @@ class PilotEnvironment(Environment):
         return {"type": "FeatureCollection", "features": features}
 
 
-def build(db=DB):
-    from datetime import datetime, timezone
-
+def web_app(service, env, roads=None):
+    """The API plus the map data and the built screens."""
     from roads import PILOT
 
-    now = datetime.now(timezone.utc)
-    env = PilotEnvironment(now)
-    db.parent.mkdir(parents=True, exist_ok=True)
-    service = Service(env, Store(db))
-    for name, password in demo_passwords().items():
-        service.create_user(name, password, ACCOUNTS[name])
-    roads = env.roads()
+    roads = roads or env.roads()
     latest = env.pilot.latest_time()
 
     def extra(app, user):
@@ -109,12 +103,24 @@ def build(db=DB):
         @app.get("/map/info")
         def map_info(who=Depends(user)):
             return {"centre": PILOT["centre"], "radius_m": PILOT["radius_m"], "attribution": ATTRIBUTION,
+                    "starts": yaml.safe_load((ROOT / "config" / "demo.yaml").read_text(encoding="utf-8"))["starts"],
                     "bus_data_until": f"{latest + IST:%d %b %Y %H:%M} IST"}
 
         if WEB.exists():
             app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
 
-    return create_app(service, extra), service
+    return create_app(service, extra)
+
+
+def build(db=DB):
+    from datetime import datetime, timezone
+
+    env = PilotEnvironment(datetime.now(timezone.utc))
+    db.parent.mkdir(parents=True, exist_ok=True)
+    service = Service(env, Store(db))
+    for name, password in demo_passwords().items():
+        service.create_user(name, password, ACCOUNTS[name])
+    return web_app(service, env), service
 
 
 def main():
@@ -127,6 +133,10 @@ def main():
     from pathlib import Path
 
     app, _ = build(Path(args.db))
+    base = f"http://127.0.0.1:{args.port}"
+    print(f"Driver app:         {base}/drive/   (user: driver)\n"
+          f"Operator dashboard: {base}/ops/     (users: operator, operator2, authority)\n"
+          f"Passwords are in .env (RAAHI_DEMO_PASSWORD_...). Stop with Ctrl+C.", flush=True)
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
 
 
