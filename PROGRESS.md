@@ -17,8 +17,8 @@ Resume from here. Branch: `master-build` (never push or merge). Started 23 Dec 2
 | M3 operator dashboard | PASSED | 3 (layout, review fixes) |
 | M4 driver web app | PASSED | 3 (same loops as M3) |
 | M5 end-to-end | PASSED | 1 (3 runs in a row, 21 of 21 each) |
-| M6 hardening | not started | |
-| M7 final check | not started | |
+| M6 hardening | PASSED | 2 (slow closure found and fixed) |
+| M7 final check | PASSED | 3 (busy map server, flaky scenario; no-bus-data fixed beforehand) |
 
 ## M0 plan and checks
 Plan: record the state, make the branch, run all tests.
@@ -99,3 +99,11 @@ M6 findings: npm audit 0 vulnerabilities. pip-audit: setuptools upgraded to 84.1
 with no fixed version listed (the server never opens uploaded images). Git history: no `.env` value and no key-shaped
 string; one empty `.env` was once committed and removed (0 bytes). Added limits: 30 trip starts a minute, old login
 failures forgotten, 16 KB WebSocket messages. Contrast and labels checked in the browser, day and night.
+
+## M7 plan and checks
+Plan: fresh clone of the branch, follow only the README, fix until it works, check reported numbers against files.
+- [x] setup and `start.py` from the clone, without bus recordings  - [x] demo script walked in Edge
+- [x] `pytest` in the clone: 247 passed  - [x] `pytest e2e` in the clone: 23 passed (second run; first had the race)
+- [x] 3 runs in a row on the final code: 23, 23, 23 passed  - [x] numbers checked against results/
+
+The build is complete. See MORNING_REPORT.md.
