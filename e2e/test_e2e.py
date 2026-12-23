@@ -188,8 +188,7 @@ class Demo:
 
     def decide(self, page, action, reason="SIMULATED: confirmed by phone"):
         page.get_by_role("button", name=action, exact=True).click()
-        page.locator("dialog textarea").fill(reason)
-        page.locator("dialog").get_by_role("button", name="Publish").click()
+        publish(page, reason)
 
     # ---- the API, for the parts a scenario does not need a screen for -----
 
@@ -251,6 +250,39 @@ def demo(env, browser, tmp_path):
     assert not d.errors, d.errors
 
 
+def publish(page, reason):
+    """Answer the confirmation that now sits in the right panel."""
+    page.get_by_test_id("confirm").locator("textarea").fill(reason)
+    page.get_by_test_id("publish").click()
+
+
+def end_trip(page):
+    page.get_by_role("button", name="Menu", exact=True).click()
+    page.get_by_role("button", name="End trip", exact=True).click()
+    page.get_by_role("button", name="Yes, end trip").click()
+
+
+def demo_controls(page):
+    if page.locator("details.demo").get_attribute("open") is None:
+        page.locator("details.demo summary").click()
+
+
+def aiims(page):
+    page.fill("input[name=search]", "AIIMS Emergency")
+    return page.get_by_role("button", name="AIIMS Emergency", exact=True)
+
+
+def gates_tab(ops):
+    ops.get_by_role("tab", name=re.compile("^Gates")).click()
+
+
+def set_prefs(page, lang, theme):
+    """Preferences are hidden while moving: keep them on the device and load again."""
+    page.evaluate("(p) => localStorage.setItem('raahi.prefs', p)", f'{{"speed":1,"lang":"{lang}","theme":"{theme}"}}')
+    page.reload()
+    expect(page.locator(".phone")).to_have_attribute("data-screen", "nav")
+
+
 def version(page, n):
     expect(page.locator(".phone")).to_have_attribute("data-version", str(n))
 
@@ -294,12 +326,12 @@ def test_01_normal_trip(demo):
     version(page, 1)
     expect(page.get_by_test_id("turn")).not_to_be_empty()
     assert readable(page) == []
-    for name in ("Report incident", "End trip", "Mute voice"):  # reachable without scrolling while driving
+    for name in ("Report incident", "Menu", "Mute voice"):  # reachable without scrolling while driving
         box = page.get_by_role("button", name=name).bounding_box()
         assert box["y"] + box["height"] <= 844, name
     demo.shot(page, "01_navigation")
     expect(page.locator(".phone")).to_have_attribute("data-screen", "complete", timeout=150_000)
-    assert spoken(page, "Route changed") == 0 and spoken(page, "Arrived") == 1
+    assert spoken(page, "New route") == 0 and spoken(page, "Arrived") == 1
     page.screenshot(path=str(SHOTS / "01_complete.png"))
 
 
@@ -333,13 +365,12 @@ def test_03_operator_closes_road_ahead(demo):
     expect(ops.get_by_test_id("confirm-road")).not_to_be_empty()
     expect(ops.get_by_test_id("confirm-direction")).to_contain_text("bound")
     ops.screenshot(path=str(SHOTS / "03_ops_confirm.png"))
-    ops.locator("dialog textarea").fill("SIMULATED: police confirmed")
-    ops.locator("dialog").get_by_role("button", name="Publish").click()
+    publish(ops, "SIMULATED: police confirmed")
     version(page, 2)
     expect(page.get_by_test_id("alert-route_changed")).to_be_visible()
     expect(page.locator(".map[data-ready=true]")).to_be_attached()
-    page.wait_for_function("() => window.__spoken.some(s => s.includes('Route changed'))")
-    assert spoken(page, "Route changed") == 1 and not demo.uses_closed() and demo.trip()["closed"]
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('New route'))")
+    assert spoken(page, "New route") == 1 and not demo.uses_closed() and demo.trip()["closed"]
     demo.shot(page, "03_driver_rerouted")
     demo.shot(ops, "03_ops_closed")
 
@@ -358,7 +389,7 @@ def test_04_closure_behind(demo):
     page.wait_for_timeout(3000)
     version(page, 1)
     expect(page.get_by_test_id("alert-warning")).to_have_count(0)
-    assert spoken(page, "Route changed") == 0
+    assert spoken(page, "New route") == 0
 
 
 def test_05_closure_on_the_opposite_side(demo):
@@ -376,7 +407,7 @@ def test_05_closure_on_the_opposite_side(demo):
     assert demo.status(incident, "close").status_code == 200
     page.wait_for_timeout(3000)
     version(page, 1)
-    assert demo.trip()["closed"] and not demo.uses_closed() and spoken(page, "Route changed") == 0
+    assert demo.trip()["closed"] and not demo.uses_closed() and spoken(page, "New route") == 0
 
 
 @pytest.mark.parametrize("accept", [True, False], ids=["accepted", "rejected"])
@@ -418,7 +449,7 @@ def test_07_no_legal_route_then_08_reopening(demo):
         assert demo.status(incident, "reopen").status_code == 200
     expect(page.get_by_test_id("alert-no_route")).to_have_count(0)
     assert demo.trip()["route"] is not None
-    page.wait_for_function("() => window.__spoken.some(s => s.includes('Route changed'))")
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('New route'))")
     demo.shot(page, "08_reopened")
 
 
@@ -464,14 +495,15 @@ def test_11_connection_lost_and_restored(demo):
     demo.wire.restore()
     version(page, 2)
     expect(page.get_by_text("Connection lost")).to_have_count(0)
-    page.wait_for_function("() => window.__spoken.some(s => s.includes('Route changed'))")
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('New route'))")
     page.wait_for_timeout(2000)
-    assert spoken(page, "Route changed") == 1
+    assert spoken(page, "New route") == 1
 
 
 def test_12_gps_lost(demo):
     page = demo.driver()
     page.wait_for_timeout(2500)
+    demo_controls(page)
     page.get_by_role("button", name="Simulate GPS loss").click()
     expect(page.get_by_text("GPS lost. The position shown is old.")).to_be_visible()
     page.wait_for_timeout(1500)
@@ -490,7 +522,7 @@ def test_13_trip_ended_then_old_alert(demo):
     page = demo.driver()
     old = demo.trip()
     spot = demo.route_point(0.5)
-    page.get_by_role("button", name="End trip").click()
+    end_trip(page)
     expect(page.locator(".phone")).to_have_attribute("data-screen", "complete")
     before = page.evaluate("window.__spoken.length")
     incident = demo.report(*spot)["incident_id"]
@@ -520,10 +552,10 @@ def test_15_two_operators_conflict(demo):
     for page in (first, second):
         page.get_by_test_id("card").click()
     second.get_by_role("button", name="Open", exact=True).click()  # looking at the old version
-    second.locator("dialog textarea").fill("looked clear")
+    second.get_by_test_id("confirm").locator("textarea").fill("looked clear")
     demo.decide(first, "Closed")
     expect(first.get_by_text(re.compile("Published: Closed"))).to_be_visible()
-    second.locator("dialog").get_by_role("button", name="Publish").click()
+    second.get_by_test_id("publish").click()
     expect(second.get_by_text("Not published: this item changed")).to_be_visible()
     assert demo.api("operator").get(f"/incidents/{incident}").json()["road_state"] == "closed"
     assert readable(second) == []
@@ -531,7 +563,7 @@ def test_15_two_operators_conflict(demo):
 
 
 def test_16_hindi_and_night(demo):
-    page = demo.driver()
+    page = demo.driver(go=False)
     page.get_by_role("button", name="Preferences").click()
     page.select_option("select[name=lang]", "hi")
     page.select_option("select[name=theme]", "night")
@@ -540,8 +572,9 @@ def test_16_hindi_and_night(demo):
     assert readable(page) == []
     page.screenshot(path=str(SHOTS / "16_preferences_hindi_night.png"))
     page.get_by_role("button", name="वापस").click()
+    page.get_by_test_id("start").click()
     reroute(demo, page)
-    page.wait_for_function("() => window.__spoken.some(s => s.includes('रास्ता बदल गया'))")
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('नया रास्ता'))")
     assert readable(page) == []
     demo.shot(page, "16_navigation_hindi_night")
 
@@ -551,7 +584,7 @@ def test_17_trip_or_login_gone_on_the_server(demo):
     demo.service.trips.clear()  # as after a server restart
     expect(page.get_by_text("This trip is no longer on the server.")).to_be_visible()
     expect(page.locator(".phone")).to_have_attribute("data-screen", "home")
-    page.get_by_role("button", name="AIIMS Emergency", exact=True).click()
+    aiims(page).click()
     page.get_by_role("button", name="Start navigation").click()
     demo.service.store.db.execute("DELETE FROM tokens")  # as when the login runs out
     expect(page.get_by_role("heading", name="Driver sign in")).to_be_visible()
@@ -594,7 +627,7 @@ def test_19_new_route_is_announced_before_any_of_its_turns(demo):
     }""")
     page.wait_for_function("() => window.__spoken.length >= 2")
     said = page.evaluate("() => window.__spoken")
-    assert said[0].startswith("Route changed"), said
+    assert said[0].startswith("New route"), said
     assert "TEST ROAD" in said[1], said
 
 
@@ -639,9 +672,9 @@ def test_21_keyboard_only_narrow_screen_and_empty_queue(demo):
     ops.keyboard.press("Enter")
     tab_to(ops.get_by_role("button", name="Uncertain", exact=True))
     ops.keyboard.press("Enter")
-    expect(ops.locator("dialog textarea")).to_be_focused()
+    expect(ops.get_by_test_id("confirm").locator("textarea")).to_be_focused()
     ops.keyboard.type("SIMULATED: keyboard only")
-    tab_to(ops.get_by_role("button", name="Publish"))
+    tab_to(ops.get_by_test_id("publish"))
     ops.keyboard.press("Enter")
     expect(ops.get_by_text("Published: Uncertain")).to_be_visible()
     assert readable(ops) == []
@@ -698,11 +731,14 @@ def test_22_contrast_and_labels(demo, theme):
         return page
 
     driver = themed("/drive/", (390, 844))
-    expect(driver.get_by_role("button", name="AIIMS Emergency", exact=True)).to_be_enabled()
+    expect(aiims(driver)).to_be_enabled()
     check(driver, "home")
-    driver.get_by_role("button", name="AIIMS Emergency", exact=True).click()
+    aiims(driver).click()
     expect(driver.get_by_test_id("distance")).to_be_visible()
     check(driver, "preview")
+    driver.get_by_role("button", name="Preferences").click()
+    check(driver, "preferences")
+    driver.get_by_role("button", name="Back").click()
     driver.get_by_role("button", name="Start navigation").click()
     expect(driver.get_by_test_id("turn")).to_be_visible()
     check(driver, "navigation")
@@ -711,21 +747,21 @@ def test_22_contrast_and_labels(demo, theme):
     driver.get_by_label("I am a passenger").check()
     driver.get_by_role("button", name="Send report").click()
     check(driver, "after report")
-    driver.get_by_role("button", name="Preferences").click()
-    check(driver, "preferences")
     ops = themed("/ops/", (1366, 800))
     ops.get_by_test_id("card").click()
     expect(ops.get_by_test_id("evidence")).to_be_visible()
     check(ops, "evidence")
     ops.get_by_role("button", name="Closed", exact=True).click()
     check(ops, "confirm")
-    ops.locator("dialog textarea").fill("SIMULATED: confirmed by phone")
-    ops.get_by_role("button", name="Publish").click()
+    publish(ops, "SIMULATED: confirmed by phone")
     expect(ops.get_by_text("Published: Closed")).to_be_visible()
     check(ops, "closed")
-    driver.get_by_role("button", name="Back").click()
     check(driver, "navigation after closure")
-    driver.get_by_role("button", name="End trip").click()
+    driver.get_by_role("button", name="Menu", exact=True).click()
+    check(driver, "menu")
+    driver.get_by_role("button", name="End trip", exact=True).click()
+    check(driver, "end confirmation")
+    driver.get_by_role("button", name="Yes, end trip").click()
     check(driver, "complete")
     assert found == {}
     driver.evaluate("document.body.insertAdjacentHTML('beforeend', `<p style=\"color:#999;background:#aaa\">faint</p>`)")
@@ -749,6 +785,7 @@ def test_23_gate_is_warned_about_then_locked_by_an_operator(demo):
     page.wait_for_function("() => window.__spoken.some(s => s.includes('gate that may be locked'))")
     ops = demo.operator()
     first = before["gates"][0]["id"]
+    gates_tab(ops)
     card = ops.locator(f"[data-gate='{first}']")
     expect(card).to_contain_text("on an active route")
     expect(card).to_contain_text("Not checked")
@@ -784,6 +821,7 @@ def test_24_wrong_way_within_40_m_is_noticed(demo):
         assert time.time() < deadline, "no long two-way road was reached"
         time.sleep(0.3)
     old = record["trip"].driven[-1]
+    demo_controls(page)
     page.get_by_role("button", name="Simulate wrong way").click()
     version(page, 2)
     trip = record["trip"]
@@ -791,11 +829,11 @@ def test_24_wrong_way_within_40_m_is_noticed(demo):
     assert (net.edges[new].u, net.edges[new].v) == (net.edges[old].v, net.edges[old].u), "not turned on the same road"
     expect(page.get_by_test_id("alert-route_changed")).to_be_visible()
     expect(page.get_by_role("button", name="Simulate wrong way")).to_be_visible()  # the simulator follows again
-    page.wait_for_function("() => window.__spoken.some(s => s.includes('Route changed'))")
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('New route'))")
     demo.shot(page, "24_wrong_way_rerouted")
     page.wait_for_timeout(6000)
     version(page, 2)
-    assert spoken(page, "Route changed") == 1
+    assert spoken(page, "New route") == 1
 
 
 def test_25_trip_survives_a_server_restart(demo):
@@ -803,9 +841,9 @@ def test_25_trip_survives_a_server_restart(demo):
     demo.report(*demo.route_point(0.8))                 # unverified: a warning that must not be spoken twice
     page.wait_for_function("() => window.__spoken.some(s => s.includes('Unconfirmed report'))")
     reroute(demo, page)
-    page.wait_for_function("() => window.__spoken.some(s => s.includes('Route changed'))")
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('New route'))")
     before = demo.trip()
-    said = spoken(page, "Route changed"), spoken(page, "Unconfirmed report")
+    said = spoken(page, "New route"), spoken(page, "Unconfirmed report")
     demo.stop_server()
     expect(page.get_by_text("Connection lost")).to_be_visible()
     demo.start_server_again()
@@ -816,7 +854,7 @@ def test_25_trip_survives_a_server_restart(demo):
     assert [a["id"] for a in after["alerts"]] == [a["id"] for a in before["alerts"]]
     assert after["position"] != before["position"], "the trip did not carry on"
     version(page, 2)
-    assert (spoken(page, "Route changed"), spoken(page, "Unconfirmed report")) == said
+    assert (spoken(page, "New route"), spoken(page, "Unconfirmed report")) == said
     expect(page.locator(".phone")).to_have_attribute("data-screen", "nav")
     demo.shot(page, "25_after_restart")
 
@@ -845,6 +883,7 @@ def test_26_locked_gate_is_not_guided_through_and_the_operator_is_alerted(demo):
     demo.shot(page, "26_locked_gate_driver")
     keep(page, "12_locked_gate_driver")
     expect(ops.get_by_test_id("gate-alert")).to_contain_text("locked gate")
+    gates_tab(ops)
     card = ops.locator(f"[data-gate='{gate}']")
     expect(card).to_contain_text("had no confirmed route")
     assert readable(ops) == []
@@ -874,9 +913,9 @@ def keep(page, name):
 def test_27_review_screenshots(demo):
     # taller than the page ever gets: a resize during capture pictures the map half drawn
     page = demo.page("/drive/", "driver", (390, 1200), '{"speed":1,"theme":"day"}')
-    expect(page.get_by_role("button", name="AIIMS Emergency", exact=True)).to_be_enabled()
+    expect(page.locator(".list button").first).to_be_enabled()
     keep(page, "01_driver_home")
-    page.get_by_role("button", name="AIIMS Emergency", exact=True).click()
+    aiims(page).click()
     expect(page.get_by_test_id("distance")).to_be_visible()
     keep(page, "02_route_preview")
     page.get_by_role("button", name="Start navigation").click()
@@ -892,26 +931,19 @@ def test_27_review_screenshots(demo):
     expect(ops.get_by_test_id("evidence")).to_contain_text("Linked reports")
     keep(ops, "10_dashboard_evidence")
     ops.get_by_role("button", name="Closed", exact=True).click()
-    ops.locator("dialog textarea").fill("SIMULATED: police confirmed")
+    ops.get_by_test_id("confirm").locator("textarea").fill("SIMULATED: police confirmed")
     keep(ops, "11_closure_confirmation")
-    ops.locator("dialog").get_by_role("button", name="Publish").click()
+    ops.get_by_test_id("publish").click()
     version(page, 2)
     expect(page.get_by_test_id("alert-route_changed")).to_be_visible()
     keep(page, "05_new_route")
-    page.get_by_role("button", name="Preferences").click()
-    page.select_option("select[name=lang]", "hi")
-    page.get_by_role("button", name="वापस").click()
+    set_prefs(page, "hi", "day")
     expect(page.get_by_test_id("turn")).to_be_visible()
     keep(page, "07_hindi")
-    page.get_by_role("button", name="सेटिंग").click()
-    page.select_option("select[name=lang]", "en")
-    page.select_option("select[name=theme]", "night")
-    page.get_by_role("button", name="Back").click()
+    set_prefs(page, "en", "night")
     expect(page.get_by_test_id("turn")).to_be_visible()
     keep(page, "08_night_mode")
-    page.get_by_role("button", name="Preferences").click()
-    page.select_option("select[name=theme]", "day")
-    page.get_by_role("button", name="Back").click()
+    set_prefs(page, "en", "day")
     goal = next(iter(demo.service.trips.values()))["trip"].goal
     net = demo.env.engine.router.net
     for i in net.into[goal]:                                  # close every way into the destination
@@ -923,3 +955,113 @@ def test_27_review_screenshots(demo):
             assert demo.status(found, "close").status_code == 200
     expect(page.get_by_test_id("alert-no_route")).to_be_visible()
     keep(page, "06_no_route")
+
+
+# ---- design round 1 -----------------------------------------------------------
+
+def test_28_first_turn_matches_the_map(demo):
+    """Rajesh Pilot Lane meets Rajesh Pilot Marg: both routes from the north turn left there."""
+    page = demo.driver()
+    net = demo.env.engine.router.net
+    path = next(iter(demo.service.trips.values()))["trip"].route.path
+    a, b = next((net.edges[i], net.edges[j]) for i, j in zip(path, path[1:]) if net.edges[i].name != net.edges[j].name)
+    change = (b.bearing(0) - a.bearing(a.length) + 180) % 360 - 180
+    assert (a.name, b.name) == ("Rajesh Pilot Lane", "Rajesh Pilot Marg") and -110 < change < -60
+    turn = demo.trip()["next_turn"]
+    assert (turn["action"], turn["road"]) == ("left", "Rajesh Pilot Marg") and 0 < turn["in_m"] <= a.length + 1
+    expect(page.get_by_test_id("turn")).to_have_text("Turn left onto Rajesh Pilot Marg")
+    expect(page.locator(".then")).to_contain_text("Prithviraj Road")
+
+
+def test_29_ending_a_trip_needs_confirmation(demo):
+    page = demo.driver()
+    expect(page.get_by_role("button", name="Preferences")).to_have_count(0)
+    expect(page.get_by_role("button", name="End trip")).to_have_count(0)
+    page.get_by_role("button", name="Menu", exact=True).click()
+    page.get_by_role("button", name="End trip", exact=True).click()
+    expect(page.locator("dialog")).to_contain_text("End this trip?")
+    assert demo.trip()["status"] == "active"
+    page.get_by_role("button", name="Keep driving").click()
+    expect(page.locator("dialog")).to_have_count(0)
+    assert demo.trip()["status"] == "active"
+    end_trip(page)
+    expect(page.locator(".phone")).to_have_attribute("data-screen", "complete")
+    assert demo.trip()["status"] == "ended"
+
+
+@pytest.mark.parametrize("size", [(390, 844), (360, 640)])
+def test_30_navigation_fits_the_screen_and_follows_the_vehicle(demo, size):
+    page = demo.driver(speed=4)
+    page.set_viewport_size({"width": size[0], "height": size[1]})
+    page.wait_for_timeout(3000)
+    assert page.evaluate("document.documentElement.scrollHeight") <= size[1]
+    assert page.evaluate("[...document.querySelectorAll('.phone .body')].every(e => e.scrollHeight <= e.clientHeight + 1)")
+    for name in ("Mute voice", "Report incident", "Menu", "Overview"):
+        box = page.get_by_role("button", name=name).bounding_box()
+        assert box["height"] >= 48 and box["y"] + box["height"] <= size[1], name
+    for thing in ("eta", "arrival", "distance"):
+        box = page.get_by_test_id(thing).bounding_box()
+        assert box["y"] + box["height"] <= size[1], thing
+    area = page.locator(".map").bounding_box()
+    arrow = page.locator(".dot.ambulance").bounding_box()
+    assert area["height"] >= 180
+    where = (arrow["y"] + arrow["height"] / 2 - area["y"]) / area["height"]
+    assert 0.55 <= where <= 0.85, "the vehicle should be in the lower third"
+    map_ = page.locator(".map")
+    assert float(map_.get_attribute("data-zoom")) >= 15 and map_.get_attribute("data-heading") != "unknown"
+    assert int(map_.get_attribute("data-bearing")) == pytest.approx(int(map_.get_attribute("data-heading")), abs=2)
+    page.get_by_role("button", name="Overview").click()
+    expect(map_).to_have_attribute("data-bearing", "0")
+    expect(page.get_by_role("button", name="Follow")).to_be_visible()
+
+
+def test_31_a_new_route_says_what_closed_and_shows_old_and_new(demo):
+    page = demo.driver()
+    before = demo.trip()["route"]["eta_s"]
+    reroute(demo, page)
+    (alert,) = [a for a in demo.trip()["alerts"] if a["kind"] == "route_changed"]
+    assert alert["cause"] == "closed" and alert["road"] == "Aurobindo Marg" and alert["delta_s"] > 30
+    minutes = round(alert["delta_s"] / 60)
+    expect(page.get_by_test_id("alert-route_changed")).to_have_text(
+        f"Aurobindo Marg closed ahead. New route, about +{minutes} min.")
+    assert alert["delta_s"] == pytest.approx(demo.trip()["route"]["eta_s"] - before, abs=30)
+    expect(page.locator(".map")).to_have_attribute("data-follow", "false")     # old and new route, briefly
+    expect(page.locator(".dot.closure")).to_contain_text("Closed")
+    demo.shot(page, "31_route_changed")
+    expect(page.locator(".map")).to_have_attribute("data-follow", "true", timeout=20_000)
+
+
+def test_32_operator_sees_the_exact_section_and_equal_status_buttons(demo):
+    demo.driver()
+    ops = demo.operator()
+    lat, lon, direction = demo.route_point(0.5)
+    found = demo.report(lat, lon, direction)["incident_id"]
+    ops.get_by_test_id("card").click()
+    buttons = ops.get_by_test_id("status-buttons").locator("button")
+    expect(buttons).to_have_count(4)
+    looks = buttons.evaluate_all("""list => list.map(b => { const s = getComputedStyle(b), r = b.getBoundingClientRect();
+        return [s.backgroundColor, s.borderColor, s.color, s.fontWeight, Math.round(r.width), Math.round(r.height),
+                b.querySelectorAll('svg').length].join('|') })""")
+    assert len(set(looks)) == 1 and looks[0].endswith("|1"), looks
+    expect(ops.get_by_role("button", name="Reopen")).to_have_count(0)
+    ops.get_by_role("button", name="Closed", exact=True).click()
+    section = demo.api("operator").get(f"/incidents/{found}").json()["section"]
+    segments = demo.api("operator").get(f"/incidents/{found}").json()["segments"]
+    assert section["trips"] == 1 and section["length_m"] > 0 and not section["two_way"]
+    assert {s["road"] for s in segments} == {"Aurobindo Marg"}
+    for part, value in (("from", section["from"] or "an unnamed junction"), ("to", section["to"] or "an unnamed junction"),
+                        ("length", f"{section['length_m']} m"), ("trips", "1 trip on this section"),
+                        ("direction", "southbound")):
+        expect(ops.get_by_test_id(f"confirm-{part}")).to_contain_text(value)
+    expect(ops.locator("dialog")).to_have_count(0)
+    expect(ops.locator(".dot.arrow")).to_have_count(len(segments))
+    assert 135 < section["arrows"][0]["bearing"] < 225
+    close = ops.get_by_role("button", name="Close Aurobindo Marg, southbound", exact=True)
+    expect(close).to_be_disabled()
+    ops.get_by_test_id("confirm").locator("textarea").fill("SIMULATED: police confirmed")
+    assert close.evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(176, 0, 32)"
+    assert readable(ops) == []
+    demo.shot(ops, "32_close_confirmation")
+    close.click()
+    expect(ops.get_by_role("button", name="Reopen")).to_be_visible()
+    expect(ops.get_by_role("button", name="Active 1")).to_be_visible()

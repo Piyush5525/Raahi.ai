@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../shared/style.css";
 import { api, ApiError, keep, saved, Session } from "../shared/api";
-import MapView, { Dot, LatLon, Line } from "../shared/MapView";
+import MapView, { Dot, keyPlaces, LatLon, Line } from "../shared/MapView";
 import { Badge, Login, Tone } from "../shared/ui";
+import { Icon } from "../shared/icons";
 
 const POLL_MS = 2000, STALE_MS = 10000, KEY = "raahi.ops";
 
@@ -34,6 +35,16 @@ function state(i: Incident): { tone: Tone; text: string } {
   return i.decision === "open" ? { tone: "open", text: "Open" } : { tone: "uncertain", text: "Unverified" };
 }
 
+type Bucket = "review" | "active" | "resolved";
+/** Active: a restriction is published. Needs review: unconfirmed news. Resolved: neither. */
+const bucket = (i: Incident): Bucket =>
+  i.road_state === "closed" || i.road_state === "partial" ? "active" : i.road_state === "warning" ? "review" : "resolved";
+const FILTERS: { id: "all" | Bucket; label: string }[] = [{ id: "all", label: "All" }, { id: "review", label: "Needs review" },
+  { id: "active", label: "Active" }, { id: "resolved", label: "Resolved" }];
+const many = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const upper = (words: string) => words[0].toUpperCase() + words.slice(1);
+/** The server's reasons, written properly: "1 independent source(s)" becomes "1 independent source". */
+const plural = (words: string) => upper(words.replace(/(\d+)(.*?)\(s\)/, (_, n, rest) => `${n}${rest}${n === "1" ? "" : "s"}`));
 const age = (s: number) => (s < 90 ? `${s} s ago` : s < 5400 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`);
 const heading: Record<string, string> = { N: "northbound", NE: "north-eastbound", E: "eastbound", SE: "south-eastbound",
   S: "southbound", SW: "south-westbound", W: "westbound", NW: "north-westbound", unknown: "direction unknown" };
@@ -72,6 +83,10 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
   const [gates, setGates] = useState<Gate[]>([]);
   const [search, setSearch] = useState("");
   const [gate, setGate] = useState<Gate | null>(null); // the gate shown on the map
+  const [pane, setPane] = useState<"reports" | "gates">("reports");
+  const [filter, setFilter] = useState<"all" | Bucket>("all");
+  const [ambulances, setAmbulances] = useState<any[]>([]);
+  const [places, setPlaces] = useState<any[]>([]);
   const [marking, setMarking] = useState<{ state: "open" | "locked"; gate: Gate } | null>(null);
   const query = useRef("");
   query.current = search;
@@ -86,10 +101,12 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
       const id = chosen.current;
       const full = id ? await api(`/incidents/${encodeURIComponent(id)}`, session.token) : null;
       const found = (await api(`/gates?q=${encodeURIComponent(query.current)}`, session.token)).gates as Gate[];
+      const moving = (await api("/ops/trips", session.token)).trips as any[];
       if (turn < answered.current) return;
       answered.current = turn;
       setIncidents(list);
       setGates(found);
+      setAmbulances(moving);
       if (id && chosen.current === id) setDetail(full);
       setFresh(Date.now());
       setError("");
@@ -109,15 +126,26 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
     if (roads) return;
     api("/map/roads", session.token).then(setRoads).catch(() => setError("The road map could not be loaded."));
   }, [session.token, fresh > 0 && !roads]);
-  useEffect(() => { setDetail(null); load(); }, [selected]);
+  useEffect(() => {
+    api("/hospitals", session.token).then((r) => setPlaces(keyPlaces(r.hospitals))).catch(() => {}); // names only help
+  }, [session.token]);
+  useEffect(() => { setDetail(null); setConfirm(null); load(); }, [selected]);
   useEffect(() => { load(); }, [search]);
 
   const stale = now - fresh > STALE_MS;
-  const lines: Line[] = (detail?.segments ?? []).map((s: any) => ({
-    coords: s.coords,
-    kind: detail.road_state === "closed" ? "closed" : detail.road_state === "partial" ? "partial" : "uncertain",
-  }));
+  const lines: Line[] = [
+    ...ambulances.filter((a) => a.coords.length).map((a) => ({ coords: a.coords, kind: "route" as const })),
+    ...(detail?.segments ?? []).map((s: any) => ({
+      coords: s.coords,
+      kind: confirm?.action === "closed" || detail.road_state === "closed" ? "closed" as const
+        : detail.road_state === "partial" ? "partial" as const : "uncertain" as const,
+    })),
+  ];
   const dots: Dot[] = [
+    ...ambulances.filter((a) => a.position).map((a) => ({ at: [a.position.lat, a.position.lon] as LatLon,
+      kind: "ambulance" as const, label: `Ambulance, ${a.driver} (SIMULATED)`, text: a.driver })),
+    ...(detail?.section?.arrows ?? []).map((a: any) => ({ at: a.at as LatLon, kind: "arrow" as const,
+      label: "Direction of travel", bearing: a.bearing })),
     ...(incidents ?? []).map((i) => ({ at: [i.lat, i.lon] as LatLon, kind: "report" as const, label: `${i.type} on ${i.road}: ${state(i).text}` })),
     ...gates.map((g) => ({ at: [g.lat, g.lon] as LatLon, kind: "gate" as const, label: `${g.label}: ${gateState(g).text}` })),
   ];
@@ -126,7 +154,7 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
     <div className="ops">
       <header className="bar">
         <h1>Raahi.ai operator</h1>
-        <span>{session.username} ({session.role})</span>
+        <span>{session.username === session.role ? "" : `${session.username} · `}{session.role[0].toUpperCase() + session.role.slice(1)}</span>
         <span className="row">
           <button onClick={onNight}>{night ? "Day mode" : "Night mode"}</button>
           <button onClick={onOut}>Sign out</button>
@@ -149,20 +177,39 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
       </div>
       <div className="cols">
         <section className={tab === "queue" ? "shown" : ""} aria-label="Review queue">
-          <h2>Review queue</h2>
-          {incidents === null && !error && <p role="status">Loading…</p>}
-          {incidents?.length === 0 && <p className="muted">No reports to review. This does not mean every road is open.</p>}
-          <ul className="plain">
-            {incidents?.map((i) => (
-              <li key={i.id}>
-                <button className="card" data-testid="card" aria-current={selected === i.id} onClick={() => { setSelected(i.id); setTab("evidence"); setNotice(""); }}>
-                  <Badge {...state(i)} /> <b>{i.priority} priority</b><br />
-                  {i.type} on {i.road}, {heading[i.direction]}<br />
-                  <span className="muted">{i.sources} source(s) · {age(i.age_s)}{i.conflict ? " · reports conflict" : ""}{i.evidence_requested ? " · evidence requested" : ""}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="subtabs" role="tablist" aria-label="Lists">
+            <button role="tab" aria-selected={pane === "reports"} onClick={() => setPane("reports")}>Reports</button>
+            <button role="tab" aria-selected={pane === "gates"} onClick={() => setPane("gates")}>
+              Gates{gates.some((g) => g.alert) ? ` (${many(gates.filter((g) => g.alert).length, "alert")})` : ""}
+            </button>
+          </div>
+          {pane === "reports" && (
+            <>
+              <h2>Review queue</h2>
+              <div className="filters" role="group" aria-label="Show">
+                {FILTERS.map((f) => (
+                  <button key={f.id} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+                    {f.label} <b>{(incidents ?? []).filter((i) => f.id === "all" || bucket(i) === f.id).length}</b>
+                  </button>
+                ))}
+              </div>
+              {incidents === null && !error && <p role="status">Loading…</p>}
+              {incidents?.length === 0 && <p className="muted">No reports to review. This does not mean every road is open.</p>}
+              <ul className="plain">
+                {incidents?.filter((i) => filter === "all" || bucket(i) === filter).map((i) => (
+                  <li key={i.id}>
+                    <button className="card" data-testid="card" aria-current={selected === i.id} onClick={() => { setSelected(i.id); setTab("evidence"); setNotice(""); }}>
+                      <Badge {...state(i)} /> <b>{i.priority[0].toUpperCase() + i.priority.slice(1)} priority</b><br />
+                      {i.type[0].toUpperCase() + i.type.slice(1)} on {i.road}, {heading[i.direction]}<br />
+                      <span className="muted">{many(i.sources, "source")} · {age(i.age_s)}{i.conflict ? " · reports conflict" : ""}{i.evidence_requested ? " · evidence requested" : ""}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {pane === "gates" && (
+            <>
           <h2>Gates</h2>
           <p className="muted">A mapped gate is not known to be open. Listed: alerts, gates on active routes and marked gates.</p>
           <label>Find a gate by road or place<input type="search" value={search} onChange={(e) => setSearch(e.target.value)} name="gate-search" /></label>
@@ -171,7 +218,7 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
             {gates.map((g) => (
               <li key={g.id} className="card" data-testid="gate" data-gate={g.id} aria-current={gate?.id === g.id}>
                 <Badge {...gateState(g)} /> <b>{g.label}</b><br />
-                {g.alert && <><b className="error">{g.alert.trips} trip(s) had no confirmed route</b><br /></>}
+                {g.alert && <><b className="error">{many(g.alert.trips, "trip")} had no confirmed route</b><br /></>}
                 <span className="muted">{g.restricted ? "tagged private or no access · " : ""}{g.tagged_locked ? "tagged locked · " : ""}{g.on_route ? "on an active route" : "not on an active route"} · map ID {g.id}</span>
                 {g.audit.length > 0 && <><br /><span className="muted">{g.audit.at(-1).actor}: {g.audit.at(-1).reason}</span></>}
                 <div className="row">
@@ -182,9 +229,11 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
               </li>
             ))}
           </ul>
+            </>
+          )}
         </section>
         <section className={`map-col ${tab === "map" ? "shown" : ""}`} aria-label="Map">
-          <MapView roads={roads} lines={lines} dots={dots} night={night} label="Map of reported places"
+          <MapView roads={roads} lines={lines} dots={dots} places={places} night={night} label="Map of reported places"
             fit={detail?.segments?.length ? { key: detail.id, coords: detail.segments.flatMap((s: any) => s.coords) }
               : gate && !selected ? { key: gate.id, coords: [[gate.lat, gate.lon]] } : undefined} />
         </section>
@@ -192,13 +241,13 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
           <h2>Evidence</h2>
           {!selected && <p className="muted">Choose an item in the review queue.</p>}
           {selected && !detail && <p role="status">Loading…</p>}
-          {detail && <Evidence incident={detail} onAct={(action) => { setNotice(""); setConfirm({ action, incident: detail }); }} />}
+          {detail && !confirm && <Evidence incident={detail} onAct={(action) => { setNotice(""); setConfirm({ action, incident: detail }); }} />}
+          {confirm && (
+            <Confirm {...confirm} token={session.token}
+              onClose={(message) => { setConfirm(null); if (message) setNotice(message); load(); }} />
+          )}
         </section>
       </div>
-      {confirm && (
-        <Confirm {...confirm} token={session.token}
-          onClose={(message) => { setConfirm(null); if (message) setNotice(message); load(); }} />
-      )}
       {marking && (
         <ConfirmGate {...marking} token={session.token}
           onClose={(message) => { setMarking(null); if (message) setNotice(message); load(); }} />
@@ -207,33 +256,44 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
   );
 }
 
+const STATUS_ICON: Partial<Record<Action, "open" | "partial" | "closed" | "uncertain">> =
+  { open: "open", partial: "partial", closed: "closed", uncertain: "uncertain" };
+const junction = (name: string | null) => name ?? "an unnamed junction";
+const sectionWords = (x: any) => `from ${junction(x.from)} to ${junction(x.to)}, ${x.length_m} m`;
+
 function Evidence({ incident: i, onAct }: { incident: Incident; onAct: (a: Action) => void }) {
   const closed = i.road_state === "closed";
   const none = !i.segments.length;
   const blocked = (a: Action) =>
-    a === "reopen" ? !closed : a === "request_evidence" ? false : closed || (none && (a === "closed" || a === "partial"));
+    a === "request_evidence" ? false : closed || (none && (a === "closed" || a === "partial"));
   return (
     <div data-testid="evidence">
       <p><Badge {...state(i)} /></p>
-      <h3>{i.type} on {i.road}</h3>
+      <h3>{upper(i.type)} on {i.road}</h3>
       <dl>
         <dt>Direction</dt><dd>{headings(i)}</dd>
         <dt>Age</dt><dd>{age(i.age_s)}</dd>
         <dt>Sources</dt><dd>{i.sources} independent</dd>
-        <dt>Priority</dt><dd>{i.priority}</dd>
-        <dt>System view</dt><dd>{i.status.replace("_", " ")}</dd>
+        {i.section && <><dt>Section</dt><dd>{sectionWords(i.section)}</dd></>}
+        <dt>Priority</dt><dd>{upper(i.priority)}</dd>
+        <dt>System view</dt><dd>{upper(i.status.replace("_", " "))}</dd>
       </dl>
       {i.conflict && <p className="banner warn">Reports conflict. Check before deciding.</p>}
       {none && <p className="banner warn">No road segment is near this report, so it cannot be closed. Ask for a report that names the road.</p>}
       <h3>Why this priority</h3>
-      <ul>{i.priority_reasons.map((r: string) => <li key={r}>{r}</li>)}</ul>
+      <ul>{i.priority_reasons.map((r: string) => <li key={r}>{plural(r)}</li>)}</ul>
       <h3>Actions</h3>
-      <div className="actions">
-        {ACTIONS.map((a) => (
-          <button key={a.id} className={a.id === "closed" ? "danger" : a.id === "reopen" || a.id === "open" ? "primary" : ""}
-            disabled={blocked(a.id)} onClick={() => onAct(a.id)}>{a.label}</button>
+      <div className="actions" data-testid="status-buttons">
+        {ACTIONS.filter((a) => a.id in STATUS_ICON).map((a) => (
+          <button key={a.id} className="status" disabled={blocked(a.id)} onClick={() => onAct(a.id)}>
+            <Icon name={STATUS_ICON[a.id]!} /> {a.label}
+          </button>
         ))}
       </div>
+      {(closed || i.road_state === "partial") && (
+        <button className="wide" onClick={() => onAct("reopen")}>Reopen</button>
+      )}
+      <button className="wide" disabled={blocked("request_evidence")} onClick={() => onAct("request_evidence")}>Request evidence</button>
       {closed && <p className="muted">Only Reopen lifts a closure. It never expires.</p>}
       <h3>Linked reports ({i.reports.length})</h3>
       <ul className="plain">
@@ -254,19 +314,20 @@ function Evidence({ incident: i, onAct }: { incident: Incident; onAct: (a: Actio
 }
 
 function Confirm({ action, incident, token, onClose }: { action: Action; incident: Incident; token: string; onClose: (m?: string) => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { dialog.current?.showModal(); }, []);
   const info = ACTIONS.find((a) => a.id === action)!;
+  const section = incident.section;
+  // "Reopen" on a partly blocked road records it as open: there is no closure to lift
+  const sent = action === "reopen" && incident.road_state !== "closed" ? "open" : action;
 
   async function publish() {
     setBusy(true);
     try {
       // the version the operator was looking at when the button was pressed, not a newer one
       await api(`/incidents/${encodeURIComponent(incident.id)}/status`, token,
-        { action, reason, expected_version: incident.version });
+        { action: sent, reason, expected_version: incident.version });
       onClose(`Published: ${info.label} on ${incident.road}.`);
     } catch (x) {
       const e = x as ApiError;
@@ -278,21 +339,27 @@ function Confirm({ action, incident, token, onClose }: { action: Action; inciden
   }
 
   return (
-    <dialog ref={dialog} onCancel={() => onClose()} aria-labelledby="confirm-title">
-      <h2 id="confirm-title">Publish “{info.label}”?</h2>
+    <div data-testid="confirm" role="group" aria-labelledby="confirm-title" onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
+      <h3 id="confirm-title">Publish “{info.label}”?</h3>
       <p>{info.says}</p>
       <dl>
         <dt>Road</dt><dd data-testid="confirm-road">{incident.road}</dd>
-        <dt>Direction</dt><dd data-testid="confirm-direction">{headings(incident)}</dd>
-        <dt>Segments affected</dt><dd>{incident.segments.length}</dd>
+        <dt>Direction</dt><dd data-testid="confirm-direction">{headings(incident)}{section?.two_way ? " (both directions)" : ""}</dd>
+        {section && <>
+          <dt>From</dt><dd data-testid="confirm-from">{junction(section.from)}</dd>
+          <dt>To</dt><dd data-testid="confirm-to">{junction(section.to)}</dd>
+          <dt>Length</dt><dd data-testid="confirm-length">{section.length_m} m</dd>
+          <dt>Active trips</dt><dd data-testid="confirm-trips">{section.trips ? `${many(section.trips, "trip")} on this section` : "none on this section"}</dd>
+        </>}
       </dl>
-      <label>Reason (required, recorded)<textarea rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></label>
+      <label className="reason">Reason (required, recorded)<textarea rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></label>
       {error && <p role="alert" className="error">{error}</p>}
-      <div className="row">
-        <button onClick={() => onClose()}>Cancel</button>
-        <button className="primary" disabled={busy || reason.trim().length < 3} onClick={publish}>Publish</button>
-      </div>
-    </dialog>
+      <button className={`wide ${action === "closed" ? "destructive" : "primary"}`} data-testid="publish"
+        disabled={busy || reason.trim().length < 3} onClick={publish}>
+        {action === "closed" ? `Close ${incident.road}, ${headings(incident)}` : "Publish"}
+      </button>
+      <button className="wide" onClick={() => onClose()}>Cancel</button>
+    </div>
   );
 }
 

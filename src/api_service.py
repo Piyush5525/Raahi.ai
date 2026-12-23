@@ -6,6 +6,7 @@ camera results come from System 2. ETAs are estimates, not validated for ambulan
 import hashlib
 import hmac
 import math
+import re
 import secrets
 import threading
 from datetime import datetime, timedelta, timezone
@@ -26,6 +27,9 @@ LOGIN_TRIES, LOGIN_WINDOW_S = 5, 60
 REPORTS_PER_MINUTE = 10
 TRIPS_PER_MINUTE = 30
 ON_ROUTE_M, LOOK_AHEAD_M, ARRIVE_M = 40, 800, 30
+LANDMARK_M = 150  # a mapped place this close may name the end of a road section
+NEAREST = 8  # how many hospitals and clinics get a road distance and time
+CLINIC = re.compile(r"clinic|dispensary|health cent|diagnostic", re.IGNORECASE)  # by name only (ASSUMPTION)
 NAMED_ROAD_M = 100  # a report may name a road only if it is this close to it
 SAME_ROAD_M = 15  # a road in the direction of travel counts only if it is this close to being the nearest road
 WRONG_WAY = ("moving against a one-way road: stop when it is safe. No route is given until the vehicle faces a "
@@ -48,6 +52,10 @@ class Environment:
 
     def refresh(self, now):
         """Bring speeds up to date, if this map has live ones."""
+
+    def places(self):
+        """(name, xy) of mapped places, if this map has them."""
+        return []
 
 
 def utcnow():
@@ -94,7 +102,9 @@ class Service:
         if not record or record["status"] != "active":
             return
         trip, node = record["trip"], self.env.engine.router.node_xy
+        self._remember(record)
         data = {k: record[k] for k in ("owner", "seq", "position", "arrived")}
+        data["change"] = record.get("change")
         data.update(map=self._map_mark(), ends=[node[trip.origin], node[trip.goal]], trip=trip.snapshot())
         for gate_id in trip.locked_by:  # tell the operator, once for each gate and trip
             if (gate_id, trip_id) not in self.alerted:
@@ -102,6 +112,29 @@ class Service:
                 self.store.add_event("gate_alert", alert)
                 self._apply("gate_alert", alert)
         self.store.save_trip(trip_id, self.clock().timestamp(), data)
+
+    def _remember(self, record):
+        """For the driver: why the route just changed and by how much, compared with the one last saved. Only
+        what is known: a closed road or a locked gate on the old route, and the time it would have taken."""
+        trip, engine = record["trip"], self.env.engine
+        path, offset = trip.ahead()
+        before = record.get("ahead")
+        record["ahead"] = (trip.version, list(path), offset) if trip.route else None
+        if not before or before[0] == trip.version or not trip.route:
+            return
+        _, old, at = before
+        state, net = engine.board.state(), engine.router.net
+        closed = [i for i in old if state.get(i, ("",))[0] == CLOSED]
+        locked = [g for g in engine.gates_ahead(old, at) if engine.locked(g)]
+        if closed:
+            cause, road = "closed", net.edges[closed[0]].name
+        elif locked:
+            cause, road = "locked_gate", engine.gates[locked[0]].label or engine.gates[locked[0]].road
+        else:
+            record["change"] = None
+            return
+        delta = engine.time_of(path, offset, state)[0] - engine.time_of(old, at, state)[0]
+        record["change"] = {"version": trip.version, "cause": cause, "road": road, "delta_s": round(delta)}
 
     def _resume(self):
         """Active trips as they were saved. One left untouched for longer than a login lasts is ended."""
@@ -121,7 +154,8 @@ class Service:
                 continue
             self.trips[trip_id] = {**{k: data[k] for k in ("owner", "seq", "position", "arrived")},
                                    "trip": Trip.restore(engine, kept), "status": "active", "heading_from": None,
-                                   "off": 0}
+                                   "off": 0, "change": data.get("change")}
+            self._remember(self.trips[trip_id])
 
     # ---- people --------------------------------------------------------------
 
@@ -321,7 +355,46 @@ class Service:
                                "age_s": round((now - r.observed_at).total_seconds()),
                                "corrects": r.corrects} for r in incident.reports]
             out["audit"] = self.store.audit([r.report_id for r in incident.reports])
+            out["section"] = self._section(edges)
         return out
+
+    def _junction(self, node, road):
+        """What a person would call the end of a section: a crossing road, else a mapped place nearby, else
+        nothing. No name is made up."""
+        net = self.env.engine.router.net
+        names = sorted({net.edges[i].name for i in (*net.out.get(node, ()), *net.into.get(node, ()))
+                        if net.edges[i].name and net.edges[i].name != road})
+        if names:
+            return names[0]
+        at = self.env.engine.router.node_xy[node]
+        near = min(((math.dist(at, xy), name) for name, xy in self.env.places()), default=None)
+        return near[1] if near and near[0] <= LANDMARK_M else None
+
+    def _section(self, edges):
+        """The stretch a decision would act on: its ends, length, direction arrows and the trips on it."""
+        if not edges:
+            return None
+        net = self.env.engine.router.net
+        both = any(net.reverse_of(i, j) for i in edges for j in edges)
+        one_way = []
+        for i in edges:
+            if not any(net.reverse_of(i, j) for j in one_way):
+                one_way.append(i)
+        first = next((i for i in one_way if all(net.edges[j].v != net.edges[i].u for j in one_way)), one_way[0])
+        last = next((i for i in one_way if all(net.edges[j].u != net.edges[i].v for j in one_way)), one_way[-1])
+        road = next((net.edges[i].name for i in one_way if net.edges[i].name), "")
+        arrows = []
+        for i in edges:
+            edge = net.edges[i]
+            middle = edge.line.interpolate(edge.length / 2)
+            lat, lon = self.env.latlon(middle.x, middle.y)
+            arrows.append({"at": [round(float(lat), 6), round(float(lon), 6)],
+                           "bearing": round(edge.bearing(edge.length / 2))})
+        on = sum(1 for r in self.trips.values()
+                 if r["status"] == "active" and set(edges) & set(r["trip"].ahead()[0]))
+        return {"from": self._junction(net.edges[first].u, road), "to": self._junction(net.edges[last].v, road),
+                "length_m": round(sum(net.edges[i].length for i in one_way)), "two_way": both, "arrows": arrows,
+                "trips": on}
 
     def list_incidents(self):
         with self.lock:
@@ -624,7 +697,9 @@ class Service:
                                 "shares": trip.route.shares, "turns": turns, "label": ETA_LABEL}
                 out["next_turn"] = turns[0] if turns else None
                 if trip.version > 1:
-                    out["alerts"].append({"id": f"route-{trip.version}", "kind": "route_changed",
+                    why = record.get("change")
+                    out["alerts"].append({**(why if why and why["version"] == trip.version else {}),
+                                          "id": f"route-{trip.version}", "kind": "route_changed",
                                           "version": trip.version})
                 out["gates"] = [self._gate(engine.gates[g]) for g in trip.gates_to_pass()]
                 if out["gates"]:
@@ -661,8 +736,43 @@ class Service:
                     break
         return sorted(out, key=lambda a: a["id"])
 
-    def hospitals(self):
-        return {"hospitals": self.env.hospitals(), "note": HOSPITAL_NOTE}
+    def ambulances(self, role):
+        """Active trips, for the operator's map."""
+        if role not in DECIDERS:
+            raise Refused(403, "only an operator or authority can see ambulances")
+        with self.lock:
+            self.sync()
+            out = []
+            for trip_id, record in self.trips.items():
+                if record["status"] != "active":
+                    continue
+                path = record["trip"].route.path if record["trip"].route else []
+                out.append({"id": trip_id, "driver": record["owner"], "position": record["position"],
+                            "coords": self.coords(path), "routed": bool(path)})
+            return {"trips": out}
+
+    def hospitals(self, at=None):
+        """Without a position, the list as it is. With one (lat, lon): nearest first, with the road distance and
+        time for the closest few, which is all that can be worked out quickly."""
+        listed = self.env.hospitals()
+        if at is None:
+            return {"hospitals": listed, "note": HOSPITAL_NOTE}
+        here, engine = self.env.xy(*at), self.env.engine
+        out = [{**h, "kind": "clinic" if CLINIC.search(h["name"]) else "hospital",
+                "straight_m": round(math.dist(here, self.env.xy(h["lat"], h["lon"])))} for h in listed]
+        out.sort(key=lambda h: (h["straight_m"], h["name"]))
+        origin = engine.snap(here)
+        for kind in ("hospital", "clinic"):
+            for h in [h for h in out if h["kind"] == kind][:NEAREST]:
+                goal = engine.snap(self.env.xy(h["lat"], h["lon"]))
+                if origin is None or goal is None:
+                    continue
+                with self.lock:
+                    plan = engine.route(goal, origin=origin, alternatives=False)
+                if plan.ok and plan.path:
+                    h.update(metres=round(plan.metres), eta_s=round(plan.eta_s))
+        out.sort(key=lambda h: (h.get("metres", math.inf), h["straight_m"], h["name"]))
+        return {"hospitals": out, "note": HOSPITAL_NOTE}
 
 
 def compass(bearing):

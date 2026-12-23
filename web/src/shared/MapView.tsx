@@ -6,8 +6,28 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 setWorkerUrl(workerUrl);
 
 export type LatLon = [number, number];
-export type Line = { coords: LatLon[]; kind: "route" | "offer" | "closed" | "partial" | "uncertain" };
-export type Dot = { at: LatLon; kind: "ambulance" | "goal" | "report" | "gate"; label: string };
+export type Line = { coords: LatLon[]; kind: "route" | "old" | "offer" | "closed" | "partial" | "uncertain" };
+export type Dot = {
+  at: LatLon; kind: "ambulance" | "goal" | "report" | "gate" | "closure" | "arrow"; label: string;
+  bearing?: number | null; // direction of travel, degrees from north
+  text?: string; // written beside the mark
+};
+export type Place = { name: string; at: LatLon };
+
+const KEY_PLACE = /AIIMS|Safdarjung|Trauma/i; // hospitals named on the map (ASSUMPTION: the ones a crew knows)
+const degrees = (a: LatLon, b: LatLon) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** A few hospital names: short ones, not on top of each other or of the destination (0.005 degrees is ~500 m). */
+export function keyPlaces(hospitals: any[], avoid?: LatLon): Place[] {
+  const out: Place[] = [];
+  const short = hospitals.filter((h) => KEY_PLACE.test(h.name) && h.name.length <= 26)
+    .sort((a, b) => a.name.length - b.name.length);
+  for (const h of short) {
+    const at: LatLon = [h.lat, h.lon];
+    if (![...out.map((p) => p.at), ...(avoid ? [avoid] : [])].some((other) => degrees(at, other) < 0.005)) out.push({ name: h.name, at });
+  }
+  return out;
+}
 
 const lngLat = ([lat, lon]: LatLon): [number, number] => [lon, lat];
 const collection = (lines: Line[]) => ({
@@ -21,16 +41,18 @@ const collection = (lines: Line[]) => ({
 
 function colours(night: boolean) {
   return night
-    ? { bg: "#101a2b", road: "#31415e", major: "#4d6189", raised: "#8a7440" }
-    : { bg: "#f5f6f8", road: "#d3d7de", major: "#a9b1bf", raised: "#cfa95e" };
+    ? { bg: "#101a2b", road: "#31415e", major: "#4d6189", text: "#dbe4f3", halo: "#101a2b" }
+    : { bg: "#f5f6f8", road: "#d3d7de", major: "#a9b1bf", text: "#33415c", halo: "#ffffff" };
 }
 
 /** Our own road data only: no outside tiles, fonts or keys. onReady runs once the given lines are on screen. */
-export default function MapView({ roads, lines, dots, fit, night, label, onPick, onReady, stamp }: {
+export default function MapView({ roads, lines, dots, fit, follow, places, night, label, onPick, onReady, stamp }: {
   roads: any;
   lines: Line[];
   dots: Dot[];
   fit?: { key: string; coords: LatLon[] };
+  follow?: { at: LatLon; bearing: number | null } | null; // keep the vehicle in the lower third, travel up
+  places?: Place[]; // a few names worth knowing, such as large hospitals
   night: boolean;
   label: string;
   onPick?: (at: LatLon) => void;
@@ -64,19 +86,29 @@ export default function MapView({ roads, lines, dots, fit, night, label, onPick,
           layers: [
             { id: "bg", type: "background", paint: { "background-color": c.bg } },
             { id: "roads", type: "line", source: "roads", paint: {
-              "line-color": ["case", ["get", "raised"], c.raised,
-                ["in", ["get", "kind"], ["literal", ["trunk", "primary", "secondary"]]], c.major, c.road],
+              "line-color": ["case", ["in", ["get", "kind"], ["literal", ["trunk", "primary", "secondary"]]], c.major, c.road],
               "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.6, 16, 3] } },
-            ...(["offer", "route", "uncertain", "partial", "closed"] as const).map((kind) => ({
+            ...(["old", "offer", "route", "uncertain", "partial", "closed"] as const).map((kind) => ({
               id: kind, type: "line" as const, source: "lines", filter: ["==", ["get", "kind"], kind] as any,
               layout: { "line-cap": "round" as const, "line-join": "round" as const },
               paint: {
-                "line-color": { offer: "#7a4fd0", route: night ? "#5aa0ff" : "#1f5fd0", uncertain: "#2f7fd6",
+                "line-color": { old: night ? "#8b96ab" : "#6b778c", offer: "#7a4fd0", route: night ? "#5aa0ff" : "#1f5fd0", uncertain: "#2f7fd6",
                   partial: "#d98a00", closed: "#d0202f" }[kind],
-                "line-width": kind === "closed" ? 9 : kind === "route" ? 6 : 5,
+                "line-width": kind === "closed" ? 9 : kind === "route" ? 7 : 5,
+                ...(kind === "old" ? { "line-opacity": 0.55 } : {}),
                 ...(kind === "offer" || kind === "uncertain" ? { "line-dasharray": [2, 1.5] } : {}),
               },
             })),
+            // road names, written with the device's own fonts: main roads first, side streets only close up
+            ...([["names-major", 12.5, ["trunk", "primary", "secondary"]], ["names-minor", 15, ["tertiary"]],
+              ["names-street", 16, ["residential", "unclassified", "living_street", "service"]]] as const)
+              .map(([id, minzoom, kinds]) => ({
+                id, type: "symbol" as const, source: "roads", minzoom,
+                filter: ["all", ["!=", ["get", "name"], ""], ["in", ["get", "kind"], ["literal", kinds]]] as any,
+                layout: { "symbol-placement": "line" as const, "text-field": ["get", "name"] as any,
+                  "text-font": ["sans-serif"], "text-size": 13, "symbol-spacing": 320, "text-max-angle": 35 },
+                paint: { "text-color": c.text, "text-halo-color": c.halo, "text-halo-width": 2 },
+              })),
           ],
         },
       });
@@ -85,6 +117,13 @@ export default function MapView({ roads, lines, dots, fit, night, label, onPick,
       return;
     }
     m.on("load", () => setLoaded(true));
+    // for the browser tests: where the camera is and where on the screen the vehicle is
+    m.on("moveend", () => {
+      const el = box.current;
+      if (!el) return;
+      el.dataset.zoom = m.getZoom().toFixed(1);
+      el.dataset.bearing = String(Math.round((m.getBearing() + 360) % 360));
+    });
     m.on("click", (e) => pick.current?.([e.lngLat.lat, e.lngLat.lng]));
     map.current = m;
     return () => { m.remove(); map.current = null; setLoaded(false); };
@@ -105,27 +144,56 @@ export default function MapView({ roads, lines, dots, fit, night, label, onPick,
     if (!loaded || !m) return;
     for (const d of dots) {
       const el = document.createElement("div");
-      el.className = `dot ${d.kind}`;
-      el.textContent = d.kind === "goal" ? "H" : d.kind === "report" ? "!" : d.kind === "gate" ? "G" : "✚";
+      const headed = d.bearing !== undefined && d.bearing !== null;
+      el.className = `dot ${d.kind}${headed ? " headed" : ""}`;
+      el.textContent = { goal: "H", report: "!", gate: "G", closure: "✕", ambulance: headed ? "" : "✚", arrow: "" }[d.kind];
+      if (headed) el.insertAdjacentHTML("afterbegin", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 21l8-5 8 5z"/></svg>');
+      if (d.text) {
+        const words = document.createElement("span");
+        words.className = "dot-text";
+        words.textContent = d.text;
+        el.append(words);
+      }
       el.setAttribute("role", "img");
       el.setAttribute("aria-label", d.label);
-      markers.current.push(new Marker({ element: el }).setLngLat(lngLat(d.at)).addTo(m));
+      const marker = new Marker({ element: el, rotationAlignment: headed ? "map" : "viewport", rotation: headed ? d.bearing! : 0 });
+      markers.current.push(marker.setLngLat(lngLat(d.at)).addTo(m));
     }
-  }, [loaded, JSON.stringify(dots)]);
+    for (const p of places ?? []) {
+      const el = document.createElement("div");
+      el.className = "place";
+      el.textContent = p.name;
+      markers.current.push(new Marker({ element: el, anchor: "top" }).setLngLat(lngLat(p.at)).addTo(m));
+    }
+  }, [loaded, JSON.stringify(dots), JSON.stringify(places)]);
 
   useEffect(() => {
     const m = map.current;
-    if (!loaded || !m || !fit?.coords.length) return;
+    if (!loaded || !m || follow || !fit?.coords.length) return;
     const bounds = fit.coords.reduce((b, p) => b.extend(lngLat(p)), new LngLatBounds(lngLat(fit.coords[0]), lngLat(fit.coords[0])));
-    m.fitBounds(bounds, { padding: 40, maxZoom: 16, animate: false });
-  }, [loaded, fit?.key]);
+    const room = Math.min(40, Math.max(8, m.getContainer().clientHeight / 6));
+    m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+    const under = m.getContainer().closest(".stage") ? 56 : 0; // the driver's buttons lie over the foot of the map
+    m.fitBounds(bounds, { padding: { top: room + 8, bottom: room + 16 + under, left: room, right: room }, maxZoom: 16, bearing: 0, animate: false });
+  }, [loaded, fit?.key, !!follow]);
+
+  useEffect(() => {
+    const m = map.current;
+    if (!loaded || !m || !follow) return;
+    const height = m.getContainer().clientHeight;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // padding at the top puts the centre, and so the vehicle, two thirds of the way down
+    m.easeTo({ center: lngLat(follow.at), zoom: 16.3, bearing: follow.bearing ?? 0,
+      padding: { top: Math.round(height * 0.4), bottom: 0, left: 0, right: 0 }, duration: still ? 0 : 500 });
+    if (box.current) box.current.dataset.heading = follow.bearing === null ? "unknown" : String(Math.round(follow.bearing));
+  }, [loaded, follow?.at[0], follow?.at[1], follow?.bearing, !!follow]);
 
   return (
     <div className="map-wrap">
       {!roads && <p className="map-note" role="status">Loading map…</p>}
       {failed && <p className="map-note error" role="alert">The map cannot be drawn on this device. The written instructions still work.</p>}
-      <div ref={box} className="map" role="region" aria-label={label} data-ready={loaded} />
-      <p className="credit">Map © OpenStreetMap contributors · Bus speeds: Delhi Transport Stack</p>
+      <div ref={box} className="map" role="region" aria-label={label} data-ready={loaded} data-follow={!!follow} />
+      <p className="credit">© OpenStreetMap · Delhi Transport Stack</p>
     </div>
   );
 }

@@ -48,3 +48,9 @@ export function nearest(path: LatLon[], at: LatLon) {
   }
   return where;
 }
+
+/** Degrees from north of the movement from a to b, or null if it is too small to tell. */
+export function bearing(a: LatLon, b: LatLon): number | null {
+  const [ax, ay] = flat(a, a[0]), [bx, by] = flat(b, a[0]);
+  return Math.hypot(bx - ax, by - ay) < 1 ? null : ((Math.atan2(bx - ax, by - ay) * 180) / Math.PI + 360) % 360;
+}

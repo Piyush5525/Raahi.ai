@@ -15,7 +15,7 @@ const en = {
   newTrip: "New trip", simulated: "SIMULATED ambulance position", gpsOff: "Simulate GPS loss", gpsOn: "Restore GPS",
   gpsLost: "GPS lost. The position shown is old.", offline: "Connection lost. The route on screen may be out of date.",
   noRoute: "No legal route. Do not follow the old route. Use crew judgement or contact control.",
-  routeChanged: "Route changed. The new route is on your screen.",
+  routeChanged: "New route. It is on your screen.",
   tripGone: "This trip is no longer on the server. Do not follow its route. Start a new trip.",
   withdrawn: "GPS lost and your route ahead is blocked. Route withdrawn until GPS returns. Do not follow it.",
   warning: "Unconfirmed report on your route", partialAhead: "Part of the road ahead is blocked",
@@ -35,6 +35,13 @@ const en = {
   failed: "Not sent", language: "Language", theme: "Screen", day: "Day", night: "Night", auto: "Same as device",
   voice: "Voice", on: "On", off: "Off", simSpeed: "Simulator speed", noHindi: "This device has no Hindi voice installed.",
   review: "Hindi text and voice have not yet been checked by a person.", tripInfo: "Arrived or ended trips keep no track of where you were.",
+  menu: "Menu", close: "Close", endQuestion: "End this trip? Guidance will stop.", endYes: "Yes, end trip",
+  keepDriving: "Keep driving", demo: "Demo controls", overview: "Overview", follow: "Follow", arrive: "Arrival",
+  then: "Then", estimateShort: "Estimate, not validated", hospitals: "Hospitals", clinics: "Clinics and health centres",
+  straight: "{d} in a straight line", about: "about {t}", closedMark: "Closed",
+  closedAhead: "{road} closed ahead.", aRoad: "A road", isLocked: "{road} is locked.",
+  newRoute: "New route, about {d}.", newRouteSame: "New route, about the same time.", newRouteOnly: "New route.",
+  lockedPreview: "No confirmed route: locked gate. Contact control.",
 };
 
 const hi: typeof en = {
@@ -49,7 +56,7 @@ const hi: typeof en = {
   newTrip: "नई यात्रा", simulated: "काल्पनिक एम्बुलेंस स्थान", gpsOff: "GPS बंद होने का अभ्यास", gpsOn: "GPS वापस लाएँ",
   gpsLost: "GPS नहीं मिल रहा। दिखाया गया स्थान पुराना है।", offline: "कनेक्शन टूट गया। स्क्रीन का रास्ता पुराना हो सकता है।",
   noRoute: "कोई वैध रास्ता नहीं है। पुराने रास्ते पर न चलें। अपने विवेक से काम लें या कंट्रोल से संपर्क करें।",
-  routeChanged: "रास्ता बदल गया है। नया रास्ता स्क्रीन पर है।",
+  routeChanged: "नया रास्ता। वह स्क्रीन पर है।",
   tripGone: "यह यात्रा अब सर्वर पर नहीं है। इसके रास्ते पर न चलें। नई यात्रा शुरू करें।",
   withdrawn: "GPS नहीं मिल रहा और आगे का रास्ता बंद है। GPS आने तक रास्ता हटा दिया गया है। उस पर न चलें।",
   warning: "आपके रास्ते पर अपुष्ट सूचना", partialAhead: "आगे सड़क का कुछ हिस्सा बंद है",
@@ -69,10 +76,34 @@ const hi: typeof en = {
   failed: "नहीं भेजा गया", language: "भाषा", theme: "स्क्रीन", day: "दिन", night: "रात", auto: "डिवाइस जैसा",
   voice: "आवाज़", on: "चालू", off: "बंद", simSpeed: "सिम्युलेटर गति", noHindi: "इस डिवाइस पर हिंदी आवाज़ नहीं है।",
   review: "हिंदी पाठ और आवाज़ की अभी किसी व्यक्ति ने जाँच नहीं की है।", tripInfo: "पूरी या खत्म यात्रा में आपके स्थान का रिकॉर्ड नहीं रखा जाता।",
+  // NEW, NOT YET CHECKED BY A PERSON: see docs/hindi_review.md
+  menu: "मेनू", close: "बंद करें", endQuestion: "यह यात्रा खत्म करें? रास्ता बताना बंद हो जाएगा।", endYes: "हाँ, यात्रा खत्म करें",
+  keepDriving: "चलते रहें", demo: "अभ्यास के बटन", overview: "पूरा रास्ता", follow: "वाहन के साथ", arrive: "पहुँचने का समय",
+  then: "फिर", estimateShort: "अनुमान, जाँचा नहीं गया", hospitals: "अस्पताल", clinics: "क्लिनिक और स्वास्थ्य केंद्र",
+  straight: "सीधी रेखा में {d}", about: "लगभग {t}", closedMark: "बंद",
+  closedAhead: "आगे {road} बंद है।", aRoad: "एक सड़क", isLocked: "{road} बंद है।",
+  newRoute: "नया रास्ता, लगभग {d}।", newRouteSame: "नया रास्ता, समय लगभग उतना ही।", newRouteOnly: "नया रास्ता।",
+  lockedPreview: "कोई पक्का रास्ता नहीं: गेट बंद है। कंट्रोल से संपर्क करें।",
 };
 
 export const TEXT: Record<Lang, typeof en> = { en, hi };
 export type Words = typeof en;
+
+const SIDES: Record<string, string> = { north: "उत्तर", "north-east": "उत्तर-पूर्व", east: "पूर्व", "south-east": "दक्षिण-पूर्व",
+  south: "दक्षिण", "south-west": "दक्षिण-पश्चिम", west: "पश्चिम", "north-west": "उत्तर-पश्चिम" };
+
+/** A gate's label as the server words it, in the driver's language. Place and road names stay as mapped. */
+export function gateText(label: string, lang: Lang) {
+  if (lang !== "hi") return label;
+  const parts = label.match(/^(.*?) on (.*?)(?:, near (.*?)(?: \((\d+) m ([a-z-]+) of it\))?|, no named place within (\d+) m)?$/);
+  if (!parts) return label;
+  const [, name, road, place, metres, side, none] = parts;
+  const gate = name.replace(/^Gate(?= \(|$)/, "गेट");
+  const where = `${road === "an unnamed road" ? TEXT.hi.unnamed : road} पर ${gate}`;
+  if (none) return `${where}, ${none} m के भीतर कोई नामित जगह नहीं`;
+  if (!place) return where;
+  return `${where}, ${place} के पास${metres ? ` (वहाँ से ${metres} m ${SIDES[side] ?? side})` : ""}`;
+}
 
 declare global {
   interface Window { __spoken: string[] }

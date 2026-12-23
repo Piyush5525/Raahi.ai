@@ -63,3 +63,20 @@ Each is reversible. Newest at the bottom.
     you start; it has no call that signals anything, and a test fails if this code gains a
     call that signals or kills another program. `start.py` still stops the server it runs when you press Ctrl+C in its
     own window.
+39. (Design 1) The "Turn left onto Rajesh Pilot Marg" instruction was checked against the map and is right on both
+    routes: both leave Rajesh Pilot Lane there and split 133 m later. A browser test pins it.
+40. (Design 1) **FOR YOU TO CHECK: test steps and expected words changed because you asked for new controls.**
+    No scenario was removed. The new-route sentence changed, so tests that listened for "Route changed" now listen for
+    "New route". End trip goes through the menu and its confirmation; simulate buttons through "Demo controls";
+    the closure confirmation is in the right panel; gates are in their own tab; AIIMS Emergency is found by search;
+    preferences are changed before driving (they are hidden while moving).
+41. (Design 1) "Moving" means the navigation and report screens: preferences are hidden on both.
+42. (Design 1) The reason and time of a new route are worked out only for display, from the route last saved: a
+    closed road or a locked gate on it, and the difference in estimated time. Otherwise neither is stated.
+43. (Design 1) Home takes the 8 hospitals and 8 clinics nearest in a straight line, gives them road distance and
+    estimated time, and orders them by road distance. "Clinic" is judged from the name only (ASSUMPTION).
+44. (Design 1) "Reopen" on a partly blocked road records "open": there is no closure to lift. Closure rules unchanged.
+45. (Design 1) Bridges are drawn like other roads, so no legend is needed. Names on the map use the device's fonts.
+    Hospitals named on the map: AIIMS, Safdarjung and trauma centres with short names (ASSUMPTION).
+46. (Design 1) The map credit is shortened to "© OpenStreetMap · Delhi Transport Stack" so it fits one line.
+

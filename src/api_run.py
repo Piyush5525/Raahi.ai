@@ -17,6 +17,9 @@ from fastapi import Depends
 from fastapi.staticfiles import StaticFiles
 
 import bus_recorder
+from shapely.geometry import LineString, MultiLineString, mapping
+from shapely.ops import linemerge
+
 from api_app import create_app
 from api_service import Environment, Service
 from api_store import Store
@@ -64,6 +67,11 @@ class PilotEnvironment(Environment):
     def hospitals(self):
         return self._hospitals
 
+    def places(self):
+        if not hasattr(self, "_places"):
+            self._places = self.pilot.landmarks()
+        return self._places
+
     def refresh(self, now):
         if (now - self.speeds_at).total_seconds() >= SPEED_REFRESH_S:
             router = self.engine.router
@@ -73,17 +81,19 @@ class PilotEnvironment(Environment):
 
     def roads(self):
         """Every road segment once, as GeoJSON, for the screens to draw."""
-        features, seen = [], set()
+        groups, seen = {}, set()
         for edge, points in zip(self.pilot.network.edges, self.pilot.lonlat):
             mark = frozenset(points)
             if mark in seen:
                 continue
             seen.add(mark)
-            features.append({"type": "Feature",
-                             "properties": {"kind": edge.highway.removesuffix("_link"), "name": edge.name,
-                                            "raised": bool(edge.level)},
-                             "geometry": {"type": "LineString",
-                                          "coordinates": [[round(x, 6), round(y, 6)] for x, y in points]}})
+            key = (edge.highway.removesuffix("_link"), edge.name, bool(edge.level))
+            groups.setdefault(key, []).append(LineString([(round(x, 6), round(y, 6)) for x, y in points]))
+        features = []
+        for (kind, name, raised), lines in groups.items():  # joined up, so that a name has room to be written along it
+            joined = linemerge(lines) if name else MultiLineString(lines)
+            features.append({"type": "Feature", "properties": {"kind": kind, "name": name, "raised": raised},
+                             "geometry": mapping(joined)})
         return {"type": "FeatureCollection", "features": features}
 
 

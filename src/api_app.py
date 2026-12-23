@@ -200,8 +200,12 @@ def create_app(service, extra=None):
         return service.mark_gate(*who, gate_id, body.state, body.reason, body.expected_version)
 
     @app.get("/hospitals")
-    def hospitals(who=Depends(user)):
-        return service.hospitals()
+    def hospitals(who=Depends(user), lat: float | None = None, lon: float | None = None):
+        return service.hospitals(None if lat is None or lon is None else (lat, lon))
+
+    @app.get("/ops/trips")
+    def ambulances(who=Depends(user)):
+        return service.ambulances(who[1])
 
     if extra:
         extra(app, user)

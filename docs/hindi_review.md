@@ -1,0 +1,41 @@
+# Hindi waiting for a human review
+
+**None of the Hindi in this app has been checked by a person.** A fluent speaker should check it before real use.
+These strings are new or changed in design round 1. `{road}`, `{d}` and `{t}` are filled in by the app; place and
+road names stay as OpenStreetMap has them.
+
+| key | English | Hindi |
+|---|---|---|
+| `routeChanged` | New route. It is on your screen. | नया रास्ता। वह स्क्रीन पर है। |
+| `menu` | Menu | मेनू |
+| `close` | Close | बंद करें |
+| `endQuestion` | End this trip? Guidance will stop. | यह यात्रा खत्म करें? रास्ता बताना बंद हो जाएगा। |
+| `endYes` | Yes, end trip | हाँ, यात्रा खत्म करें |
+| `keepDriving` | Keep driving | चलते रहें |
+| `demo` | Demo controls | अभ्यास के बटन |
+| `overview` | Overview | पूरा रास्ता |
+| `follow` | Follow | वाहन के साथ |
+| `arrive` | Arrival | पहुँचने का समय |
+| `then` | Then | फिर |
+| `estimateShort` | Estimate, not validated | अनुमान, जाँचा नहीं गया |
+| `hospitals` | Hospitals | अस्पताल |
+| `clinics` | Clinics and health centres | क्लिनिक और स्वास्थ्य केंद्र |
+| `straight` | {d} in a straight line | सीधी रेखा में {d} |
+| `about` | about {t} | लगभग {t} |
+| `closedMark` | Closed | बंद |
+| `closedAhead` | {road} closed ahead. | आगे {road} बंद है। |
+| `aRoad` | A road | एक सड़क |
+| `isLocked` | {road} is locked. | {road} बंद है। |
+| `newRoute` | New route, about {d}. | नया रास्ता, लगभग {d}। |
+| `newRouteSame` | New route, about the same time. | नया रास्ता, समय लगभग उतना ही। |
+| `newRouteOnly` | New route. | नया रास्ता। |
+| `lockedPreview` | No confirmed route: locked gate. Contact control. | कोई पक्का रास्ता नहीं: गेट बंद है। कंट्रोल से संपर्क करें। |
+
+Gate labels (`gateText` in [i18n.ts](../web/src/drive/i18n.ts)):
+
+| English | Hindi |
+|---|---|
+| Gate on <road>, near <place> | <road> पर गेट, <place> के पास |
+| (110 m south-east of it) | (वहाँ से 110 m दक्षिण-पूर्व) |
+| Gate on an unnamed road | बिना नाम की सड़क पर गेट |
+| no named place within 300 m | 300 m के भीतर कोई नामित जगह नहीं |

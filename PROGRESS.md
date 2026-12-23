@@ -145,3 +145,18 @@ Pass checks:
 
 **PASSED.** 315 unit tests; 28 browser scenarios three times in a row (28, 28, 28). 500 trips: 140 of 497 routes pass a
 gate, 3 trips without a route. Review found and fixed: no new alert when a gate was opened and later locked again.
+
+## Design round 1 (driver and operator screens)
+
+Plan: check the turn instruction; follow-the-vehicle navigation that fits 390 x 844; say why a route changed; nearest
+hospitals; equal status buttons, closure confirmation in the panel with the exact section; ambulances, filters and a
+Gates tab; road names; Hindi gate wording; before and after pictures in results/review/round1/. Routing, closure and
+permission rules are not changed; the recorder is not touched.
+
+Pass checks:
+- [x] tests/test_design.py and browser scenarios 28-32 (end-trip confirmation, reason, section, equal buttons) pass
+- [x] all earlier tests pass (changed steps and words: DECISIONS 40)
+- [x] browser set passes 3 times in a row
+- [x] every screen looked at, at 390 x 844, 360 x 640 and 1366 x 768, day, night and Hindi
+- [x] review of the full diff finds nothing serious
+
