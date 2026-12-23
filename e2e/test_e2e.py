@@ -19,6 +19,7 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
+import isolate  # noqa: E402
 from api_run import PilotEnvironment, web_app  # noqa: E402
 from api_service import Service  # noqa: E402
 from api_store import Store  # noqa: E402
@@ -98,7 +99,8 @@ def env():
 
 @pytest.fixture(scope="session")
 def browser():
-    with sync_playwright() as p:
+    # Playwright and Edge get a console of their own: nothing they send can reach this or another terminal
+    with isolate.children(), sync_playwright() as p:
         b = p.chromium.launch(channel="msedge", args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"])
         yield b
         b.close()
@@ -817,3 +819,107 @@ def test_25_trip_survives_a_server_restart(demo):
     assert (spoken(page, "Route changed"), spoken(page, "Unconfirmed report")) == said
     expect(page.locator(".phone")).to_have_attribute("data-screen", "nav")
     demo.shot(page, "25_after_restart")
+
+
+# ---- fix round 2: locked gates, and the review screenshots --------------------
+
+def test_26_locked_gate_is_not_guided_through_and_the_operator_is_alerted(demo):
+    # there is no way from the south to this hospital without one particular gate
+    hospital = "Lajpat Nagar Colony Hospital"
+    page = demo.driver(start="south", hospital=hospital, go=False)
+    gate = demo.trip()["gates"][0]["id"]
+    page.get_by_role("button", name="Cancel").click()
+    assert demo.api("operator").post(f"/gates/{gate}/status", json={
+        "state": "locked", "reason": "SIMULATED: guard says locked", "expected_version": 0}).status_code == 200
+    ops = demo.operator()
+    expect(ops.get_by_test_id("gate-alert")).to_have_count(0)     # nobody has been left without a route yet
+    page.select_option("select[name=start]", "south")
+    page.fill("input[name=search]", hospital)
+    page.get_by_role("button", name=hospital, exact=True).click()
+    expect(page.get_by_test_id("alert-no_route")).to_contain_text("No confirmed route: locked gate")
+    expect(page.get_by_test_id("alert-no_route")).to_contain_text("near")
+    expect(page.locator(".dot.gate")).to_have_count(1)
+    expect(page.get_by_role("button", name="Start navigation")).to_be_disabled()
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('locked gate'))")
+    assert demo.trip()["route"] is None and readable(page) == []
+    demo.shot(page, "26_locked_gate_driver")
+    keep(page, "12_locked_gate_driver")
+    expect(ops.get_by_test_id("gate-alert")).to_contain_text("locked gate")
+    card = ops.locator(f"[data-gate='{gate}']")
+    expect(card).to_contain_text("had no confirmed route")
+    assert readable(ops) == []
+    demo.shot(ops, "26_locked_gate_operator")
+    keep(ops, "13_locked_gate_operator")
+    card.get_by_role("button", name="Mark open").click()
+    ops.locator("dialog textarea").fill("SIMULATED: guard opened it")
+    ops.locator("dialog").get_by_role("button", name="Publish").click()
+    expect(ops.get_by_test_id("gate-alert")).to_have_count(0)
+    expect(page.get_by_test_id("alert-no_route")).to_have_count(0)
+    expect(page.get_by_role("button", name="Start navigation")).to_be_enabled()
+
+
+REVIEW = ROOT / "results" / "review"
+
+
+def keep(page, name):
+    """A screenshot for a person to look at. Taken only after signing in: no password is ever on screen."""
+    expect(page.locator("input[type=password]")).to_have_count(0)
+    if page.locator(".map").count():
+        expect(page.locator(".map[data-ready=true]").first).to_be_attached()
+    page.wait_for_timeout(900)
+    REVIEW.mkdir(parents=True, exist_ok=True)
+    page.screenshot(path=str(REVIEW / f"{name}.png"), full_page=True)
+
+
+def test_27_review_screenshots(demo):
+    # taller than the page ever gets: a resize during capture pictures the map half drawn
+    page = demo.page("/drive/", "driver", (390, 1200), '{"speed":1,"theme":"day"}')
+    expect(page.get_by_role("button", name="AIIMS Emergency", exact=True)).to_be_enabled()
+    keep(page, "01_driver_home")
+    page.get_by_role("button", name="AIIMS Emergency", exact=True).click()
+    expect(page.get_by_test_id("distance")).to_be_visible()
+    keep(page, "02_route_preview")
+    page.get_by_role("button", name="Start navigation").click()
+    expect(page.get_by_test_id("turn")).to_be_visible()
+    keep(page, "03_navigation")
+    demo.report(*demo.route_point(0.5))
+    expect(page.get_by_test_id("alert-warning")).to_be_visible()
+    keep(page, "04_warning")
+    ops = demo.operator()
+    expect(ops.get_by_test_id("card")).to_be_visible()
+    keep(ops, "09_dashboard_queue")
+    ops.get_by_test_id("card").click()
+    expect(ops.get_by_test_id("evidence")).to_contain_text("Linked reports")
+    keep(ops, "10_dashboard_evidence")
+    ops.get_by_role("button", name="Closed", exact=True).click()
+    ops.locator("dialog textarea").fill("SIMULATED: police confirmed")
+    keep(ops, "11_closure_confirmation")
+    ops.locator("dialog").get_by_role("button", name="Publish").click()
+    version(page, 2)
+    expect(page.get_by_test_id("alert-route_changed")).to_be_visible()
+    keep(page, "05_new_route")
+    page.get_by_role("button", name="Preferences").click()
+    page.select_option("select[name=lang]", "hi")
+    page.get_by_role("button", name="वापस").click()
+    expect(page.get_by_test_id("turn")).to_be_visible()
+    keep(page, "07_hindi")
+    page.get_by_role("button", name="सेटिंग").click()
+    page.select_option("select[name=lang]", "en")
+    page.select_option("select[name=theme]", "night")
+    page.get_by_role("button", name="Back").click()
+    expect(page.get_by_test_id("turn")).to_be_visible()
+    keep(page, "08_night_mode")
+    page.get_by_role("button", name="Preferences").click()
+    page.select_option("select[name=theme]", "day")
+    page.get_by_role("button", name="Back").click()
+    goal = next(iter(demo.service.trips.values()))["trip"].goal
+    net = demo.env.engine.router.net
+    for i in net.into[goal]:                                  # close every way into the destination
+        edge = net.edges[i]
+        middle = edge.line.interpolate(edge.length / 2)
+        lat, lon = demo.env.latlon(middle.x, middle.y)
+        found = demo.report(lat, lon, "unknown", road_id=f"{edge.u}-{edge.v}")["incident_id"]
+        if demo.api("operator").get(f"/incidents/{found}").json()["road_state"] != "closed":
+            assert demo.status(found, "close").status_code == 200
+    expect(page.get_by_test_id("alert-no_route")).to_be_visible()
+    keep(page, "06_no_route")

@@ -21,6 +21,7 @@ CFG = yaml.safe_load((ROOT / "config" / "route.yaml").read_text(encoding="utf-8"
 ETA_LABEL = "estimate, not validated for ambulances"
 CLOSED, PARTIAL, WARNING, CLEAR = "closed", "partial", "warning", "clear"
 NO_ROUTE = "no legal route: do not proceed on guidance, use crew judgement or call control"
+LOCKED_GATE = "no confirmed route: locked gate. " + NO_ROUTE
 NOT_SUPPORTED = "not supported: outside the pilot area or too far from a mapped road"
 
 
@@ -52,6 +53,7 @@ class Gate:
     restricted: bool = False
     locked_tag: bool = False  # OpenStreetMap says locked=yes
     road: str = ""
+    label: str = ""  # how people are told which gate
 
 
 class Board:
@@ -219,6 +221,11 @@ class Engine:
             self._enclosed[restricted_only] = out
         return self._enclosed[restricted_only]
 
+    def locked(self, gate_id):
+        """An operator said so, or OpenStreetMap does and no operator has marked it open."""
+        mark = self.marks.get(gate_id)
+        return mark == "locked" or (mark != "open" and self.gates[gate_id].locked_tag)
+
     def _closed_gates(self, ends):
         """(gates that must not be passed, gates better avoided) for a trip between these nodes."""
         inside = lambda behind: set().union(*(behind.get(n, set()) for n in ends))
@@ -226,7 +233,7 @@ class Engine:
         barred, avoid = set(), set()
         for gate_id, g in self.gates.items():
             mark = self.marks.get(gate_id)
-            if mark == "locked" or (mark != "open" and g.restricted and gate_id not in private_ok):
+            if self.locked(gate_id) or (mark != "open" and g.restricted and gate_id not in private_ok):
                 barred.add(gate_id)
             elif mark != "open" and gate_id not in plain_ok:
                 avoid.add(gate_id)
@@ -306,7 +313,8 @@ class Engine:
         starts = self._starts(origin, on, costs, state, barred)
         found = self.router.search(starts, goal, costs, use_heuristic) if starts else None
         if found is None:
-            return Plan(False, NO_ROUTE)
+            blocking = self._locked_in_the_way(goal, origin, on, state, barred)
+            return Plan(False, LOCKED_GATE, gates=blocking) if blocking else Plan(False, NO_ROUTE)
         here = set(self.gates_ahead([on[0]], offset)) if on else set()  # on this road: cannot be avoided
         passes, tried = set(self.gates_ahead(found[1], offset)), None
         unmarked = {g for g in self.gates if self.marks.get(g) != "open"} - barred
@@ -325,6 +333,19 @@ class Engine:
         if alternatives:
             plan.alternatives = self._alternatives(starts, goal, costs, state, plan)
         return plan
+
+    def _locked_in_the_way(self, goal, origin, on, state, barred):
+        """The locked gates a route would have to pass, as few as possible; none if locks are not what stops it."""
+        locked = {g for g in barred if self.locked(g)}
+        if not locked:
+            return []
+        others = barred - locked
+        costs = {i: c + 1e6 * any(g.gate_id in locked for g in self.gates_on.get(i, ()))
+                 for i, c in self.costs(state).items()
+                 if not any(g.gate_id in others for g in self.gates_on.get(i, ()))}
+        starts = self._starts(origin, on, costs, state, others)
+        found = self.router.search(starts, goal, costs) if starts else None
+        return [g for g in self.gates_ahead(found[1], on[1] if on else 0.0) if g in locked] if found else []
 
     def _alternatives(self, starts, goal, costs, state, best):
         rules, net = self.cfg["alternatives"], self.router.net
@@ -385,8 +406,7 @@ class Engine:
 
     def gate_warning(self, g):
         kind = "a gate tagged private or no access" if g.restricted else "a mapped gate"
-        locked = "tagged locked" if g.locked_tag else "may be locked"
-        return f"passes {kind} on {g.road or 'an unnamed road'} ({locked})"
+        return f"passes {kind} on {g.road or 'an unnamed road'} (may be locked)"
 
     def describe(self, path, offset, state):
         eta, low, high, metres = self.time_of(path, offset, state)
@@ -427,6 +447,7 @@ class Trip:
         self.auto_detour, self.offer, self.offers, self.rejected = auto_detour, None, 0, []
         self.driven, self.offset, self.route, self.at = [], 0.0, None, 0  # at: place of the current edge in route
         self.held, self.message = False, ""  # held: no route until the vehicle is placed on a road again
+        self.locked_by = []  # gate ids, when a locked gate is why there is no route
         self.origin, self.goal = engine.snap(origin_xy), engine.snap(goal_xy)
         if self.origin is None or self.goal is None:
             self.message = NOT_SUPPORTED
@@ -438,6 +459,7 @@ class Trip:
         self.version += 1
         self.offered, self.offer = 0, None
         self.route = plan if plan.ok and plan.path else None
+        self.locked_by = [] if plan.ok else list(plan.gates)
         self.at = 0
         self.message = f"route version {self.version}" if self.route else plan.message
 
@@ -455,7 +477,7 @@ class Trip:
         """Everything needed to carry on after a restart, as plain JSON types."""
         kept = lambda plan: None if plan is None else {"path": plan.path, "offset": plan.start_offset}
         return {**{k: getattr(self, k) for k in ("version", "gps_ok", "offered", "auto_detour", "offers", "driven",
-                                                 "offset", "at", "origin", "goal", "message", "held")},
+                                                 "offset", "at", "origin", "goal", "message", "held", "locked_by")},
                 "rejected": [sorted(r) for r in self.rejected], "route": kept(self.route),
                 "offer": None if not self.offer else {"id": self.offer["id"], "saving_s": self.offer["saving_s"],
                                                       **kept(self.offer["plan"])}}
@@ -468,6 +490,7 @@ class Trip:
         for k in ("version", "gps_ok", "offered", "auto_detour", "offers", "driven", "offset", "at", "origin",
                   "goal", "message", "held"):
             setattr(trip, k, data[k])
+        trip.locked_by = data.get("locked_by", [])
         trip.rejected = [set(r) for r in data["rejected"]]
         state = engine.board.state()
         again = lambda kept: engine.describe(kept["path"], kept["offset"], state)
@@ -554,7 +577,7 @@ class Trip:
         if self.route is None:
             if self.gps_ok:
                 plan = self._replan()
-                if plan.ok:
+                if plan.ok or plan.gates != self.locked_by:  # a way has opened, or the reason for none has changed
                     self._announce(plan)
             return
         path, offset = self.ahead()
@@ -562,7 +585,7 @@ class Trip:
         self.route.alternatives = [a for a in self.route.alternatives if not closed & set(a.path)]
         if self.engine.blocked(path, offset, state, [self.origin, self.goal], bool(self.driven)):
             if not self.gps_ok:  # where the ambulance is now is unknown: withdraw rather than guess
-                self._announce(type(self.route)(False, "position unknown and a closure is on the route: route "
+                self._announce(type(self.route)(False, "position unknown and the route ahead is blocked: route "
                                                        "withdrawn until GPS returns"))
             else:
                 self._announce(self._replan())

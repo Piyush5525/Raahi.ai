@@ -22,14 +22,25 @@ def stale():
     return not built.exists() or max(p.stat().st_mtime for p in sources) > built.stat().st_mtime
 
 
+def run_apart(command):
+    """Run a build step on a console of its own and show what it said."""
+    sys.path.insert(0, str(ROOT / "src"))
+    import isolate
+
+    with isolate.children():
+        done = subprocess.run(command, cwd=WEB, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    print(done.stdout + done.stderr, flush=True)
+    done.check_returncode()
+
+
 def main():
     npm = shutil.which("npm")
     if stale():
         if not npm:
             sys.exit("npm was not found: install Node.js, then run this again")
         if not (WEB / "node_modules").exists():
-            subprocess.run([npm, "ci"], cwd=WEB, check=True)
-        subprocess.run([npm, "run", "build"], cwd=WEB, check=True)
+            run_apart([npm, "ci"])
+        run_apart([npm, "run", "build"])
     sys.path.insert(0, str(ROOT / "src"))
     import api_run
 

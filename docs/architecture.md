@@ -34,7 +34,9 @@ One Python process on 127.0.0.1 serves the API and the two built web screens.
 
 - A verified closure or a banned turn is never used, in that direction. Only "reopen" lifts a closure.
 - A mapped gate is not treated as open: private ones only for trips that start or end inside, others avoided when
-  that costs at most 3 minutes (ASSUMPTION), and a gate an operator marked locked is never passed.
+  that costs at most 3 minutes (ASSUMPTION), and a locked gate (map tag or operator mark) is never passed unless an
+  operator marks it open, with a reason and an audit record. A trip that could only get through one is told
+  "no confirmed route: locked gate", shown the gate, and the operator is alerted.
 - A vehicle moving against its route, over several positions, gets a route for the way it is really going, or none.
 - Unverified reports never reroute.
 - Missing data never means a road is open.

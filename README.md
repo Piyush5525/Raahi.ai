@@ -168,10 +168,13 @@ Rules only, in memory: no database, no API, no trained model. Plain Python recor
 
 ```powershell
 .\.venv\Scripts\python.exe src\roads.py                      # road map -> results/eta/
-.\.venv\Scripts\python.exe src\bus_recorder.py start          # runs in this window; Ctrl+C or `stop` ends it
+.\.venv\Scripts\python.exe src\bus_recorder.py start          # runs in this window; Ctrl+C twice, or `stop`
 .\.venv\Scripts\python.exe src\bus_recorder.py status
 .\.venv\Scripts\python.exe src\bus_recorder.py stop           # from another window
 ```
+
+One Ctrl+C is ignored; press it again within 5 seconds to stop. A recorder started before this change still
+stops on the first one.
 
 - **Road map data (c) [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL.**
   [Report](results/eta/roads_report.md) and [preview](results/eta/roads_preview.png). Most roads have no speed limit
@@ -201,7 +204,7 @@ At the end of the day, after the recorder has passed the hours you want:
 Plain Python, on the same 5 km map. **ETAs are estimates, not validated for ambulances.**
 
 ```powershell
-.\.venv\Scripts\python.exe src\route_map.py fetch        # once: turn restrictions and hospitals from OpenStreetMap
+.\.venv\Scripts\python.exe src\route_map.py fetch        # once: restrictions, hospitals, place names (OpenStreetMap)
 .\.venv\Scripts\python.exe src\route_demo.py             # SIMULATED trip -> results/route/demo.html
 .\.venv\Scripts\python.exe src\route_bench.py            # A* vs Dijkstra, timings, speed sources
 .\.venv\Scripts\python.exe tests\test_route.py           # expected-vs-actual scenario table

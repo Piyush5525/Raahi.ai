@@ -22,7 +22,10 @@ This is a local demo, not a product. It has not been tested with ambulances, dri
 - 5 km around AIIMS only. Outside it: "not supported".
 - No U-turns except at dead ends, so a closure on the road being driven can mean "no legal route".
 - Many routes still pass a gate ([numbers](../results/route/bench_report.md)), mostly because no gate-free way exists.
-  A gate is only known to be locked if an operator says so. Gate tags come from OpenStreetMap.
+  A gate counts as locked if OpenStreetMap tags it `locked=yes` or an operator marks it locked. The tag can be old or
+  wrong in either direction, and an untagged gate can be locked. A locked gate blocks until it is marked open.
+- A gate's label names the road and the nearest mapped place; a shop or building name may mean little to a driver.
+  The names are as OpenStreetMap has them, in English or the local script.
 - Wrong way is judged from positions only, after at least 12 of them, and not below about 2 m/s. With very noisy GPS a
   standing vehicle can still be judged wrong ([SIMULATED noise](../results/app/wrong_way_report.md)).
 - OpenStreetMap may be wrong or out of date.

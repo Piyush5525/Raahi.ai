@@ -47,3 +47,19 @@ Each is reversible. Newest at the bottom.
 32. (Fix 1) The browser test helper now types the hospital name into the search box before choosing it. One new test
     written this round had the wrong road lengths and passed before its fix; it was corrected and then failed as it
     should. No earlier test or expected result changed.
+33. (Fix 2) By the user: a gate tagged `locked=yes` is blocked, also for trips that start or end behind it, until an
+    operator or authority marks it open. An operator's "open" overrides the tag.
+34. (Fix 2) **FOR YOU TO CHECK: one expected result changed.** `test_a_gate_tagged_locked_says_so` (fix round 1)
+    expected a route through a tagged-locked gate with a warning. That contradicts decision 33, so it is now
+    `test_a_gate_tagged_locked_is_blocked_until_marked_open`.
+35. (Fix 2) The operator alert stays until someone marks that gate (open or locked).
+36. (Fix 2) Gate labels: the gate's own name if mapped, else "Gate on <road>, near <place>" (named place within
+    150 m, else a named road within 300 m, else it says there is none). Equal labels get a distance and direction.
+    All names come from OpenStreetMap; place names needed one more download (`data/route/landmarks.json`).
+37. (Fix 2) Ctrl+C: the first is ignored, a second within 5 s stops. `stop` is unchanged. Tested by calling the handler,
+    not by sending a signal or pressing keys.
+38. (Fix 2) The test browser and the build started by `start.py` run in consoles of their own
+    (`src/isolate.py`), so their console events cannot reach other windows. The demo server runs inside the program
+    you start; it has no call that signals anything, and a test fails if this code gains a
+    call that signals or kills another program. `start.py` still stops the server it runs when you press Ctrl+C in its
+    own window.

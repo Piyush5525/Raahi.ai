@@ -131,3 +131,17 @@ Pass checks:
 **PASSED.** 294 unit tests; 26 browser scenarios three times in a row (26, 26, 26); 500-trip benchmark with 0 rule
 breaks and 0 A* mismatches. Review found and fixed: a gated way in taken although a gate-free one existed; passed
 gates still shown; wrong way judged against the road direction at the furthest point, not the current one.
+
+## Fix round 2 (locked gates, labels, Ctrl+C, signals, screenshots)
+
+Plan: tagged `locked=yes` blocks until marked open; "no confirmed route: locked gate" with the gate shown and an operator
+alert; labels from mapped names; one Ctrl+C ignored; children in their own consoles; screenshots in `results/review/`.
+
+Pass checks:
+- [x] tests/test_fixround2.py (written before the code) passes; earlier tests pass (one changed, DECISIONS 34)
+- [x] 500 trips: gated routes, trips without a route, added time; every hospital reachability checked
+- [x] browser set passes 3 times in a row; screenshots looked at
+- [x] review of the full diff finds nothing serious
+
+**PASSED.** 315 unit tests; 28 browser scenarios three times in a row (28, 28, 28). 500 trips: 140 of 497 routes pass a
+gate, 3 trips without a route. Review found and fixed: no new alert when a gate was opened and later locked again.

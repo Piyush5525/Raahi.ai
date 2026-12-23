@@ -63,9 +63,13 @@ def test_the_gate_is_used_with_a_warning_when_gate_free_adds_too_much():
     assert w.name(plan.path) == "direct" and len(gate_words(plan)) == 1 and plan.gates == ["gate-BC"]
 
 
-def test_a_gate_tagged_locked_says_so():
+def test_a_gate_tagged_locked_is_blocked_until_marked_open():
+    # changed in fix round 2 on the user's instruction: before, it was passed with a "tagged locked" note
     w = gated(("BC", {"locked_tag": True}), max_added=0)
-    assert "tagged locked" in gate_words(w.trip().route)[0]
+    assert w.name(w.trip().route.path) == "north"
+    w = gated(("BC", {"locked_tag": True}), max_added=0, marks={"gate-BC": "open"})
+    plan = w.trip().route
+    assert w.name(plan.path) == "direct" and gate_words(plan) == [] and plan.gates == []
 
 
 def test_a_private_gate_is_never_a_short_cut():

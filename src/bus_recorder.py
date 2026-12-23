@@ -1,6 +1,6 @@
 """Record Delhi bus positions near AIIMS from the official GTFS-RT feed. Runs in this window, not as a service.
 
-    python src/bus_recorder.py start [--minutes 10]   # Ctrl+C or `stop` from another window ends it
+    python src/bus_recorder.py start [--minutes 10]   # Ctrl+C twice, or `stop` from another window, ends it
     python src/bus_recorder.py stop
     python src/bus_recorder.py status
     python src/bus_recorder.py test-request           # ONE request; prints counts and fields, saves nothing
@@ -16,6 +16,7 @@ import math
 import os
 import secrets
 import shutil
+import signal
 import sys
 import time
 from datetime import datetime, timezone
@@ -29,6 +30,7 @@ from google.transit import gtfs_realtime_pb2
 
 ROOT = Path(__file__).resolve().parent.parent
 ENV, LIVE = ROOT / ".env", ROOT / "data" / "delhi_bus" / "live"
+CONFIRM_S = 5  # a second Ctrl+C within this many seconds stops the recorder
 KEY_NAME, SALT_NAME = "DELHI_GTFS_RT_KEY", "BUS_ID_SALT"
 SCHEMA = pa.schema([("bus", pa.string()), ("route_id", pa.string()), ("trip_id", pa.string()),
                     ("lat", pa.float64()), ("lon", pa.float64()), ("speed_mps", pa.float32()),
@@ -204,6 +206,19 @@ class Recorder:
         self.stop_path.unlink(missing_ok=True)
         start, failures, reason = self.now(), 0, ""
         self.log("start")
+        pressed = [-math.inf]
+
+        def interrupted(signum, frame):  # one Ctrl+C is often meant for something else, such as copying text
+            if self.now() - pressed[0] <= CONFIRM_S:
+                raise KeyboardInterrupt
+            pressed[0] = self.now()
+            self.log("one Ctrl+C ignored")
+            print(f"press Ctrl+C again within {CONFIRM_S} seconds to stop", flush=True)
+
+        try:
+            previous = signal.signal(signal.SIGINT, interrupted)
+        except ValueError:  # not the main thread: Ctrl+C is not ours to handle
+            previous = None
         try:
             while not reason:
                 if self.free_gb(self.folder) < self.config["min_free_gb"]:
@@ -235,6 +250,9 @@ class Recorder:
                         self.sleep(min(1.0, due - self.now()))
         except KeyboardInterrupt:
             reason = "Ctrl+C"
+        finally:
+            if previous is not None:
+                signal.signal(signal.SIGINT, previous)
         self.stop_path.unlink(missing_ok=True)
         self.log("stop", reason=reason)
         self.write_state(False, reason)

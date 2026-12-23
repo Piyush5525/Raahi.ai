@@ -5,6 +5,8 @@
 import random
 import time
 
+from dataclasses import replace
+
 import numpy as np
 
 from route_engine import CLOSED, Update
@@ -30,6 +32,9 @@ def gate_section(pilot, engine, pairs):
     before = [engine.route(b, origin=a, alternatives=False) for a, b in pairs]
     engine.set_gates(pilot.gate_list)
     after = [engine.route(b, origin=a, alternatives=False) for a, b in pairs]
+    engine.set_gates([replace(g, locked_tag=False) for g in pilot.gate_list])  # fix round 1: the tag not used
+    last = [engine.route(b, origin=a, alternatives=False) for a, b in pairs]
+    engine.set_gates(pilot.gate_list)
     both = [(pair, x, y) for pair, x, y in zip(pairs, before, after) if x.ok and y.ok]
     gated_before = [x for x in before if x.ok and through(x)]
     cleared = sum(not through(y) for _, x, y in both if through(x))
@@ -38,6 +43,11 @@ def gate_section(pilot, engine, pairs):
     for (a, b), x, y in both:
         allowed = set().union(*(engine._behind(True).get(n, set()) for n in (a, b)))
         misused += bool(through(y) & private - allowed)
+    seconds = lambda values: "none" if not values else (f"median {np.median(values):.0f} s, 95th percentile "
+                                                        f"{np.quantile(values, .95):.0f} s, largest {max(values):.0f} s")
+    newly = [y.eta_s - x.eta_s for x, y in zip(last, after) if x.ok and y.ok and y.path != x.path]
+    lost = [y for x, y in zip(last, after) if x.ok and not y.ok]
+    gated = lambda plans: sum(p.ok and bool(through(p)) for p in plans)
     limit = engine.cfg["gates"]["max_added_s"]
     engine.marks = {g.gate_id: "locked" for g in pilot.gate_list}
     none_free = slower = 0
@@ -47,9 +57,15 @@ def gate_section(pilot, engine, pairs):
             none_free += not free.ok
             slower += free.ok and free.eta_s - y.eta_s > limit
     engine.marks = {}
-    spread = "none" if not added else (f"median {np.median(added):.0f} s, 95th percentile "
-                                       f"{np.quantile(added, .95):.0f} s, largest {max(added):.0f} s")
+    spread = seconds(added)
     return ["## Gates", "",
+            "| | gates treated as open | tag locked=yes ignored | tag locked=yes blocked (now) |", "|---|---|---|---|",
+            f"| trips with a route | {sum(x.ok for x in before)} | {sum(x.ok for x in last)} | {sum(y.ok for y in after)} |",
+            f"| routes passing a gate | {gated(before)} | {gated(last)} | {gated(after)} |", "",
+            f"- blocking tagged-locked gates: {len(lost)} trips lose their route "
+            f"({sum('locked gate' in y.message for y in lost)} of them say so); {len(newly)} routes change, "
+            f"added time {seconds(newly)}", "",
+            "Compared with gates treated as open:", "",
             f"- gate points on the routing map: {len(pilot.gate_list)}; tagged private or no access: {len(private)}; "
             f"tagged locked: {sum(g.locked_tag for g in pilot.gate_list)}",
             f"- routes passing a gate, before (gates treated as open): {len(gated_before)} of {sum(x.ok for x in before)}",

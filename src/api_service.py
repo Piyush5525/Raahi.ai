@@ -72,6 +72,7 @@ class Service:
         self.incidents = []
         self.cameras = {}
         self.gate_versions, self.map_mark = {}, None
+        self.gate_alerts, self.alerted = {}, set()  # locked gates that left a trip without a route
         env.engine.marks = {}
         for kind, payload in store.events():
             self._apply(kind, payload)
@@ -95,6 +96,11 @@ class Service:
         trip, node = record["trip"], self.env.engine.router.node_xy
         data = {k: record[k] for k in ("owner", "seq", "position", "arrived")}
         data.update(map=self._map_mark(), ends=[node[trip.origin], node[trip.goal]], trip=trip.snapshot())
+        for gate_id in trip.locked_by:  # tell the operator, once for each gate and trip
+            if (gate_id, trip_id) not in self.alerted:
+                alert = {"gate_id": gate_id, "trip_id": trip_id, "at": self.clock().isoformat()}
+                self.store.add_event("gate_alert", alert)
+                self._apply("gate_alert", alert)
         self.store.save_trip(trip_id, self.clock().timestamp(), data)
 
     def _resume(self):
@@ -151,7 +157,15 @@ class Service:
 
     def _apply(self, kind, payload):
         """Replay one stored event into System 5, or a gate mark into the engine."""
+        if kind == "gate_alert":
+            alert = self.gate_alerts.setdefault(payload["gate_id"], {"at": payload["at"], "trips": set()})
+            alert["trips"].add(payload["trip_id"])
+            self.alerted.add((payload["gate_id"], payload["trip_id"]))
+            return None
         if kind == "gate":
+            self.gate_alerts.pop(payload["gate_id"], None)  # an operator has looked at it
+            if payload["state"] == "open":  # if it is locked again later, losing the route is news again
+                self.alerted = {key for key in self.alerted if key[0] != payload["gate_id"]}
             self.env.engine.marks[payload["gate_id"]] = payload["state"]
             self.gate_versions[payload["gate_id"]] = self.gate_versions.get(payload["gate_id"], 0) + 1
             return None
@@ -349,7 +363,8 @@ class Service:
 
     def _gate(self, g):
         lat, lon = self.env.latlon(*g.xy)
-        return {"id": g.gate_id, "road": g.road or "unnamed road", "lat": round(float(lat), 6),
+        return {"id": g.gate_id, "label": g.label or f"Gate on {g.road or 'an unnamed road'}",
+                "road": g.road or "unnamed road", "lat": round(float(lat), 6),
                 "lon": round(float(lon), 6), "restricted": g.restricted, "tagged_locked": g.locked_tag}
 
     def show_gate(self, gate_id):
@@ -359,21 +374,26 @@ class Service:
         ahead = any(r["status"] == "active" and gate_id in r["trip"].gates_to_pass() for r in self.trips.values())
         return {**self._gate(g), "mark": self.env.engine.marks.get(gate_id),
                 "version": self.gate_versions.get(gate_id, 0), "on_route": ahead,
+                "alert": ({"at": alert["at"], "trips": len(alert["trips"])}
+                          if (alert := self.gate_alerts.get(gate_id)) else None),
                 "audit": self.store.audit([f"gate:{gate_id}"])}
 
     def list_gates(self, query=""):
-        """Gates marked by an operator or ahead of a trip; with a query, gates on roads of that name."""
+        """Gates with an alert, marked or ahead of a trip; with a query, gates whose label has those words."""
         with self.lock:
             self.sync()
             engine = self.env.engine
             if query.strip():
-                ids = [i for i, g in engine.gates.items() if query.strip().lower() in g.road.lower()][:50]
+                words = query.strip().lower()
+                ids = set([i for i, g in engine.gates.items() if words in f"{g.label} {g.road}".lower()][:50])
             else:
                 ids = set(engine.marks) & set(engine.gates)
                 for r in self.trips.values():
                     if r["status"] == "active":
                         ids |= set(r["trip"].gates_to_pass())
-            return sorted((self.show_gate(i) for i in ids), key=lambda g: (not g["on_route"], g["road"], g["id"]))
+            ids |= set(self.gate_alerts) & set(engine.gates)  # an unanswered alert is always listed
+            return sorted((self.show_gate(i) for i in ids),
+                          key=lambda g: (not g["alert"], not g["on_route"], g["label"], g["id"]))
 
     def mark_gate(self, user, role, gate_id, state, reason, expected_version):
         if role not in DECIDERS:
@@ -620,6 +640,9 @@ class Service:
                 lost = {} if trip.gps_ok else {"withdrawn": True}  # a route was taken away while the position is unknown
                 if trip.held and trip.message == WRONG_WAY:
                     lost = {"wrong_way": True}
+                elif trip.locked_by and trip.gps_ok:
+                    lost = {"locked_gate": True}
+                    out["gates"] = [self._gate(engine.gates[g]) for g in trip.locked_by if g in engine.gates]
                 out["alerts"].append({"id": f"noroute-{trip.version}", "kind": "no_route", **lost})
             return out
 

@@ -9,6 +9,7 @@ import time
 import math
 import sys
 from collections import Counter
+from dataclasses import replace
 from datetime import timedelta
 
 import numpy as np
@@ -27,12 +28,21 @@ HOSPITAL_NOTE = "From OpenStreetMap only: this says nothing about beds, an emerg
 IST = timedelta(hours=5, minutes=30)
 
 
-def fetch(wait_s=20, tries=4):
+def landmark_query(lat, lon, radius):
+    """Named places a person would know, for telling gates apart."""
+    kinds = ("amenity", "tourism", "leisure", "office", "shop", "historic", "railway", "place")
+    parts = "".join(f'nwr["name"]["{k}"](around:{radius + 300},{lat},{lon});' for k in kinds)
+    return f"({parts});out center tags;"
+
+
+def fetch(wait_s=20, tries=4, landmarks=False):
     import requests
 
     lat, lon, radius = PILOT["centre"]["lat"], PILOT["centre"]["lon"], PILOT["radius_m"]
     queries = {"restrictions": f'relation["type"="restriction"](around:{radius + 500},{lat},{lon});out body;',
                "hospitals": f'nwr["amenity"="hospital"](around:{radius},{lat},{lon});out center tags;'}
+    if landmarks:
+        queries = {"landmarks": landmark_query(lat, lon, radius)}
     DATA.mkdir(parents=True, exist_ok=True)
     for name, query in queries.items():
         for attempt in range(1, tries + 1):  # the public OpenStreetMap server is often busy
@@ -71,6 +81,38 @@ def restricted(tags):
     """Whether a gate's tags keep cars out. The most specific tag that is present decides."""
     access = next((tags[k] for k in ("motorcar", "motor_vehicle", "vehicle", "access") if k in tags), None)
     return access in CFG["no_access"]
+
+
+LANDMARK_M, ROAD_M = 150, 300
+COMPASS = ("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
+
+
+def gate_labels(gates, landmarks, roads):
+    """"Gate on <road>, near <place>" for each (road, xy, own name). Only mapped names are used.
+    landmarks: (name, xy). roads: (name, line)."""
+    labels, references = [], []
+    for road, xy, own in gates:
+        name = "Gate" if not own else own if "gate" in own.lower() else f"Gate ({own})"
+        base = f"{name} on {road or 'an unnamed road'}"
+        place = min(((math.dist(xy, p), n, p) for n, p in landmarks), default=None)
+        reference = (place[1], place[2]) if place and place[0] <= LANDMARK_M else None
+        if reference is None:
+            point = Point(xy)
+            near = min(((line.distance(point), n, line) for n, line in roads if n != road),
+                       key=lambda item: item[:2], default=None)
+            if near and near[0] <= ROAD_M:
+                spot = near[2].interpolate(near[2].project(point))
+                reference = (near[1], (spot.x, spot.y))
+        labels.append(f"{base}, near {reference[0]}" if reference
+                      else f"{base}, no named place within {ROAD_M} m")
+        references.append(reference)
+    shared = Counter(labels)
+    for n, ((_, xy, _), reference) in enumerate(zip(gates, references)):
+        if shared[labels[n]] > 1 and reference:  # two gates, one name: say where each is from that place
+            east, north = xy[0] - reference[1][0], xy[1] - reference[1][1]
+            side = COMPASS[int((math.degrees(math.atan2(east, north)) + 22.5) // 45) % 8]
+            labels[n] += f" ({max(round(math.hypot(east, north) / 10) * 10, 10)} m {side} of it)"
+    return labels
 
 
 def banned_sequences(relations, shapes, ends, nodes, ways, into, out):
@@ -274,6 +316,10 @@ class PilotMap:
                                restricted(gate_nodes[p].get("tags", {})), gate_nodes[p].get("tags", {}).get("locked") == "yes",
                                next((self.network.edges[i].name for i in edges if self.network.edges[i].name), ""))
                           for p, edges in sorted(through.items())]
+        labels = gate_labels([(g.road, g.xy, gate_nodes[p].get("tags", {}).get("name", ""))
+                              for g, p in zip(self.gate_list, sorted(through))], self.landmarks(),
+                             [(e.name, e.line) for e in self.network.edges if e.name])
+        self.gate_list = [replace(g, label=label) for g, label in zip(self.gate_list, labels)]
         closed_ways = {w for w, d in ways.items() if any(d.get("tags", {}).get(t) in CFG["no_access"]
                                                          for t in ("access", "vehicle", "motor_vehicle"))}
         barrier = {i for i, s in enumerate(shapes) if stop & set(s)}
@@ -292,6 +338,20 @@ class PilotMap:
         self.link_of = {i: n for n, link in enumerate(self.links) for i in link}
         self.centre = self.xy(PILOT["centre"]["lat"], PILOT["centre"]["lon"])
         self.summary, self.usual = self._tables()
+
+    def landmarks(self):
+        """(name, xy) of mapped places a person would know. Hospitals alone if `fetch` has not been run since."""
+        out = []
+        for file in ("landmarks.json", "hospitals.json"):
+            if not (DATA / file).exists():
+                continue
+            for e in json.loads((DATA / file).read_text(encoding="utf-8"))["elements"]:
+                tags = e.get("tags", {})
+                name = tags.get("name:en") or tags.get("name")
+                where = e if "lat" in e else e.get("center")
+                if name and where:
+                    out.append((name, self.xy(where["lat"], where["lon"])))
+        return out
 
     def xy(self, lat, lon):
         x, y = self.project(lon, lat)
@@ -396,6 +456,7 @@ class PilotMap:
 if __name__ == "__main__":
     if sys.argv[1:] == ["fetch"]:
         fetch()
+        fetch(landmarks=True)
     else:
         pilot = PilotMap()
         places = pilot.hospitals(pilot.engine())

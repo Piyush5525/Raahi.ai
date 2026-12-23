@@ -11,7 +11,7 @@ type Incident = any;
 type Gate = any;
 const gateState = (g: Gate): { tone: Tone; text: string } =>
   g.mark === "locked" ? { tone: "closed", text: "Locked" } : g.mark === "open" ? { tone: "open", text: "Open" }
-    : { tone: "uncertain", text: "Not checked" };
+    : g.tagged_locked ? { tone: "closed", text: "Locked (map tag)" } : { tone: "uncertain", text: "Not checked" };
 type Action = "request_evidence" | "open" | "partial" | "closed" | "uncertain" | "reopen";
 const ACTIONS: { id: Action; label: string; says: string }[] = [
   { id: "request_evidence", label: "Request evidence", says: "Mark that more evidence is needed. Nothing changes for drivers." },
@@ -119,7 +119,7 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
   }));
   const dots: Dot[] = [
     ...(incidents ?? []).map((i) => ({ at: [i.lat, i.lon] as LatLon, kind: "report" as const, label: `${i.type} on ${i.road}: ${state(i).text}` })),
-    ...gates.map((g) => ({ at: [g.lat, g.lon] as LatLon, kind: "gate" as const, label: `Gate on ${g.road}: ${gateState(g).text}` })),
+    ...gates.map((g) => ({ at: [g.lat, g.lon] as LatLon, kind: "gate" as const, label: `${g.label}: ${gateState(g).text}` })),
   ];
 
   return (
@@ -135,6 +135,11 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
       {error && <p className="banner bad" role="alert">{error}</p>}
       {!error && stale && <p className="banner warn" role="alert">Stale: last updated {Math.round((now - fresh) / 1000)} s ago.</p>}
       {notice && <p className="banner info" role="status">{notice}</p>}
+      {gates.some((g) => g.alert) && (
+        <p className="banner bad" role="alert" data-testid="gate-alert">
+          No confirmed route: locked gate. {gates.filter((g) => g.alert).map((g) => g.label).join("; ")}. Check the gate, then mark it open or locked.
+        </p>
+      )}
       <div className="tabs" role="tablist" aria-label="Panels">
         {(["queue", "map", "evidence"] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
@@ -159,13 +164,14 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
             ))}
           </ul>
           <h2>Gates</h2>
-          <p className="muted">A mapped gate is not known to be open. Listed: gates on active routes and marked gates.</p>
-          <label>Find a gate by road name<input type="search" value={search} onChange={(e) => setSearch(e.target.value)} name="gate-search" /></label>
-          {gates.length === 0 && <p className="muted">{search ? "No gate on a road of that name." : "None to show."}</p>}
+          <p className="muted">A mapped gate is not known to be open. Listed: alerts, gates on active routes and marked gates.</p>
+          <label>Find a gate by road or place<input type="search" value={search} onChange={(e) => setSearch(e.target.value)} name="gate-search" /></label>
+          {gates.length === 0 && <p className="muted">{search ? "No gate matches." : "None to show."}</p>}
           <ul className="plain">
             {gates.map((g) => (
               <li key={g.id} className="card" data-testid="gate" data-gate={g.id} aria-current={gate?.id === g.id}>
-                <Badge {...gateState(g)} /> <b>Gate on {g.road}</b><br />
+                <Badge {...gateState(g)} /> <b>{g.label}</b><br />
+                {g.alert && <><b className="error">{g.alert.trips} trip(s) had no confirmed route</b><br /></>}
                 <span className="muted">{g.restricted ? "tagged private or no access · " : ""}{g.tagged_locked ? "tagged locked · " : ""}{g.on_route ? "on an active route" : "not on an active route"} · map ID {g.id}</span>
                 {g.audit.length > 0 && <><br /><span className="muted">{g.audit.at(-1).actor}: {g.audit.at(-1).reason}</span></>}
                 <div className="row">
@@ -302,7 +308,7 @@ function ConfirmGate({ state, gate, token, onClose }: { state: "open" | "locked"
     setBusy(true);
     try {
       await api(`/gates/${encodeURIComponent(gate.id)}/status`, token, { state, reason, expected_version: gate.version });
-      onClose(`Published: gate on ${gate.road} is ${label}.`);
+      onClose(`Published: ${gate.label} is ${label}.`);
     } catch (x) {
       const e = x as ApiError;
       if (e.status === 409) onClose("Not published: this gate changed while you were deciding. Look at it again.");
@@ -316,7 +322,7 @@ function ConfirmGate({ state, gate, token, onClose }: { state: "open" | "locked"
     <dialog ref={dialog} onCancel={() => onClose()} aria-labelledby="gate-title">
       <h2 id="gate-title">Mark gate {label}?</h2>
       <p>{state === "open" ? "Routes may use this gate without a warning." : "No route will pass this gate until it is marked open."}</p>
-      <dl><dt>Road</dt><dd data-testid="confirm-road">{gate.road}</dd></dl>
+      <dl><dt>Gate</dt><dd data-testid="confirm-road">{gate.label}</dd></dl>
       <label>Reason (required, recorded)<textarea rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></label>
       {error && <p role="alert" className="error">{error}</p>}
       <div className="row">

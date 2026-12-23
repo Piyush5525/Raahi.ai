@@ -195,7 +195,7 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
   // ---- speaking: each alert once, a new route only when the map shows it -----
   const sentence = useCallback((a: any) => {
     if (a.kind === "route_changed") return t.routeChanged;
-    if (a.kind === "no_route") return a.wrong_way ? t.wrongWay : a.withdrawn ? t.withdrawn : t.noRoute;
+    if (a.kind === "no_route") return a.wrong_way ? t.wrongWay : a.locked_gate ? t.lockedGate : a.withdrawn ? t.withdrawn : t.noRoute;
     if (a.kind === "warning") return `${t.warning}: ${a.road || t.unnamed}.`;
     if (a.kind === "partial") return `${t.partialAhead}: ${a.road || t.unnamed}.`;
     if (a.kind === "gate") return `${t.gate}.`;
@@ -292,13 +292,17 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
   const dots: Dot[] = [
     ...(position.current ? [{ at: position.current, kind: "ambulance" as const, label: t.simulated }] : []),
     ...(goal ? [{ at: [goal.lat, goal.lon] as LatLon, kind: "goal" as const, label: goal.name }] : []),
-    ...(trip?.gates ?? []).map((g: any) => ({ at: [g.lat, g.lon] as LatLon, kind: "gate" as const, label: `${t.gate}: ${g.road}` })),
+    ...(trip?.gates ?? []).map((g: any) => ({ at: [g.lat, g.lon] as LatLon, kind: "gate" as const, label: g.label })),
   ];
-  const named = [...new Set<string>((trip?.gates ?? []).map((g: any) => g.road))].filter((r) => r !== "unnamed road");
-  const gateRoads = `${t.gateCount}: ${(trip?.gates ?? []).length}${named.length ? ` (${named.join(", ")})` : ""}.`;
+  const gateNames = (trip?.gates ?? []).map((g: any) => g.label).join("; "); // mapped names, in English
+  const gateList = `${t.gateCount}: ${(trip?.gates ?? []).length}. ${gateNames}.`;
+  const lockedOut = (trip?.alerts ?? []).some((a: any) => a.locked_gate);
+  // the preview cannot be started without a route, so a locked gate is said there too
+  useEffect(() => { if (screen === "preview" && lockedOut) speak(t.lockedGate, prefs.lang, prefs.muted); }, [screen === "preview" && lockedOut]);
   const map = (
     <MapView roads={roads} lines={lines} dots={dots} night={night} label={t.preview}
-      fit={route ? { key: `${trip.id}:${route.version}`, coords: route.coords } : undefined}
+      fit={route ? { key: `${trip.id}:${route.version}`, coords: route.coords }
+        : lockedOut ? { key: `${trip.id}:locked`, coords: dots.map((d) => d.at) } : undefined}
       stamp={route?.version} onReady={screen === "nav" && route ? () => { announce(); setShown(drawn); } : undefined} />
   );
 
@@ -320,9 +324,9 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
         {screen === "preview" && trip && (
           <>
             <h2>{t.preview}: {goal?.name}</h2>
-            {trip.alerts.map((a: any) => <p key={a.id} data-testid={`alert-${a.kind}`} className="banner warn">{sentence(a)}{a.kind === "gate" && ` ${gateRoads}`}</p>)}
+            {trip.alerts.map((a: any) => <p key={a.id} data-testid={`alert-${a.kind}`} className={`banner ${a.kind === "no_route" ? "bad" : "warn"}`}>{sentence(a)}{a.kind === "gate" && ` ${gateList}`}{a.locked_gate && ` ${gateNames}.`}</p>)}
             {map}
-            {route ? <Figures t={t} route={route} /> : <p className="banner bad" role="alert">{t.noRoute}</p>}
+            {route ? <Figures t={t} route={route} /> : !trip.alerts.some((a: any) => a.kind === "no_route") && <p className="banner bad" role="alert">{t.noRoute}</p>}
             {trip.message === "already there" && <p className="banner info">{t.arrived}</p>}
             {route && <p className="muted">{t.sources}: {Object.entries(route.shares as Record<string, number>).map(([k, v]) =>
               `${{ a: t.srcA, b: t.srcB, c: t.srcC, d: t.srcD }[k[0] as "a"]} ${Math.round(v * 100)}%`).join(", ")}. {info && `Bus data: ${info.bus_data_until}.`}</p>}
@@ -347,7 +351,7 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
                 <p key={a.id} data-testid={`alert-${a.withdrawn ? "withdrawn" : a.kind}`}
                   className={`banner ${a.kind === "no_route" ? "bad" : a.kind === "route_changed" ? "info" : "warn"}`}>
                   {a.kind === "warning" && <Badge tone="uncertain" text="?" />} {a.kind === "partial" && <Badge tone="partial" text="!" />} {sentence(a)}
-                  {a.kind === "gate" && ` ${gateRoads}`}
+                  {a.kind === "gate" && ` ${gateList}`}{a.locked_gate && ` ${gateNames}.`}
                 </p>
               ))}
             </div>
