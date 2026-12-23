@@ -1,0 +1,134 @@
+"""The backend on the real pilot map, on 127.0.0.1 only.
+
+    python src/api_run.py            # http://127.0.0.1:8000
+
+Demo accounts (driver, operator, operator2, authority) get random passwords, written once to .env and never
+printed. Needs the map (roads.py, route_map.py fetch) and System 4 results (system4.py update).
+"""
+import argparse
+import re
+import secrets
+
+import pandas as pd
+from fastapi import Depends
+from fastapi.staticfiles import StaticFiles
+
+from api_app import create_app
+from api_service import Environment, Service
+from api_store import Store
+from eta_network import ROOT
+from route_map import IST, PilotMap
+
+ENV = ROOT / ".env"
+DB = ROOT / "data" / "app" / "raahi.db"
+WEB = ROOT / "web" / "dist"
+ACCOUNTS = {"driver": "driver", "operator": "operator", "operator2": "operator", "authority": "authority"}
+SPEED_REFRESH_S = 300
+ATTRIBUTION = "Road map (c) OpenStreetMap contributors, ODbL. Bus speeds: Delhi Transport Stack (Delhi Buses GTFS-RT)."
+
+
+def demo_passwords(path=ENV):
+    """{username: password}. Missing ones are made and appended to .env; other lines are not read or changed."""
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    out, new = {}, []
+    for name in ACCOUNTS:
+        key = f"RAAHI_DEMO_PASSWORD_{name.upper()}"
+        found = re.search(rf"^{key}=(.+)$", text, re.MULTILINE)
+        out[name] = found.group(1).strip() if found else secrets.token_urlsafe(12)
+        if not found:
+            new.append(f"{key}={out[name]}")
+    if new:
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(("" if not text or text.endswith("\n") else "\n") + "\n".join(new) + "\n")
+    return out
+
+
+class PilotEnvironment(Environment):
+    def __init__(self, now):
+        self.pilot = PilotMap()
+        self.engine = self.pilot.engine(pd.Timestamp(now))
+        self.speeds_at = now
+        self._hospitals = self.pilot.hospitals(self.engine)
+
+    def xy(self, lat, lon):
+        return self.pilot.xy(lat, lon)
+
+    def latlon(self, x, y):
+        lon, lat = self.pilot.project(x, y, direction="INVERSE")
+        return float(lat), float(lon)
+
+    def hospitals(self):
+        return self._hospitals
+
+    def refresh(self, now):
+        if (now - self.speeds_at).total_seconds() >= SPEED_REFRESH_S:
+            router = self.engine.router
+            router.speeds = self.pilot.speeds(pd.Timestamp(now))
+            router.vmax = max(s.kmh for s in router.speeds) / 3.6
+            self.speeds_at = now
+
+    def roads(self):
+        """Every road segment once, as GeoJSON, for the screens to draw."""
+        features, seen = [], set()
+        for edge, points in zip(self.pilot.network.edges, self.pilot.lonlat):
+            mark = frozenset(points)
+            if mark in seen:
+                continue
+            seen.add(mark)
+            features.append({"type": "Feature",
+                             "properties": {"kind": edge.highway.removesuffix("_link"), "name": edge.name,
+                                            "raised": bool(edge.level)},
+                             "geometry": {"type": "LineString",
+                                          "coordinates": [[round(x, 6), round(y, 6)] for x, y in points]}})
+        return {"type": "FeatureCollection", "features": features}
+
+
+def build(db=DB):
+    from datetime import datetime, timezone
+
+    from roads import PILOT
+
+    now = datetime.now(timezone.utc)
+    env = PilotEnvironment(now)
+    db.parent.mkdir(parents=True, exist_ok=True)
+    service = Service(env, Store(db))
+    for name, password in demo_passwords().items():
+        service.create_user(name, password, ACCOUNTS[name])
+    roads = env.roads()
+    latest = env.pilot.latest_time()
+
+    def extra(app, user):
+        from fastapi.middleware.gzip import GZipMiddleware
+
+        app.add_middleware(GZipMiddleware, minimum_size=2000)
+
+        @app.get("/map/roads")
+        def map_roads(who=Depends(user)):
+            return roads
+
+        @app.get("/map/info")
+        def map_info(who=Depends(user)):
+            return {"centre": PILOT["centre"], "radius_m": PILOT["radius_m"], "attribution": ATTRIBUTION,
+                    "bus_data_until": f"{latest + IST:%d %b %Y %H:%M} IST"}
+
+        if WEB.exists():
+            app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
+
+    return create_app(service, extra), service
+
+
+def main():
+    import uvicorn
+
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--db", default=str(DB))
+    args = parser.parse_args()
+    from pathlib import Path
+
+    app, _ = build(Path(args.db))
+    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()

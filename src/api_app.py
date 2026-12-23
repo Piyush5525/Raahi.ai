@@ -1,0 +1,188 @@
+"""The web layer: FastAPI, served on 127.0.0.1 only. All rules are in api_service.py."""
+import asyncio
+import contextlib
+from datetime import datetime
+
+from fastapi import Depends, FastAPI, Header, Response, WebSocket, WebSocketDisconnect
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from api_service import Refused
+
+MAX_BODY = 16_384
+
+
+class Body(BaseModel):
+    model_config = ConfigDict(extra="ignore", str_max_length=500)
+
+
+class Login(Body):
+    username: str = Field(max_length=64)
+    password: str = Field(max_length=128)
+
+
+class Point(Body):
+    lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    lon: float = Field(ge=-180, le=180, allow_inf_nan=False)
+
+
+class NewTrip(Body):
+    origin: Point
+    destination: Point
+
+
+class Location(Body):
+    seq: int = Field(ge=0)
+    lat: float | None = Field(default=None, ge=-90, le=90, allow_inf_nan=False)
+    lon: float | None = Field(default=None, ge=-180, le=180, allow_inf_nan=False)
+    gps_lost: bool = False
+
+
+class NewReport(Point):
+    type: str = Field(max_length=32)
+    passability: str = Field(max_length=16)
+    direction: str = Field(default="unknown", max_length=8)
+    road_id: str | None = Field(default=None, max_length=64)
+    note: str | None = Field(default=None, max_length=300)
+    observed_at: datetime | None = None
+    report_id: str | None = Field(default=None, max_length=80)
+    corrects: str | None = Field(default=None, max_length=80)
+    stopped_or_passenger: bool = False
+
+
+class Decision(Body):
+    action: str = Field(pattern="^(request_evidence|open|partial|closed|close|uncertain|reopen)$")
+    reason: str = Field(max_length=300)
+    expected_version: int
+
+
+class Detour(Body):
+    offer_id: int
+    accept: bool
+
+
+def create_app(service, extra=None):
+    async def ticker():
+        while True:  # unverified reports expire with time, without anyone asking
+            await asyncio.sleep(5)
+            await run_in_threadpool(service.sync)
+
+    @contextlib.asynccontextmanager
+    async def lifespan(app):
+        task = asyncio.create_task(ticker())
+        yield
+        task.cancel()
+
+    app = FastAPI(title="Raahi.ai", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+
+    @app.middleware("http")
+    async def guard(request, call_next):
+        length = request.headers.get("content-length")
+        if request.method == "POST" and (length is None or not length.isdigit() or int(length) > MAX_BODY):
+            return JSONResponse({"detail": "request too large or without a length"}, status_code=413)
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; "
+            "connect-src 'self' ws://127.0.0.1:* ws://localhost:*")
+        return response
+
+    @app.exception_handler(Refused)
+    async def refused(request, error):
+        return JSONResponse({"detail": error.detail}, status_code=error.code)
+
+    def user(authorization: str = Header(default="")):
+        return service.who(authorization.removeprefix("Bearer ").strip())
+
+    def decider(who=Depends(user)):
+        if who[1] not in ("operator", "authority"):
+            raise Refused(403, "only an operator or authority may see incidents")
+        return who
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok"}
+
+    @app.post("/login")
+    def login(body: Login):
+        return service.login(body.username, body.password)
+
+    @app.post("/trips", status_code=201)
+    def start(body: NewTrip, who=Depends(user)):
+        return service.start_trip(*who, (body.origin.lat, body.origin.lon),
+                                  (body.destination.lat, body.destination.lon))
+
+    @app.get("/trips/{trip_id}")
+    def trip(trip_id: str, who=Depends(user)):
+        return service.state(who[0], trip_id)
+
+    @app.post("/trips/{trip_id}/location")
+    def location(trip_id: str, body: Location, who=Depends(user)):
+        return service.location(who[0], trip_id, body.lat, body.lon, body.gps_lost, body.seq)
+
+    @app.post("/trips/{trip_id}/end")
+    def end(trip_id: str, who=Depends(user)):
+        return service.end_trip(who[0], trip_id)
+
+    @app.post("/trips/{trip_id}/detour")
+    def detour(trip_id: str, body: Detour, who=Depends(user)):
+        return service.detour(who[0], trip_id, body.offer_id, body.accept)
+
+    @app.websocket("/trips/{trip_id}/events")
+    async def events(socket: WebSocket, trip_id: str):
+        await socket.accept()
+        try:
+            # the token comes in the first message, not in the address, so it is not written to access logs
+            first = await asyncio.wait_for(socket.receive_json(), timeout=5)
+            token = str(first.get("token", ""))
+            name = (await run_in_threadpool(service.who, token))[0]
+            seen, last = None, None
+            while True:
+                await run_in_threadpool(service.who, token)  # an expired login ends the stream
+                await run_in_threadpool(service.sync)
+                if service.revision != seen:
+                    seen = service.revision
+                    state = await run_in_threadpool(service.state, name, trip_id)
+                    if state != last:
+                        last = state
+                        await socket.send_json(state)
+                try:
+                    await asyncio.wait_for(socket.receive_text(), timeout=0.3)  # notices a closed connection
+                except TimeoutError:
+                    pass
+        except (Refused, TimeoutError, ValueError, AttributeError):
+            await socket.close(code=1008)
+        except WebSocketDisconnect:
+            pass
+
+    @app.post("/reports")
+    def report(body: NewReport, response: Response, who=Depends(user)):
+        data = body.model_dump()
+        data["observed_at"] = data["observed_at"].isoformat() if data["observed_at"] else None
+        out = service.report(*who, data)
+        response.status_code = 201 if out["status"] == "accepted" else 200
+        return out
+
+    @app.get("/incidents")
+    def incidents(who=Depends(decider)):
+        return {"incidents": service.list_incidents()}
+
+    @app.get("/incidents/{incident_id}")
+    def incident(incident_id: str, who=Depends(decider)):
+        with service.lock:
+            return service.show(service.find(incident_id), full=True)
+
+    @app.post("/incidents/{incident_id}/status")
+    def status(incident_id: str, body: Decision, who=Depends(user)):
+        return service.decide(*who, incident_id, body.action, body.reason, body.expected_version)
+
+    @app.get("/hospitals")
+    def hospitals(who=Depends(user)):
+        return service.hospitals()
+
+    if extra:
+        extra(app, user)
+    return app

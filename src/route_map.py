@@ -196,6 +196,38 @@ def inside_one_edge(rule, members, shapes, nodes, ways):
     return found
 
 
+def segments_near(network, xy, direction, road_id=None):
+    """Directed segments a report is about, and how far along each it is. If it cannot tell (two levels,
+    unknown direction), all of them: a closure must never be driven through."""
+    point = Point(xy)
+    if road_id:
+        named = [i for i, e in enumerate(network.edges) if f"{e.u}-{e.v}" == road_id]
+        if named:
+            return named, [network.edges[i].line.project(point) for i in named]
+    found, offsets = [], []
+    for i in network.tree.query(point, predicate="dwithin", distance=CFG["status"]["report_radius_m"]):
+        edge = network.edges[i]
+        offset = edge.line.project(point)
+        if str(direction) == "unknown" or turn(edge.bearing(offset), BEARING[direction]) \
+                <= CFG["status"]["report_bearing_deg"]:
+            found.append(int(i))
+            offsets.append(float(offset))
+    return found, offsets
+
+
+def incident_state(incident):
+    claims = {claim for _, claim in incident.claims}
+    if incident.road_closed:
+        return CLOSED
+    if incident.status in ("reopened", "withdrawn", "expired"):
+        return CLEAR
+    if incident.status == "verified" and claims == {"partial"}:
+        return PARTIAL
+    if claims == {"open"}:
+        return CLEAR
+    return WARNING
+
+
 class PilotMap:
     def __init__(self):
         import osmnx as ox
@@ -308,43 +340,16 @@ class PilotMap:
     # ---- road status from Systems 5 and 2 ----------------------------------
 
     def segments(self, lat, lon, direction, road_id=None):
-        """Directed segments a report is about. If it cannot tell (two levels, unknown direction), all of them:
-        a closure must never be driven through."""
-        point = Point(self.xy(lat, lon))
-        if road_id:
-            named = [i for i, e in enumerate(self.network.edges) if f"{e.u}-{e.v}" == road_id]
-            if named:
-                return named, [self.network.edges[i].line.project(point) for i in named]
-        radius = CFG["status"]["report_radius_m"]
-        found, offsets = [], []
-        for i in self.network.tree.query(point, predicate="dwithin", distance=radius):
-            edge = self.network.edges[i]
-            offset = edge.line.project(point)
-            if str(direction) == "unknown" or turn(edge.bearing(offset), BEARING[direction]) \
-                    <= CFG["status"]["report_bearing_deg"]:
-                found.append(int(i))
-                offsets.append(float(offset))
-        return found, offsets
+        return segments_near(self.network, self.xy(lat, lon), direction, road_id)
 
     def from_incident(self, desk, incident, now):
         """A System 5 incident as a road status message. Only an operator or authority closure blocks."""
         first = next(r for r in incident.reports if r.report_id == incident.incident_id)
-        claims = {claim for _, claim in incident.claims}
-        if incident.road_closed:
-            state = CLOSED
-        elif incident.status in ("reopened", "withdrawn", "expired"):
-            state = CLEAR
-        elif incident.status == "verified" and claims == {"partial"}:
-            state = PARTIAL
-        elif claims == {"open"}:
-            state = CLEAR
-        else:
-            state = WARNING
         ids = {r.report_id for r in incident.reports}
         newest = max([r.received_at for r in incident.reports]
                      + [a.at for a in desk.actions if a.report_id in ids and a.at <= now])
         edges, offsets = self.segments(first.lat, first.lon, first.direction, first.road_id)
-        return Update(incident.incident_id, newest.timestamp(), state, tuple(edges),
+        return Update(incident.incident_id, newest.timestamp(), incident_state(incident), tuple(edges),
                       f"{first.type} ({incident.status})", tuple(offsets))
 
     def from_camera(self, camera_id, status, edges, at):

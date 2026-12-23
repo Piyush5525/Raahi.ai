@@ -13,3 +13,9 @@ Each is reversible. Newest at the bottom.
    warning (ordinary OpenStreetMap routers also pass them). **Please check this one:** about half of routes pass one.
 7. (M1) Turn restrictions apply to the ambulance with no exceptions, including conditional ones at all times.
 8. (M1) ETA uses bus speed with likely bus-stop time taken out.
+9. (M2) Operator "partial" verifies the incident in System 5; "open" and "uncertain" are recorded by the backend only.
+   A closure ignores all three: only "reopen" lifts it.
+10. (M2) An active trip does not survive a server restart; its track is deleted at start-up.
+11. (M2) Bus speeds follow the real clock. Old data is not treated as "recent", so most roads use road-type medians.
+12. (M2) Demo passwords are appended to `.env` as RAAHI_DEMO_PASSWORD_*; no other line is read or changed.
+13. (M2) Installed in `.venv`: fastapi, uvicorn, httpx.

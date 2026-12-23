@@ -291,26 +291,33 @@ class Engine:
 
     def turns(self, path, offset=0.0):
         """Turn instructions with the metres from the start of the route."""
+        words = {"uturn": "make a U-turn onto", "left": "turn left onto", "right": "turn right onto",
+                 "continue": "continue onto"}
+        return [(d, f"{words[action]} {road or 'unnamed road'}") for d, action, road in self.turn_list(path, offset)]
+
+    def turn_list(self, path, offset=0.0):
+        """(metres ahead, left / right / uturn / continue, road name) for each turn on a path."""
         net, out, travelled = self.router.net, [], -offset
         for a, b in zip(path, path[1:]):
             first, second = net.edges[a], net.edges[b]
             travelled += first.length
             change = (second.bearing(0) - first.bearing(first.length) + 180) % 360 - 180
-            name = second.name or "unnamed road"
             if turn(second.bearing(0), first.bearing(first.length)) > 150:
-                out.append((round(travelled), f"make a U-turn onto {name}"))
+                out.append((round(travelled), "uturn", second.name))
             elif abs(change) > self.cfg["turns"]["angle_deg"]:
-                out.append((round(travelled), f"turn {'right' if change > 0 else 'left'} onto {name}"))
+                out.append((round(travelled), "right" if change > 0 else "left", second.name))
             elif second.name and first.name != second.name:
-                out.append((round(travelled), f"continue onto {name}"))
+                out.append((round(travelled), "continue", second.name))
         return out
 
 
 class Trip:
     """One ambulance on its way. `version` goes up every time what the crew is told to drive changes."""
 
-    def __init__(self, engine, origin_xy, goal_xy):
+    def __init__(self, engine, origin_xy, goal_xy, auto_detour=True):
+        """auto_detour False: an optional detour is only offered (self.offer) until accept() or reject()."""
         self.engine, self.version, self.gps_ok, self.offered = engine, 0, True, 0
+        self.auto_detour, self.offer, self.offers, self.rejected = auto_detour, None, 0, []
         self.driven, self.offset, self.route, self.at = [], 0.0, None, 0  # at: place of the current edge in route
         self.origin, self.goal = engine.snap(origin_xy), engine.snap(goal_xy)
         if self.origin is None or self.goal is None:
@@ -321,7 +328,7 @@ class Trip:
     def _announce(self, plan):
         """Called only with a finished result, so nothing half-made is ever shown."""
         self.version += 1
-        self.offered = 0
+        self.offered, self.offer = 0, None
         self.route = plan if plan.ok and plan.path else None
         self.at = 0
         self.message = f"route version {self.version}" if self.route else plan.message
@@ -418,9 +425,42 @@ class Trip:
         best = self._replan()
         rules = self.engine.cfg["detour"]
         current = self.engine.time_of(path, offset, state)[0]
-        if best.ok and best.path != path and current - best.eta_s >= rules["min_saving_s"]:
+        saving = current - best.eta_s if best.ok else 0
+        if best.ok and best.path != path and saving >= rules["min_saving_s"] \
+                and not any(set(best.path[1:]) <= refused for refused in self.rejected):
             self.offered += 1
             if self.offered >= rules["updates"]:
-                self._announce(best)
+                if self.auto_detour:
+                    self._announce(best)
+                elif self.offer and set(best.path) <= set(self.offer["plan"].path):
+                    self.offer.update(plan=best, saving_s=saving)
+                else:
+                    self.offers += 1
+                    self.offer = {"id": self.offers, "plan": best, "saving_s": saving}
         else:
-            self.offered = 0
+            self.offered, self.offer = 0, None
+
+    def accept(self, offer_id):
+        """Take an offered detour, worked out again from where the vehicle is now."""
+        if not self.offer or self.offer["id"] != offer_id or not self.gps_ok:
+            return False
+        best = self._replan()
+        if not best.ok:
+            return False
+        self._announce(best)
+        return True
+
+    def reject(self, offer_id):
+        if not self.offer or self.offer["id"] != offer_id:
+            return False
+        self.rejected.append(set(self.offer["plan"].path))
+        self.offer, self.offered = None, 0
+        return True
+
+    def locate(self, index, offset):
+        """The vehicle is `offset` metres along route.path[index], at or beyond where it was."""
+        if not self.driven:
+            self.driven = [self.route.path[0]]
+        self.driven += self.route.path[self.at + 1:index + 1]
+        self.offset = offset if index > self.at else max(self.offset, offset)
+        self.at = max(self.at, index)
