@@ -1,0 +1,33 @@
+# System 5 report handling. ALL PROVISIONAL: chosen by judgement, not fitted to any data.
+area:                       # reports outside this box are rejected (roughly Delhi)
+  lat: [28.40, 28.90]
+  lon: [76.83, 77.35]
+distance_m: 100             # from the first report of an incident
+time_window_min: 30         # between a report and the nearest report already in the incident
+direction_tolerance_deg: 45 # N and NE may be one incident; N and E, or N and S, never
+max_future_s: 120           # observed_at this far past received_at is rejected (clock error)
+max_age_h: 24               # older observations are rejected
+expire_min:                 # unverified reports, counted from observed_at
+  accident: 60
+  breakdown: 60
+  blockage: 90
+  congestion: 20
+  signal_fault: 180
+  other: 30
+review_overdue_min: 240     # verified incidents and closures with no news for this long
+copy_min_chars: 20          # identical notes at least this long are one copied report
+camera_repeat_min: 10       # a System 2 condition that lasts is reported again this often
+flood:
+  count: 5                  # more reports than this from one source
+  window_min: 10            # inside this many minutes
+priority:                   # a sorting aid with reasons, NOT a probability
+  closure: 3                # someone says closed
+  partial: 1
+  conflict: 2
+  per_source: 1
+  max_source_points: 3
+  seen_10_min: 2
+  seen_30_min: 1
+  high: 6
+  medium: 3
+  # verified closure or overdue review: always high. Only flooding sources, or reopened: low.

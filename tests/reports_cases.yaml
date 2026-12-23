@@ -1,0 +1,322 @@
+# System 5 expected results, written BEFORE the rules. All reports are FICTIONAL, at Delhi coordinates.
+# Times are minutes after 2026-12-01 06:00 UTC. "at" is observed_at; "recv" is received_at (default: at).
+# Defaults: dir N, type accident, pass unsure, veh all, no road.
+# expect: checked at minute "now". "has" lists every report id in that incident.
+positions:
+  P:      [28.61390, 77.20900]
+  P_40:   [28.61426, 77.20900]   # about 40 m north of P
+  P_80:   [28.61462, 77.20900]
+  P_160:  [28.61534, 77.20900]
+  Q1:     [28.6500, 77.2000]
+  Q2:     [28.6600, 77.2000]
+  Q3:     [28.6700, 77.2000]
+  Q4:     [28.6800, 77.2000]
+  Q5:     [28.5500, 77.2500]
+  Q6:     [28.5600, 77.2500]
+  Q7:     [28.5700, 77.2500]
+  Q8:     [28.5800, 77.2500]
+
+cases:
+  five_copies_of_one_report:
+    events:
+      - report: {id: c1, src: [app_user, u1], at: 0, pos: P, pass: partial, note: "Truck overturned near gate two, one lane blocked"}
+      - report: {id: c1, src: [app_user, u1], at: 0, pos: P, pass: partial, note: "Truck overturned near gate two, one lane blocked"}
+      - report: {id: c2, src: [app_user, u2], at: 1, pos: P, pass: partial, note: "Truck overturned near gate two, one lane blocked"}
+      - report: {id: c3, src: [app_user, u3], at: 2, pos: P, pass: partial, note: "truck overturned near gate two,  one lane blocked!"}
+      - report: {id: c4, src: [app_user, u4], at: 3, pos: P, pass: partial, note: "Truck overturned near gate two, one lane blocked"}
+      - report: {id: c5, src: [app_user, u5], at: 4, pos: P, pass: partial, note: "Truck overturned near gate two, one lane blocked"}
+    now: 5
+    expect:
+      duplicates: 1
+      incidents:
+        - {has: [c1, c2, c3, c4, c5], status: unverified, sources: 1, closed: false, priority: medium}
+
+  three_independent_reports:
+    events:
+      - report: {id: a, src: [app_user, u1], at: 0, pos: P, pass: closed, note: "Road fully blocked by a bus and a car"}
+      - report: {id: b, src: [app_user, u2], at: 2, pos: P_40, pass: closed, note: "Cannot get through, two vehicles crashed"}
+      - report: {id: c, src: [operator, o1], at: 3, pos: P, pass: closed, note: "Caller says no vehicle can pass"}
+    now: 5
+    expect:
+      incidents:
+        - {has: [a, b, c], status: unverified, sources: 3, closed: false, priority: high}
+
+  opposite_directions:
+    events:
+      - report: {id: n, src: [app_user, u1], at: 0, pos: P, dir: N}
+      - report: {id: s, src: [app_user, u2], at: 1, pos: P, dir: S}
+    now: 5
+    expect:
+      links: []
+      incidents:
+        - {has: [n], status: unverified, sources: 1, priority: medium}
+        - {has: [s], status: unverified, sources: 1, priority: medium}
+
+  flyover_and_road_below:
+    events:
+      - report: {id: f, src: [app_user, u1], at: 0, pos: P, road: FLYOVER}
+      - report: {id: g, src: [app_user, u2], at: 1, pos: P, road: BELOW}
+    now: 5
+    expect:
+      links: []
+      incidents:
+        - {has: [f], status: unverified, sources: 1, priority: medium}
+        - {has: [g], status: unverified, sources: 1, priority: medium}
+
+  road_unknown_between_flyover_and_below:
+    events:
+      - report: {id: x, src: [app_user, u3], at: 0, pos: P}
+      - report: {id: f, src: [app_user, u1], at: 1, pos: P, road: FLYOVER}
+      - report: {id: g, src: [app_user, u2], at: 2, pos: P, road: BELOW}
+    now: 5
+    expect:
+      links: [[x, f], [x, g]]
+      incidents:
+        - {has: [x], sources: 1}
+        - {has: [f], sources: 1}
+        - {has: [g], sources: 1}
+
+  road_unknown_with_one_known_road:
+    events:
+      - report: {id: f, src: [app_user, u1], at: 0, pos: P, road: FLYOVER}
+      - report: {id: x, src: [app_user, u2], at: 1, pos: P}
+    now: 5
+    expect:
+      incidents:
+        - {has: [f, x], sources: 2}
+
+  unknown_direction_is_only_a_possible_match:
+    events:
+      - report: {id: n, src: [app_user, u1], at: 0, pos: P, dir: N}
+      - report: {id: u, src: [app_user, u2], at: 1, pos: P, dir: unknown}
+    now: 5
+    expect:
+      links: [[n, u]]
+      incidents:
+        - {has: [n], status: unverified, sources: 1, priority: medium}
+        - {has: [u], status: unverified, sources: 1, priority: medium}
+
+  near_directions_merge_crossing_do_not:
+    events:
+      - report: {id: n, src: [app_user, u1], at: 0, pos: P, dir: N}
+      - report: {id: ne, src: [app_user, u2], at: 1, pos: P, dir: NE}
+      - report: {id: e, src: [app_user, u3], at: 2, pos: P, dir: E}
+    now: 5
+    expect:
+      links: []
+      incidents:
+        - {has: [n, ne], sources: 2}
+        - {has: [e], sources: 1}
+
+  open_against_closed:
+    events:
+      - report: {id: a, src: [app_user, u1], at: 0, pos: P, pass: closed}
+      - report: {id: b, src: [app_user, u2], at: 3, pos: P, pass: open}
+    now: 5
+    expect:
+      incidents:
+        - {has: [a, b], status: needs_review, sources: 2, closed: false, priority: high}
+
+  late_and_out_of_order:
+    events:
+      - report: {id: b, src: [app_user, u2], at: 10, pos: P}
+      - report: {id: a, src: [app_user, u1], at: 0, recv: 20, pos: P}
+    now: 25
+    expect:
+      incidents:
+        - {has: [a, b], status: unverified, sources: 2, priority: medium}
+
+  older_report_arriving_late_does_not_override:
+    events:
+      - report: {id: newer, src: [app_user, u1], at: 20, pos: P, pass: open}
+      - report: {id: older, src: [app_user, u1], at: 5, recv: 25, pos: P, pass: closed}
+    now: 25
+    expect:
+      incidents:
+        - {has: [newer, older], status: unverified, sources: 1, priority: medium}
+
+  correction_moves_a_report:
+    events:
+      - report: {id: x1, src: [app_user, u1], at: 0, pos: Q1}
+      - report: {id: y1, src: [app_user, u2], at: 1, pos: P}
+      - report: {id: x2, src: [app_user, u1], at: 0, recv: 3, pos: P, corrects: x1}
+      - report: {id: z, src: [app_user, u9], at: 0, recv: 4, pos: Q2, corrects: y1}
+    now: 5
+    expect:
+      rejected: {z: "only the same source"}
+      incidents:
+        - {has: [x1, x2, y1], status: unverified, sources: 2, priority: medium}
+
+  withdrawal:
+    events:
+      - report: {id: a, src: [app_user, u1], at: 0, pos: P, pass: closed}
+      - withdraw: {id: a, by: [app_user, u2], at: 1, why: "not mine"}
+      - withdraw: {id: a, by: [app_user, u1], at: 2, why: "wrong place"}
+    now: 5
+    expect:
+      refused: 1
+      incidents:
+        - {has: [a], status: withdrawn, sources: 0, closed: false, priority: none}
+
+  unverified_report_expires:
+    events:
+      - report: {id: a, src: [app_user, u1], at: 0, pos: P, pass: closed}
+    now: 61
+    expect:
+      incidents:
+        - {has: [a], status: expired, sources: 0, closed: false, priority: none}
+
+  operator_verifies_without_closing:
+    events:
+      - report: {id: a, src: [app_user, u1], at: 0, pos: P, pass: partial}
+      - verify: {id: a, by: [operator, o1], at: 5, why: "seen on camera"}
+    now: 100
+    expect:
+      incidents:
+        - {has: [a], status: verified, sources: 1, closed: false, overdue: false, priority: low}
+
+  verified_closure_does_not_expire:
+    events:
+      - report: {id: a, src: [app_user, u1], at: 0, pos: P, pass: closed}
+      - close: {id: a, by: [authority, police1], at: 5, why: "officer on site"}
+    now: 100
+    expect:
+      incidents:
+        - {has: [a], status: closed, sources: 1, closed: true, overdue: false, priority: high}
+
+  old_verified_closure_is_overdue_not_reopened:
+    events:
+      - report: {id: a, src: [app_user, u1], at: 0, pos: P, pass: closed}
+      - close: {id: a, by: [authority, police1], at: 5, why: "officer on site"}
+    now: 3000
+    expect:
+      incidents:
+        - {has: [a], status: closed, sources: 1, closed: true, overdue: true, priority: high}
+
+  app_users_and_cameras_cannot_close:
+    events:
+      - report: {id: a, src: [app_user, u1], at: 0, pos: P, pass: closed}
+      - report: {id: b, src: [app_user, u2], at: 0, pos: P, pass: closed}
+      - report: {id: c, src: [app_user, u3], at: 1, pos: P, pass: closed}
+      - report: {id: d, src: [app_user, u4], at: 1, pos: P, pass: closed}
+      - report: {id: e, src: [app_user, u5], at: 2, pos: P_40, pass: closed}
+      - report: {id: f, src: [camera, cam7], at: 2, pos: P, pass: closed}
+      - close: {id: a, by: [app_user, u1], at: 3, why: "I am here"}
+      - verify: {id: a, by: [camera, cam7], at: 3, why: "seen"}
+    now: 5
+    expect:
+      refused: 2
+      incidents:
+        - {has: [a, b, c, d, e, f], status: unverified, sources: 6, closed: false, priority: high}
+
+  operator_reopens:
+    events:
+      - report: {id: a, src: [app_user, u1], at: 0, pos: P, pass: closed}
+      - close: {id: a, by: [operator, o1], at: 5, why: "confirmed by patrol"}
+      - reopen: {id: a, by: [operator, o2], at: 50, why: "vehicles removed"}
+      - report: {id: later, src: [app_user, u2], at: 60, pos: P, pass: closed}
+    now: 70
+    expect:
+      incidents:
+        - {has: [a], status: reopened, closed: false, priority: low}
+        - {has: [later], status: unverified, sources: 1, closed: false, priority: high}
+
+  open_claim_after_a_verified_closure:
+    events:
+      - report: {id: a, src: [app_user, u1], at: 0, pos: P, pass: closed}
+      - close: {id: a, by: [operator, o1], at: 5, why: "confirmed"}
+      - report: {id: b, src: [app_user, u2], at: 185, pos: P, pass: open}
+    now: 190
+    expect:
+      incidents:
+        - {has: [a, b], status: needs_review, sources: 2, closed: true, priority: high}
+
+  two_accidents_close_together:
+    events:
+      - report: {id: a, src: [app_user, u1], at: 0, pos: P, road: R1}
+      - report: {id: b, src: [app_user, u2], at: 1, pos: P_160, road: R1}
+    now: 5
+    expect:
+      incidents:
+        - {has: [a], sources: 1, priority: medium}
+        - {has: [b], sources: 1, priority: medium}
+
+  no_chaining_along_the_road:
+    events:
+      - report: {id: a, src: [app_user, u1], at: 0, pos: P}
+      - report: {id: b, src: [app_user, u2], at: 1, pos: P_80}
+      - report: {id: c, src: [app_user, u3], at: 2, pos: P_160}
+    now: 5
+    expect:
+      incidents:
+        - {has: [a, b], sources: 2}
+        - {has: [c], sources: 1}
+
+  bad_data_is_rejected:
+    events:
+      - report: {id: lat, src: [app_user, u1], at: 0, pos: [95.0, 77.2]}
+      - report: {id: far, src: [app_user, u1], at: 0, pos: [19.07, 72.87]}
+      - report: {id: fut, src: [app_user, u1], at: 30, recv: 0, pos: P}
+      - report: {id: old, src: [app_user, u1], at: -2000, recv: 0, pos: P}
+      - report: {id: typ, src: [app_user, u1], at: 0, pos: P, type: earthquake}
+      - report: {id: src, src: [neighbour, u1], at: 0, pos: P}
+      - report: {id: who, src: [app_user, ""], at: 0, pos: P}
+    now: 5
+    expect:
+      rejected: {lat: "latitude", far: "outside", fut: "future", old: "too old", typ: "type",
+                 src: "source_type", who: "source_id"}
+      incidents: []
+
+  one_user_sends_many_false_reports:
+    events:
+      - report: {id: q1, src: [app_user, bad], at: 0, pos: Q1, pass: closed}
+      - report: {id: q2, src: [app_user, bad], at: 1, pos: Q2, pass: closed}
+      - report: {id: q3, src: [app_user, bad], at: 2, pos: Q3, pass: closed}
+      - report: {id: q4, src: [app_user, bad], at: 3, pos: Q4, pass: closed}
+      - report: {id: q5, src: [app_user, bad], at: 4, pos: Q5, pass: closed}
+      - report: {id: q6, src: [app_user, bad], at: 5, pos: Q6, pass: closed}
+      - report: {id: q7, src: [app_user, bad], at: 6, pos: Q7, pass: closed}
+      - report: {id: q8, src: [app_user, bad], at: 7, pos: Q8, pass: closed}
+    now: 8
+    expect:
+      incidents:
+        - {has: [q1], sources: 1, closed: false, priority: low}
+        - {has: [q2], sources: 1, closed: false, priority: low}
+        - {has: [q3], sources: 1, closed: false, priority: low}
+        - {has: [q4], sources: 1, closed: false, priority: low}
+        - {has: [q5], sources: 1, closed: false, priority: low}
+        - {has: [q6], sources: 1, closed: false, priority: low}
+        - {has: [q7], sources: 1, closed: false, priority: low}
+        - {has: [q8], sources: 1, closed: false, priority: low}
+
+  camera_reports_from_system_2:
+    events:
+      - report: {id: s1, src: [camera, cam7], at: 0, pos: P, type: blockage, pass: closed, note: "suspected_closed (System 2)"}
+      - report: {id: s2, src: [camera, cam7], at: 1, pos: P, type: blockage, pass: closed, note: "suspected_closed (System 2)"}
+      - report: {id: s3, src: [camera, cam7], at: 2, pos: P, type: other, pass: unsure, note: "unusual_stop (System 2)"}
+    now: 3
+    expect:
+      incidents:
+        - {has: [s1, s2, s3], status: unverified, sources: 1, closed: false, priority: high}
+
+  # Two cases added after the first run, from reading the rules; expected results written before the fix.
+  correction_cannot_move_a_verified_closure:
+    events:
+      - report: {id: a, src: [app_user, u1], at: 0, pos: P, pass: closed}
+      - close: {id: a, by: [operator, o1], at: 5, why: "confirmed"}
+      - report: {id: b, src: [app_user, u1], at: 0, recv: 10, pos: Q1, pass: closed, corrects: a}
+    now: 12
+    expect:
+      incidents:
+        - {has: [a], status: closed, closed: true, priority: high}
+        - {has: [b], status: unverified, closed: false}
+
+  verify_after_close_keeps_the_road_closed:
+    events:
+      - report: {id: a, src: [app_user, u1], at: 0, pos: P, pass: closed}
+      - close: {id: a, by: [authority, police1], at: 5, why: "officer on site"}
+      - verify: {id: a, by: [operator, o1], at: 8, why: "seen on camera too"}
+    now: 10
+    expect:
+      incidents:
+        - {has: [a], status: closed, closed: true, priority: high}

@@ -20,11 +20,8 @@ def decide(evidence, limits, signal="unknown", faults=(), view="clear"):
     if not demand and not any(z["vehicles"] or z["exits"] for z in zones.values()):
         return UNCERTAIN, "no traffic"
 
-    def flowing(z):
-        return z["since_car_exit_s"] is not None and z["since_car_exit_s"] <= limits["recent_exit_s"]
-
     blocked = [n for n, z in zones.items() if z["obstructed"]]
-    moving = [n for n, z in zones.items() if flowing(z) and not z["obstructed"]]
+    moving = flowing_zones(zones, limits)
     stopped = sum(z["stopped"] for z in zones.values())
     if signal == "red" and stopped:
         return UNCERTAIN, "stopped vehicles on a red signal"
@@ -51,6 +48,29 @@ def decide(evidence, limits, signal="unknown", faults=(), view="clear"):
     if stopped and signal != "green":
         return UNCERTAIN, f"stopped vehicles and signal {signal}"
     return UNCERTAIN, "no recent car-or-larger exit"
+
+
+def flowing_zones(zones, limits):
+    """Zones a car-or-larger vehicle has left recently and where nothing is obstructing."""
+    return [n for n, z in zones.items() if z["since_car_exit_s"] is not None
+            and z["since_car_exit_s"] <= limits["recent_exit_s"] and not z["obstructed"]]
+
+
+def unusual_stop(evidence, limits, signal="unknown", faults=()):
+    """A vehicle drove in, stopped and stayed, while other zones still flow.
+
+    Returns the zone names: a hint for the operator to look. It says nothing about why it stopped.
+    Silent for queues, on red, with an unknown signal and any queue, and for vehicles parked from the start.
+    """
+    zones = evidence["zones"]
+    if faults or evidence["tracking_poor"] or evidence["observed_s"] < limits["window_s"] or signal == "red":
+        return []
+    if signal == "unknown" and any(z["queued"] for z in zones.values()):
+        return []
+    flowing = flowing_zones(zones, limits)
+    return [n for n, z in zones.items()
+            if z["stopped_after_arriving"] and z["obstructed"] and not z["queued"]
+            and any(other != n for other in flowing)]
 
 
 class Stabiliser:

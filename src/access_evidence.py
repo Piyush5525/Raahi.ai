@@ -57,7 +57,8 @@ class Direction:
             point = bottom_centre(o["box"])
             track = self.tracks.get(o["track_id"])
             if track is None:
-                track = self.tracks[o["track_id"]] = {"first": t, "points": deque(), "stopped_since": None}
+                track = self.tracks[o["track_id"]] = {"first": t, "points": deque(), "stopped_since": None,
+                                                      "origin": point}
                 self._inherit(t, o, track)
             track.update(last=t, box=o["box"], group=o["group"], zone=self.zone_of(point))
             points = track["points"]
@@ -70,6 +71,8 @@ class Direction:
                 if math.dist(point, points[0][1]) / span / size < limits["stop_speed"]:
                     if track["stopped_since"] is None:
                         track["stopped_since"] = points[0][0]
+                        # seen driving to this spot, not standing there when first seen
+                        track["arrived"] = math.dist(points[0][1], track["origin"]) >= limits["arrived_sizes"] * size
                         track["had_traffic"] = any(
                             other != o["track_id"] and when >= points[0][0] - limits["recent_traffic_s"]
                             for when, other in self.moving.get(track["zone"], []))
@@ -102,6 +105,7 @@ class Direction:
                     and 0 < t - other["last"] <= self.limits["lost_grace_s"] and iou(other["box"], o["box"]) > 0.5:
                 track["stopped_since"] = other["stopped_since"]
                 track["had_traffic"] = other.get("had_traffic", False)
+                track["origin"], track["arrived"] = other["origin"], other.get("arrived", False)
                 other["stopped_since"] = None
                 return
 
@@ -147,6 +151,8 @@ class Direction:
                 "queued": len(stops) >= limits["queue_vehicles"],
                 "obstructed": stuck and used,
                 "parked_only": stuck and not used,  # never used by moving traffic: not a blockage
+                "stopped_after_arriving": stuck and any(tr.get("arrived") and tr.get("had_traffic")
+                                                        for tr in here if tr["stopped_since"] is not None),
             }
         started = [tr for tr in self.tracks.values()
                    if tr["first"] > t - limits["window_s"] and t - tr["last"] > 1.0]

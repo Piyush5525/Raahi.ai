@@ -2,7 +2,7 @@
 import yaml
 
 from access_evidence import CameraHealth, Direction
-from access_rules import Stabiliser, ambulance_access, decide
+from access_rules import Stabiliser, ambulance_access, decide, unusual_stop
 from track import ROOT
 
 ACCESS = ROOT / "config" / "access.yaml"
@@ -42,5 +42,6 @@ class Monitor:
             status, reason = self.stable[name].update(t, raw, why, urgent=bool(faults))
             results[name] = {"status": status, "reason": reason, "raw_status": raw,
                              "ambulance_access": ambulance_access(status, evidence, self.limits),
+                             "unusual_stop": unusual_stop(evidence, self.limits, signal, faults),
                              "signal": signal, "evidence": evidence}
         return results

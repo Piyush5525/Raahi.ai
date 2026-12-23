@@ -1,0 +1,16 @@
+# Expected unusual_stop hints on SIMULATED scenarios, written before the rule existed.
+# end: zones hinted at the end of the scenario. ever: zones hinted at any time.
+stops_after_traffic:          {end: [zone2], ever: [zone2]}
+stops_then_drives_on:         {end: [], ever: [zone2]}
+stops_briefly:                {end: [], ever: []}
+parked_from_start_unused:     {end: [], ever: []}
+parked_from_start_used_later: {end: [], ever: []}
+parked_from_start_no_exits:   {end: [], ever: []}
+stops_on_red:                 {end: [], ever: []}
+queue_red:                    {end: [], ever: []}
+queue_unknown_signal:         {end: [], ever: []}
+queue_in_stopped_zone_green:  {end: [], ever: []}
+free_left_beside_red:         {end: [], ever: []}
+lone_stop_beside_queue_unknown: {end: [], ever: []}
+all_zones_blocked_green:      {end: [], ever: []}
+bad_camera:                   {end: [], ever: []}

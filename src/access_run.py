@@ -92,6 +92,7 @@ def run_clip(name, clip_zones, profile, signal):
                 rows.append({"clip": name, "profile": profile, "direction": direction, "time_s": round(t, 1),
                              "status": r["status"], "ambulance_access": r["ambulance_access"], "signal": signal,
                              "raw_status": r["raw_status"], "reason": r["reason"],
+                             "unusual_stop": " ".join(r["unusual_stop"]),
                              "arrivals": sum(z["arrivals"] for z in zones.values()),
                              "car_or_larger_exits": sum(n for z in zones.values() for g, n in z["exits"].items()
                                                         if g in ("car", "bus", "truck", "van")),
@@ -112,6 +113,9 @@ def run_clip(name, clip_zones, profile, signal):
             text(image, f"{direction}: {r['status'].upper()}  ambulance: {r['ambulance_access']}  "
                  f"signal: {signal}  t={t:.1f}s", 20, y, COLOURS[r["status"]], 1.1)
             text(image, r["reason"][:110], 20, y + 38, size=0.8)
+            if r["unusual_stop"]:
+                text(image, f"UNUSUAL STOP in {', '.join(r['unusual_stop'])} - operator check", 20, y + 72,
+                     (0, 255, 255), 0.9)
         writer.write(image)
     writer.release()
     return rows

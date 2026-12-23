@@ -71,6 +71,9 @@ Rules only, on live System 1 tracks. Status is `open`, `partial`, `suspected_clo
   other traffic uses it is reported as parked, not as a blockage. For this reason the inputs of the
   `one_zone_blocked` and `blockage_clears` scenarios were changed (traffic first, then the stop); their
   expected results were not.
+- `unusual_stop` is a separate hint for the operator, never "accident": one vehicle drove in, stayed stopped, and
+  other zones still flow. It is silent for queues, on red, with an unknown signal and any queue, and for vehicles
+  parked from the start. A single vehicle waiting at an unknown red light can still raise it.
 - With the signal unknown, a queue beside moving traffic is `uncertain`, so a real breakdown with a queue
   behind it is not reported as `partial`.
 
@@ -100,6 +103,24 @@ the model weights made here, is for non-commercial use. Dataset:
 [picekl/accident](https://www.kaggle.com/datasets/picekl/accident), "ACCIDENT: A Benchmark Dataset for Vehicle
 Accident Detection from Traffic Surveillance Videos" by Lukas Picek, Michal Cermak, Marek Hanzl and Vojtech Cermak
 ([arXiv 2604.09819](https://arxiv.org/abs/2604.09819)). Backbone: DINOv2 ViT-S/14, Apache 2.0.
+
+## Reports (System 5)
+
+Rules only, in memory: no database, no API, no trained model. Plain Python records
+([src/reports.py](src/reports.py), [src/incidents.py](src/incidents.py)); System 2 output comes in through
+[src/reports_camera.py](src/reports_camera.py) as camera reports.
+
+```powershell
+.\.venv\Scripts\python.exe src\reports_sim.py     # SIMULATED merge errors
+```
+
+- Only an **operator or authority** can verify, close or reopen. Any number of app or camera reports cannot.
+- Priority is a sorting aid with reasons, **not a probability**. Thresholds in `config/reports.yaml` are provisional.
+- A missing update never means a road has reopened. Unverified reports expire; verified closures become overdue
+  for review.
+- Tested on fictional reports only. [Simulated merge errors](results/reports_simulated.md).
+- Limits: reports with an unknown direction are only linked, so one event often shows as several incidents;
+  two events within 100 m on the same road and direction become one; a reworded copy counts as a new source.
 
 ## Groups
 
