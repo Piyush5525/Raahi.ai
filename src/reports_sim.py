@@ -11,6 +11,7 @@ import random
 from datetime import datetime, timedelta, timezone
 
 from incidents import ROOT, Desk, metres
+from operator_view import cards
 
 SEED, REPORTS = 7, 200
 START = datetime(2026, 12, 1, 0, 0, tzinfo=timezone.utc)
@@ -106,10 +107,14 @@ def score(gps_m, seed=SEED):
                 why = "other (distance to the first report)"
             reasons[why] = reasons.get(why, 0) + 1
             missed.append((a, b, group[b] in links[group[a]]))
+    grouped = cards(incidents, desk.config)
+    events_on = [{owner[r.report_id] for i in card for r in i.reports} for card in grouped]
     true_pairs = sum(owner[a] == owner[b] for a, b in itertools.combinations(owner, 2))
     mixed = sum(len({owner[r.report_id] for r in i.reports}) > 1 for i in incidents)
     split = sum(len({group[r] for r in owner if owner[r] == n}) > 1 for n in range(len(truth)))
-    return {"incidents": len(truth), "found": len(incidents), "true_pairs": true_pairs, "wrong": wrong,
+    return {"cards": len(grouped), "mixed_cards": sum(len(x) > 1 for x in events_on),
+            "events_on_two_cards": sum(sum(n in x for x in events_on) > 1 for n in range(len(truth))),
+            "incidents": len(truth), "found": len(incidents), "true_pairs": true_pairs, "wrong": wrong,
             "missed": missed, "reasons": reasons, "mixed": mixed, "split": split}
 
 
@@ -137,6 +142,15 @@ def main():
     lines.append("")
     for key, label in (("wrong", "wrong-merge pairs"), ("missed", "missed-merge pairs")):
         values = sorted(len(r[key]) for r in many)
+        lines.append(f"Over 20 other seeds (GPS 30 m), {label}: median {values[10]}, range {values[0]}-{values[-1]}.")
+    lines += ["", "## Operator cards (possible matches shown together, nothing merged)", "",
+              "| GPS noise (m) | true events | incidents | cards | cards mixing events | events on more than one card |",
+              "|---|---|---|---|---|---|"]
+    lines += [f"| {gps} | {r['incidents']} | {r['found']} | {r['cards']} | {r['mixed_cards']} | "
+              f"{r['events_on_two_cards']} |" for gps, r in results.items()]
+    lines.append("")
+    for key, label in (("cards", "cards"), ("mixed_cards", "cards mixing events")):
+        values = sorted(r[key] for r in many)
         lines.append(f"Over 20 other seeds (GPS 30 m), {label}: median {values[10]}, range {values[0]}-{values[-1]}.")
     text = "\n".join(lines) + "\n"
     (ROOT / "results" / "reports_simulated.md").write_text(text, encoding="utf-8")

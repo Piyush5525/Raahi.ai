@@ -1,0 +1,43 @@
+# Operator cards, expected results written BEFORE the code. FICTIONAL reports, same format as reports_cases.yaml.
+# A card groups incidents that are only POSSIBLE matches. "cards": the reports on each card.
+cases:
+  unknown_direction_shares_a_card:
+    events:
+      - report: {id: n, src: [app_user, u1], at: 0, pos: P, dir: N}
+      - report: {id: u, src: [app_user, u2], at: 1, pos: P, dir: unknown}
+    cards: [[n, u]]
+
+  opposite_directions_never_share_a_card:
+    events:
+      - report: {id: n, src: [app_user, u1], at: 0, pos: P, dir: N}
+      - report: {id: s, src: [app_user, u2], at: 1, pos: P, dir: S}
+      - report: {id: u, src: [app_user, u3], at: 2, pos: P, dir: unknown}
+    cards: [[n, u], [s]]
+
+  flyover_and_road_below_never_share_a_card:
+    events:
+      - report: {id: f, src: [app_user, u1], at: 0, pos: P, road: FLYOVER}
+      - report: {id: g, src: [app_user, u2], at: 1, pos: P, road: BELOW}
+      - report: {id: x, src: [app_user, u3], at: 2, pos: P}
+    cards: [[f, x], [g]]
+
+  a_chain_of_links_is_cut_by_distance:
+    events:
+      - report: {id: a, src: [app_user, u1], at: 0, pos: P, dir: unknown}
+      - report: {id: b, src: [app_user, u2], at: 1, pos: P_80, dir: unknown}
+      - report: {id: c, src: [app_user, u3], at: 2, pos: P_160, dir: unknown}
+      - report: {id: d, src: [app_user, u4], at: 3, pos: P_240, dir: unknown}
+    cards: [[a, b], [c, d]]
+
+  a_chain_of_links_is_cut_by_time:
+    events:
+      - report: {id: a, src: [app_user, u1], at: 0, pos: P, dir: unknown}
+      - report: {id: b, src: [app_user, u2], at: 25, pos: P, dir: unknown}
+      - report: {id: c, src: [app_user, u3], at: 50, pos: P, dir: unknown}
+    cards: [[a, b], [c]]
+
+  unlinked_incidents_stay_apart:
+    events:
+      - report: {id: a, src: [app_user, u1], at: 0, pos: P, road: R1}
+      - report: {id: b, src: [app_user, u2], at: 1, pos: P_160, road: R1}
+    cards: [[a], [b]]

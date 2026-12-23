@@ -27,3 +27,14 @@ Made-up noise: 60% of reports name the road, 20% do not know the direction, 80% 
 
 Over 20 other seeds (GPS 30 m), wrong-merge pairs: median 12, range 0-29.
 Over 20 other seeds (GPS 30 m), missed-merge pairs: median 135, range 94-170.
+
+## Operator cards (possible matches shown together, nothing merged)
+
+| GPS noise (m) | true events | incidents | cards | cards mixing events | events on more than one card |
+|---|---|---|---|---|---|
+| 10 | 76 | 114 | 74 | 5 | 3 |
+| 30 | 76 | 119 | 79 | 8 | 11 |
+| 60 | 76 | 147 | 116 | 9 | 33 |
+
+Over 20 other seeds (GPS 30 m), cards: median 78, range 72-82.
+Over 20 other seeds (GPS 30 m), cards mixing events: median 9, range 5-11.

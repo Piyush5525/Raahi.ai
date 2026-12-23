@@ -114,6 +114,8 @@ Rules only, in memory: no database, no API, no trained model. Plain Python recor
 .\.venv\Scripts\python.exe src\reports_sim.py     # SIMULATED merge errors
 ```
 
+- The operator view ([src/operator_view.py](src/operator_view.py)) shows possible matches on one **card**, limited by
+  distance and time. Nothing is merged: each incident keeps its own reports and decisions.
 - Only an **operator or authority** can verify, close or reopen. Any number of app or camera reports cannot.
 - Priority is a sorting aid with reasons, **not a probability**. Thresholds in `config/reports.yaml` are provisional.
 - A missing update never means a road has reopened. Unverified reports expire; verified closures become overdue

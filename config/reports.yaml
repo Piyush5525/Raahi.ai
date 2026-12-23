@@ -17,6 +17,8 @@ expire_min:                 # unverified reports, counted from observed_at
 review_overdue_min: 240     # verified incidents and closures with no news for this long
 copy_min_chars: 20          # identical notes at least this long are one copied report
 camera_repeat_min: 10       # a System 2 condition that lasts is reported again this often
+card_distance_m: 150        # operator view: from the first incident on the card
+card_window_min: 30         # and from the time it was first reported
 flood:
   count: 5                  # more reports than this from one source
   window_min: 10            # inside this many minutes

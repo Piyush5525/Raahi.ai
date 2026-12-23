@@ -22,3 +22,4 @@ results/access/*.mp4
 results/zone_previews/
 results/accident_previews/
 .env
+results/operator_view_demo.html

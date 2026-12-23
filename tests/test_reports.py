@@ -140,3 +140,37 @@ def test_system_2_output_is_taken_as_camera_reports(vehicles, signal, status, pa
     assert (incident.sources, incident.status, incident.road_closed) == (1, "unverified", False)
     assert incident.reports[0].passability == passability and incident.reports[0].type != "accident"
     assert not desk.close(incident.incident_id, "cam7", "camera", at(3), "sure")
+
+
+CARDS = yaml.safe_load((ROOT / "tests" / "cards_cases.yaml").read_text(encoding="utf-8"))["cases"]
+
+
+def card_sets(grouped):
+    return sorted(sorted(r.report_id for i in card for r in i.reports) for card in grouped)
+
+
+@pytest.mark.parametrize("name", list(CARDS))
+def test_cards_match_what_was_written_first(name):
+    from operator_view import cards
+    desk = play(CARDS[name]["events"])[0]
+    found = desk.incidents(at(55))
+    before = [(i.incident_id, members(i), i.sources, i.status, list(i.possible_matches)) for i in found]
+    assert card_sets(cards(found, desk.config)) == sorted(sorted(c) for c in CARDS[name]["cards"])
+    assert [(i.incident_id, members(i), i.sources, i.status, list(i.possible_matches)) for i in found] == before
+
+
+def test_a_decision_on_one_incident_leaves_the_others_on_its_card_alone():
+    from operator_view import cards
+    desk = play(CARDS["unknown_direction_shares_a_card"]["events"])[0]
+    assert desk.close("n", "o1", "operator", at(3), "seen by patrol")
+    card, = cards(desk.incidents(at(5)), desk.config)
+    assert {i.incident_id: i.road_closed for i in card} == {"n": True, "u": False}
+
+
+def test_the_view_escapes_what_reporters_write():
+    from operator_view import cards, render
+    desk = Desk()
+    assert desk.submit({**raw({"id": "a", "src": ["app_user", "u1"], "at": 0, "pos": "P"}),
+                        "note": "<script>alert(1)</script>"})[0] == "accepted"
+    page = render(cards(desk.incidents(at(1)), desk.config), "test")
+    assert "<script>" not in page and "&lt;script&gt;" in page
