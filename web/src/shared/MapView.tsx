@@ -10,6 +10,7 @@ export type Line = { coords: LatLon[]; kind: "route" | "old" | "offer" | "closed
 export type Dot = {
   at: LatLon; kind: "ambulance" | "goal" | "report" | "gate" | "closure" | "arrow"; label: string;
   bearing?: number | null; // direction of travel, degrees from north
+  upright?: boolean; // turn only the arrow, so words beside it stay level (for a map that is north up)
   text?: string; // written beside the mark
 };
 export type Place = { name: string; at: LatLon };
@@ -157,7 +158,9 @@ export default function MapView({ roads, lines, dots, fit, follow, places, night
       el.setAttribute("role", "img");
       el.setAttribute("aria-label", d.label);
       if (d.kind === "closure") el.style.zIndex = "3"; // nothing may lie over the word "Closed"
-      const marker = new Marker({ element: el, rotationAlignment: headed ? "map" : "viewport", rotation: headed ? d.bearing! : 0 });
+      if (headed && d.upright) el.querySelector("svg")!.style.transform = `rotate(${d.bearing}deg)`;
+      const turns = headed && !d.upright;
+      const marker = new Marker({ element: el, rotationAlignment: turns ? "map" : "viewport", rotation: turns ? d.bearing! : 0 });
       markers.current.push(marker.setLngLat(lngLat(d.at)).addTo(m));
     }
     for (const p of places ?? []) {

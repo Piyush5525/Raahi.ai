@@ -111,6 +111,7 @@ class Service:
         self._remember(record)
         data = {k: record[k] for k in ("owner", "seq", "position", "arrived")}
         data["change"] = record.get("change")
+        data.update(seen=record.get("seen"), lost_at=record.get("lost_at"))
         data.update(map=self._map_mark(), ends=[node[trip.origin], node[trip.goal]], trip=trip.snapshot())
         for gate_id in trip.locked_by:  # tell the operator, once for each gate and trip
             if (gate_id, trip_id) not in self.alerted:
@@ -160,7 +161,8 @@ class Service:
                 continue
             self.trips[trip_id] = {**{k: data[k] for k in ("owner", "seq", "position", "arrived")},
                                    "trip": Trip.restore(engine, kept), "status": "active", "heading_from": None,
-                                   "off": 0, "change": data.get("change")}
+                                   "off": 0, "change": data.get("change"),
+                                   "seen": data.get("seen"), "lost_at": data.get("lost_at")}
             self._remember(self.trips[trip_id])
 
     # ---- people --------------------------------------------------------------
@@ -261,6 +263,7 @@ class Service:
             if not force and self.synced_at and (now - self.synced_at).total_seconds() < 1:
                 return
             self.synced_at = now
+            self._expire_lost(now)
             self.env.refresh(now)
             self.incidents = self.desk.incidents(now)
             updates = {}
@@ -281,6 +284,17 @@ class Service:
                     if record["status"] == "active" and not record["arrived"]:
                         record["trip"].check()
                         self._save(trip_id)
+
+    def _expire_lost(self, now):
+        """GPS lost for too long: routes planned from the last known position are withdrawn."""
+        limit = self.env.engine.cfg["gps"]["keep_route_s"]
+        for trip_id, record in self.trips.items():
+            trip = record.get("trip")
+            if record["status"] == "active" and not trip.gps_ok and not trip.expired \
+                    and record.get("lost_at") is not None and now.timestamp() - record["lost_at"] >= limit:
+                trip.expire_gps()
+                self.revision += 1
+                self._save(trip_id)
 
     # ---- reports and decisions ------------------------------------------------
 
@@ -576,7 +590,7 @@ class Service:
         """Changes when this trip's state may have: it moved, or something shared changed."""
         return self.revision - self.moves, self.trips.get(trip_id, {}).get("moves", 0)
 
-    def location(self, user, trip_id, lat, lon, gps_lost, seq):
+    def location(self, user, trip_id, lat, lon, gps_lost, seq, heading=None):
         with self.lock:
             record = self._record(user, trip_id)
             if record["status"] != "active":
@@ -587,16 +601,19 @@ class Service:
             self.sync()
             trip = record["trip"]
             if gps_lost:
-                trip.lose_gps()
+                if trip.gps_ok:
+                    record["lost_at"] = self.clock().timestamp()
+                trip.lose_gps(keep=True)
                 record.pop("recent", None)
             elif lat is None or lon is None:
                 raise Refused(422, "a location needs lat and lon")
             else:
                 self.store.add_track(trip_id, self.clock().isoformat(), lat, lon)
                 was_lost = not trip.gps_ok
-                trip.gps_ok = True
+                trip.gps_ok, record["lost_at"] = True, None
                 known = self._place(record, self.env.xy(lat, lon))
-                record["position"] = {"lat": lat, "lon": lon}
+                record["position"] = {"lat": lat, "lon": lon, "heading": heading}
+                record["seen"] = self.clock().timestamp()
                 if not known:
                     pass  # which road and direction is not clear yet: plan nothing from an old position
                 elif was_lost or trip.route is None:
@@ -720,7 +737,8 @@ class Service:
                 return out
             trip, engine = record["trip"], self.env.engine
             out["closed"] = [self.coords([i]) for i, s in sorted(engine.board.state().items()) if s[0] == CLOSED]
-            out.update(message=trip.message, gps_ok=trip.gps_ok)
+            out.update(message=trip.message, gps_ok=trip.gps_ok, from_last_known=trip.from_last_known,
+                       position_age_s=self._age(record))
             if trip.route:
                 path, offset = trip.ahead()
                 eta, low, high, _ = engine.time_of(path, offset, engine.board.state())
@@ -734,6 +752,7 @@ class Service:
                 if trip.version > 1:
                     why = record.get("change")
                     out["alerts"].append({**(why if why and why["version"] == trip.version else {}),
+                                          **({"last_known": True} if trip.from_last_known else {}),
                                           "id": f"route-{trip.version}", "kind": "route_changed",
                                           "version": trip.version})
                 out["gates"] = [self._gate(engine.gates[g]) for g in trip.gates_to_pass()]
@@ -771,6 +790,11 @@ class Service:
                     break
         return sorted(out, key=lambda a: a["id"])
 
+    def _age(self, record):
+        """Whole seconds since the position was received, or None if there has been none."""
+        seen = record.get("seen")
+        return None if seen is None else max(0, int(self.clock().timestamp() - seen))
+
     def ambulances(self, role):
         """Active trips, for the operator's map."""
         if role not in DECIDERS:
@@ -783,7 +807,8 @@ class Service:
                     continue
                 path = record["trip"].route.path if record["trip"].route else []
                 out.append({"id": trip_id, "driver": record["owner"], "position": record["position"],
-                            "coords": self.coords(path), "routed": bool(path)})
+                            "coords": self.coords(path), "routed": bool(path),
+                            "age_s": self._age(record), "gps_ok": record["trip"].gps_ok})
             return {"trips": out}
 
     def hospitals(self, at=None):

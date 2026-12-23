@@ -389,6 +389,7 @@ def test_gps_lost_then_closure_withdraws_the_route(world):
     world.at(trip["id"], 200)
     lost = world.post("driver1", f"/trips/{trip['id']}/location", {"gps_lost": True, "seq": 50}).json()
     assert lost["gps_ok"] is False
+    world.clock.tick(61)  # past the time a route is still given from the last known position
     world.closed_report()
     state = world.state(trip["id"])
     assert state["route"] is None and "no_route" in kinds(state)
@@ -455,6 +456,7 @@ def test_gps_back_further_on_plans_from_there_not_from_the_old_position(world):
     world.at(trip["id"], 100)
     world.at(trip["id"], 200)
     world.post("driver1", f"/trips/{trip['id']}/location", {"gps_lost": True, "seq": 50})
+    world.clock.tick(61)
     world.closed_report()                                        # B-C closes; the route is withdrawn
     world.seq = 50
     state = world.at(trip["id"], 1200)                           # it had already driven past

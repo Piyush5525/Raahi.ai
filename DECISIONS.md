@@ -99,3 +99,12 @@ Each is reversible. Newest at the bottom.
 54. (Fixes) Hospital duplicates and doubtful entries are listed in config/hospitals.yaml. Judged by name and address
     (ASSUMPTION). Doubtful ones are folded under "Needs checking"; the map data is unchanged.
 55. (Fixes) A place name that would lie over a "Closed" mark is hidden while it would.
+
+56. (Combined A) Your report: GPS loss had been switched on. The driver page stopped sending positions at 15:41:40 UTC
+    while still in use, and only its "Simulate GPS loss" button makes the server treat GPS as lost. Hidden windows
+    were still a real risk, so the simulation now steps by elapsed time on a worker's timer.
+57. (Combined A) Within 60 s of losing GPS (ASSUMPTION, config/route.yaml) a closure gets a route from the last known
+    position, marked so; after that it is withdrawn. The driver's marker now stays at the last known position, as
+    the operator's does.
+58. (Combined A) **FOR YOU TO CHECK:** two server tests and browser test 12 expected an immediate withdrawal. Their
+    expected results are unchanged; their GPS loss now lasts longer than the 60 s (test 12: the limit is set to 1 s).

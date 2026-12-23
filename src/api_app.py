@@ -38,6 +38,7 @@ class Location(Body):
     lat: float | None = Field(default=None, ge=-90, le=90, allow_inf_nan=False)
     lon: float | None = Field(default=None, ge=-180, le=180, allow_inf_nan=False)
     gps_lost: bool = False
+    heading: float | None = Field(default=None, ge=0, le=360, allow_inf_nan=False)
 
 
 class NewReport(Point):
@@ -133,7 +134,7 @@ def create_app(service, extra=None):
 
     @app.post("/trips/{trip_id}/location")
     def location(trip_id: str, body: Location, who=Depends(user)):
-        return service.location(who[0], trip_id, body.lat, body.lon, body.gps_lost, body.seq)
+        return service.location(who[0], trip_id, body.lat, body.lon, body.gps_lost, body.seq, body.heading)
 
     @app.post("/trips/{trip_id}/end")
     def end(trip_id: str, who=Depends(user)):

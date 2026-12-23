@@ -180,3 +180,4 @@ header.bar button { white-space: nowrap; }
 .warn-text { display: block; margin: -.25rem 0 .5rem; font-weight: 600; }
 .ai { display: inline-block; border: 1px solid var(--line); border-radius: 6px; padding: 0 .35rem; font-size: 1rem; font-weight: 600; }
 .apart summary { min-height: 48px; display: flex; align-items: center; font-weight: 700; }
+.demo summary b { display: block; white-space: nowrap; }

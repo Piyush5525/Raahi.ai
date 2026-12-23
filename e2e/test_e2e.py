@@ -243,9 +243,9 @@ class Demo:
 @pytest.fixture
 def demo(env, browser, tmp_path):
     d = Demo(env, browser, tmp_path)
-    cfg = dict(d.env.engine.cfg["status"])
+    cfg, gps = dict(d.env.engine.cfg["status"]), dict(d.env.engine.cfg["gps"])
     yield d
-    d.env.engine.cfg["status"] = cfg
+    d.env.engine.cfg["status"], d.env.engine.cfg["gps"] = cfg, gps
     d.close()
     assert not d.errors, d.errors
 
@@ -501,6 +501,7 @@ def test_11_connection_lost_and_restored(demo):
 
 
 def test_12_gps_lost(demo):
+    demo.env.engine.cfg["gps"] = {"keep_route_s": 1}  # here the loss has already lasted too long (see test_43)
     page = demo.driver()
     page.wait_for_timeout(2500)
     demo_controls(page)
@@ -1242,3 +1243,59 @@ def test_41_bus_data_is_translated_on_the_hindi_preview(demo):
     page.get_by_role("button", name="वापस").click()
     expect(page.locator(".phone")).to_contain_text("बस डेटा:")
     expect(page.locator(".phone")).not_to_contain_text("Bus data")
+
+
+# ---- the SIMULATED ambulance and GPS loss ------------------------------------------------------------------------
+
+def test_42_the_ambulance_keeps_driving_when_the_page_timers_are_slowed(demo):
+    """As a browser does to a window behind another: the page's own timers run once a minute."""
+    original = demo.page
+
+    def slowed(path, user, size, prefs=None):
+        context = demo.browser.new_context(viewport={"width": size[0], "height": size[1]})
+        context.add_init_script("const real = window.setInterval; window.setInterval = (f, ms) => real(f, Math.max(ms, 60000));")
+        demo.contexts.append(context)
+        page = context.new_page()
+        page.on("pageerror", lambda e: demo.errors.append(str(e)))
+        page.goto(demo.base + path)
+        page.fill("input[name=username]", user)
+        page.fill("input[name=password]", PASSWORD[user])
+        page.click("button.primary")
+        return page
+
+    demo.page = slowed
+    page = demo.driver(speed=4)
+    demo.page = original
+    record = next(iter(demo.service.trips.values()))
+    page.wait_for_timeout(2500)
+    first = dict(record["position"])
+    ops = demo.operator()  # the operator window is now the one in use
+    ops.wait_for_timeout(4000)
+    assert record["position"] != first and demo.service._age(record) <= 3
+
+
+def test_43_gps_loss_keeps_a_route_from_the_last_position_and_both_maps_agree(demo):
+    page = demo.driver()
+    page.wait_for_timeout(2500)
+    demo_controls(page)
+    page.get_by_role("button", name="Simulate GPS loss").click()
+    expect(page.locator(".demo summary")).to_contain_text("GPS LOSS IS ON")
+    expect(page.get_by_role("button", name="Restore GPS")).to_be_visible()
+    page.wait_for_timeout(2000)
+    held = page.locator(".map").get_attribute("data-heading")
+    record = next(iter(demo.service.trips.values()))
+    incident = demo.report(*demo.route_point(0.5))["incident_id"]
+    assert demo.status(incident, "close").status_code == 200
+    expect(page.get_by_test_id("alert-route_changed")).to_contain_text("Based on last known position.")
+    page.wait_for_function("() => window.__spoken.some(s => s.includes('Based on last known position'))")
+    assert demo.trip()["route"] is not None and not demo.uses_closed() and held
+    expect(page.get_by_test_id("age")).to_contain_text(re.compile(r"position [1-9]\d* s old"))
+    ops = demo.operator()
+    expect(ops.locator(".dot.ambulance .dot-text")).to_contain_text(re.compile(r"GPS lost · \d+ s old"))
+    assert ops.locator(".dot.ambulance.headed").count() == 1  # the same arrow as on the driver's map
+    demo.shot(page, "43_last_known")
+    page.get_by_role("button", name="Restore GPS").click()
+    expect(page.locator(".demo summary")).not_to_contain_text("GPS LOSS")
+    expect(page.get_by_test_id("age")).to_contain_text(re.compile(r"position [0-2] s old"))
+    assert record["trip"].gps_ok and not record["trip"].from_last_known
+

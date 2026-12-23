@@ -447,6 +447,9 @@ class Trip:
         self.auto_detour, self.offer, self.offers, self.rejected = auto_detour, None, 0, []
         self.driven, self.offset, self.route, self.at = [], 0.0, None, 0  # at: place of the current edge in route
         self.held, self.message = False, ""  # held: no route until the vehicle is placed on a road again
+        # expired: GPS lost too long to plan from the last known position. from_last_known: this route was
+        # planned from it
+        self.expired, self.from_last_known = True, False
         self.locked_by = []  # gate ids, when a locked gate is why there is no route
         self.origin, self.goal = engine.snap(origin_xy), engine.snap(goal_xy)
         if self.origin is None or self.goal is None:
@@ -458,6 +461,7 @@ class Trip:
         """Called only with a finished result, so nothing half-made is ever shown."""
         self.version += 1
         self.offered, self.offer = 0, None
+        self.from_last_known = False
         self.route = plan if plan.ok and plan.path else None
         self.locked_by = [] if plan.ok else list(plan.gates)
         self.at = 0
@@ -477,7 +481,8 @@ class Trip:
         """Everything needed to carry on after a restart, as plain JSON types."""
         kept = lambda plan: None if plan is None else {"path": plan.path, "offset": plan.start_offset}
         return {**{k: getattr(self, k) for k in ("version", "gps_ok", "offered", "auto_detour", "offers", "driven",
-                                                 "offset", "at", "origin", "goal", "message", "held", "locked_by")},
+                                                 "offset", "at", "origin", "goal", "message", "held", "locked_by",
+                                                 "expired", "from_last_known")},
                 "rejected": [sorted(r) for r in self.rejected], "route": kept(self.route),
                 "offer": None if not self.offer else {"id": self.offer["id"], "saving_s": self.offer["saving_s"],
                                                       **kept(self.offer["plan"])}}
@@ -491,6 +496,7 @@ class Trip:
                   "goal", "message", "held"):
             setattr(trip, k, data[k])
         trip.locked_by = data.get("locked_by", [])
+        trip.expired, trip.from_last_known = data.get("expired", True), data.get("from_last_known", False)
         trip.rejected = [set(r) for r in data["rejected"]]
         state = engine.board.state()
         again = lambda kept: engine.describe(kept["path"], kept["offset"], state)
@@ -546,12 +552,21 @@ class Trip:
         self.check()
         return True
 
-    def lose_gps(self):
+    def lose_gps(self, keep=False):
+        """keep: plan from the last known position if the road closes, until expire_gps() is called."""
+        if self.gps_ok:
+            self.expired = not keep
         self.gps_ok = False
+
+    def expire_gps(self):
+        """Lost too long: a route that was planned from the last known position is taken away."""
+        self.expired = True
+        if self.from_last_known and self.route:
+            self._announce(Plan(False, "GPS lost too long: the route from the last known position is withdrawn"))
 
     def regain_gps(self, edge=None, offset=0.0):
         """GPS is back, optionally with the edge the vehicle is now known to be on."""
-        self.gps_ok = True
+        guessed, self.gps_ok = self.from_last_known, True
         if self.held:
             return
         if edge is not None:
@@ -563,7 +578,7 @@ class Trip:
                     self._announce(self._replan())
                     return
                 self.at = self.route.path.index(edge, self.at)
-        if self.route is None and self.goal is not None and self.origin is not None:
+        if (guessed or self.route is None) and self.goal is not None and self.origin is not None:
             self._announce(self._replan())
         else:
             self.check()
@@ -584,11 +599,12 @@ class Trip:
         closed = {e for e, s in state.items() if s[0] == CLOSED}
         self.route.alternatives = [a for a in self.route.alternatives if not closed & set(a.path)]
         if self.engine.blocked(path, offset, state, [self.origin, self.goal], bool(self.driven)):
-            if not self.gps_ok:  # where the ambulance is now is unknown: withdraw rather than guess
+            if not self.gps_ok and self.expired:  # where the ambulance is now is unknown: withdraw rather than guess
                 self._announce(type(self.route)(False, "position unknown and the route ahead is blocked: route "
                                                        "withdrawn until GPS returns"))
             else:
                 self._announce(self._replan())
+                self.from_last_known = not self.gps_ok and self.route is not None
             return
         self.route.warnings = self.engine.warnings_on(path, offset, state)
         if not self.gps_ok:

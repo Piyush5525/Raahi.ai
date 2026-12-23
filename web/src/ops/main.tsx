@@ -143,7 +143,8 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
   ];
   const dots: Dot[] = [
     ...ambulances.filter((a) => a.position).map((a) => ({ at: [a.position.lat, a.position.lon] as LatLon,
-      kind: "ambulance" as const, label: `Ambulance, ${a.driver} (SIMULATED)`, text: a.driver })),
+      kind: "ambulance" as const, label: `Ambulance, ${a.driver} (SIMULATED)`, bearing: a.position.heading, upright: true,
+      text: `${a.driver} · ${a.gps_ok ? "" : "GPS lost · "}${a.age_s ?? "?"} s old` })),
     ...(detail?.section?.arrows ?? []).map((a: any) => ({ at: a.at as LatLon, kind: "arrow" as const,
       label: "Direction of travel", bearing: a.bearing })),
     ...(incidents ?? []).map((i) => ({ at: [i.lat, i.lon] as LatLon, kind: "report" as const, label: `${i.type} on ${i.road}: ${state(i).text}` })),

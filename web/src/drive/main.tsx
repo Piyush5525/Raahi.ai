@@ -7,9 +7,10 @@ import { Icon } from "../shared/icons";
 import { Login } from "../shared/ui";
 import { gateText, hasVoice, Lang, speak, TEXT, Words } from "./i18n";
 import Report from "./Report";
+import Ticker from "./tick.worker?worker";
 import { along, bearing, nearest, pathLength } from "./sim";
 
-const KEY = "raahi.drive", STEP_MS = 1000, SILENT_MS = 12000;
+const KEY = "raahi.drive", SILENT_MS = 12000;
 
 type Trip = any;
 type Screen = "home" | "preview" | "nav" | "report" | "complete" | "preferences";
@@ -70,7 +71,10 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
   const [loadFailed, setLoadFailed] = useState(false);
 
   const current = useRef<Trip>(null); // the newest picture accepted
-  const position = useRef<LatLon | null>(null);
+  const position = useRef<LatLon | null>(null); // as shown and sent: the last one known
+  const truth = useRef<LatLon | null>(null); // where the SIMULATED ambulance really is, GPS or not
+  const seenAt = useRef<number | null>(null); // when the position the server has was received
+  const [, setClock] = useState(0);
   const travelled = useRef(0);
   const driven = useRef<LatLon[] | null>(null); // the last route, to move along if the server takes it away
   const heading = useRef<number | null>(null); // of the movement; unknown until it has moved
@@ -86,12 +90,13 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
     if (next.revision < now.revision || now.status === "ended" ||
       (next.route && now.route && next.route.version < now.route.version)) return;
     if (next.route && next.route.version !== now.route?.version && position.current) {
-      travelled.current = nearest(next.route.coords, position.current);
+      travelled.current = nearest(next.route.coords, truth.current ?? position.current);
     }
     if (next.route && now.route && next.route.version !== now.route.version) {
       setChange({ old: now.route.coords, version: next.route.version });
     }
     current.current = next;
+    seenAt.current = next.position_age_s === null || next.position_age_s === undefined ? null : Date.now() - next.position_age_s * 1000;
     setTrip(next);
   }, []);
   (window as any).__apply = apply; // for the browser tests: deliver an old or late message by hand
@@ -169,8 +174,13 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
   const navigating = active && (screen === "nav" || screen === "preferences" || screen === "report");
   useEffect(() => {
     if (!navigating) return;
-    let busy = false;
-    const timer = window.setInterval(async () => {
+    let busy = false, last = performance.now();
+    const ticker = new Ticker();
+    ticker.onmessage = async () => {
+      // by the time that has passed, not by the number of ticks, so that a slow tick costs no distance
+      const passed = (performance.now() - last) / 1000;
+      last = performance.now();
+      setClock(last);
       const now = current.current;
       if (busy || !now || now.status !== "active") return;
       const route = now.route;
@@ -178,19 +188,21 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
       const path = route?.coords ?? (now.alerts.some((a: any) => a.wrong_way) ? driven.current : null);
       if (path && screen !== "report") { // the vehicle stands still while a report is written
         const speed = route ? route.metres / Math.max(route.eta_s, 1) : 8;
-        const pace = speed * prefs.speed * (STEP_MS / 1000) * (backwards ? -1 : 1);
+        const pace = speed * prefs.speed * passed * (backwards ? -1 : 1);
         const was = travelled.current;
         travelled.current = Math.max(0, Math.min(travelled.current + pace, pathLength(path)));
-        position.current = along(path, travelled.current);
+        truth.current = along(path, travelled.current);
         // along the path only: the jump from the start point onto the road says nothing about where it is heading
-        heading.current = bearing(along(path, was), position.current) ?? heading.current;
+        if (!gpsLost) {
+          position.current = truth.current;
+          heading.current = bearing(along(path, was), position.current) ?? heading.current;
+        }
       }
-      if (gpsLost) heading.current = null;
       const at = position.current;
       busy = true;
       try {
         apply(await api(`/trips/${now.id}/location`, token,
-          gpsLost ? { seq: ++sequence.current, gps_lost: true } : { seq: ++sequence.current, lat: at?.[0], lon: at?.[1] }));
+          gpsLost ? { seq: ++sequence.current, gps_lost: true } : { seq: ++sequence.current, lat: at?.[0], lon: at?.[1], heading: heading.current }));
         setOffline(false);
       } catch (x) {
         const status = (x as ApiError).status;
@@ -200,8 +212,8 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
       } finally {
         busy = false;
       }
-    }, STEP_MS);
-    return () => clearInterval(timer);
+    };
+    return () => ticker.terminate();
   }, [navigating, screen, gpsLost, backwards, prefs.speed, token]);
   useEffect(() => { if (trip?.route) setBackwards(false); }, [trip?.route?.version]); // a new route: drive it
 
@@ -217,14 +229,15 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
 
   // ---- speaking: each alert once, a new route only when the map shows it -----
   const sentence = useCallback((a: any) => {
+    const basis = a.last_known ? ` ${t.lastKnown}` : "";
     if (a.kind === "route_changed") {
-      if (!a.cause) return t.routeChanged;
+      if (!a.cause) return t.routeChanged + basis;
       const what = a.cause === "locked_gate" ? t.isLocked.replace("{road}", gateText(a.road, prefs.lang))
         : t.closedAhead.replace("{road}", a.road || t.aRoad);
       const minutes = Math.round((a.delta_s ?? NaN) / 60); // left out when it is not known
       const cost = Number.isNaN(minutes) ? t.newRouteOnly : minutes === 0 ? t.newRouteSame
         : t.newRoute.replace("{d}", `${minutes > 0 ? "+" : "−"}${Math.abs(minutes)} min`);
-      return `${what} ${cost}`;
+      return `${what} ${cost}${basis}`;
     }
     if (a.kind === "no_route") return a.wrong_way ? t.wrongWay : a.locked_gate ? t.lockedGate : a.withdrawn ? t.withdrawn : t.noRoute;
     if (a.kind === "warning") return `${t.warning}: ${a.road || t.unnamed}.`;
@@ -273,6 +286,7 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
       const made = await api("/trips", token, { origin: { lat: start.lat, lon: start.lon }, destination: { lat: hospital.lat, lon: hospital.lon } });
       current.current = made;
       position.current = [start.lat, start.lon];
+      truth.current = null;
       heading.current = null;
       setChange(null);
       setOverview(false);
@@ -421,7 +435,7 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
               </div>
               <div className="over-bottom">
                 <details className="demo">
-                  <summary>{t.demo}</summary>
+                  <summary><span>{t.demo}{gpsLost && <b className="error">{t.gpsIsOff}</b>}</span></summary>
                   <button onClick={() => setGpsLost(!gpsLost)}>{gpsLost ? t.gpsOn : t.gpsOff}</button>
                   <button onClick={() => setBackwards(!backwards)} aria-pressed={backwards}>{backwards ? t.simRight : t.simWrong}</button>
                 </details>
@@ -437,7 +451,8 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
                 <div><b data-testid="distance">{km(route.metres)}</b><span>{t.distance}</span></div>
               </div>
             )}
-            {route && <p className="fine">{t.estimateShort}</p>}
+            {route && <p className="fine">{t.estimateShort}
+              {seenAt.current !== null && <span data-testid="age"> · {t.positionAge.replace("{n}", String(Math.max(0, Math.round((Date.now() - seenAt.current) / 1000))))}</span>}</p>}
             <div className="row controls">
               <button onClick={() => setPrefs({ ...prefs, muted: !prefs.muted })} aria-pressed={prefs.muted}>
                 <Icon name={prefs.muted ? "muted" : "sound"} /> {prefs.muted ? t.unmute : t.mute}
