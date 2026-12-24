@@ -27,11 +27,19 @@ traffic:
 gps:
   keep_route_s: 60          # ASSUMPTION: this long after GPS is lost, a route from the last known position is still given
 reroute:                    # always the shortest reliable time; a confirmed closure needs none of this
-  min_saving_s: 60          # ASSUMPTION: another route must save this much ...
+  min_saving_s: 60          # ASSUMPTION: another route must save this much, before the weights below ...
   checks: 2                 # ... on this many checks in a row
   check_s: 30               # an active trip is checked this often, and at once after a change
   wait_s: 120               # after a change, no other change made for time
   turn_guard_m: 40          # ASSUMPTION: a turn closer than this is not changed; the driver could not act safely
+  # A far jam may be gone on arrival, and doubtful data may be wrong. 0 (near_factor 1) switches each off.
+  persist_s: 300            # ASSUMPTION, tuned on SIMULATED trips: mean time a slowdown still lasts; real data is not enough
+  near_s: 60                # ASSUMPTION: a slowdown this close is certainly still there
+  far_weight: 1             # more saving asked, the likelier it is gone on arrival
+  age_weight: 0             # more asked, the older the data (up to 15 minutes)
+  weak_weight: 0.5          # more asked for an unconfirmed report
+  near_factor: 1            # less asked when near, fresh and confirmed ...
+  floor_s: 45               # ... but never under this
   delay_s:                  # ASSUMPTION: delay added for a report where no live speed says how slow it is
     accident: 240
     blockage: 240

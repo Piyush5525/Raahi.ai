@@ -215,6 +215,8 @@ Expected (written before the code):
 - Tune on 300 simulated trips, then one run on 500 new ones: never change / old rule / new rule / perfect router.
 - "Clearly better than never changing" means both: the 95% interval of the mean saving is above 0, and at least twice
   as many trips are helped by 30 s as are made worse by 30 s. If not, traffic only offers a route, never takes it.
+- [x] Done. 500 new SIMULATED trips: new rule 20.8 s mean saving (95% 12.7 to 29.2), 62 helped, 24 worse, so clearly
+  better than never changing; old rule 22.1 s, 81 helped, 45 worse; perfect router 73.7 s. DECISIONS 74 to 76.
 
 ### 4. Bus data windows
 Expected: 15, 20 and 30 minutes compared on main-road coverage and on how well they predict the next buses; "limited

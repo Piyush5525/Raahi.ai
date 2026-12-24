@@ -33,6 +33,7 @@ class Speed:
     high_kmh: float
     source: str  # a recent bus, b usual bus, c road-type median, d assumption, SIMULATED traffic
     age_s: float = None  # how old, for live sources
+    weak: bool = False  # not to be relied on as much
 
 
 @dataclass(frozen=True)
@@ -56,6 +57,30 @@ class Gate:
     locked_tag: bool = False  # OpenStreetMap says locked=yes
     road: str = ""
     label: str = ""  # how people are told which gate
+
+
+def lasting(rules, tau):
+    """The chance a slowdown is still there when it is reached tau seconds from now. ASSUMPTION: slowdowns end at a
+    steady rate (mean persist_s), and one within near_s is certainly still there."""
+    persist = rules.get("persist_s") or 0
+    if not persist or tau <= rules.get("near_s", 0):
+        return 1.0
+    return math.exp(-(tau - rules.get("near_s", 0)) / persist)
+
+
+def needed(rules, problem):
+    """Seconds another route must save. problem: (seconds until reached, age of the data, weak) of what is slow
+    ahead, or None. More for far, old or weak data; less for near, fresh and confirmed."""
+    base = rules["min_saving_s"]
+    if problem is None:
+        return base
+    tau, age, weak = problem
+    if tau <= rules.get("near_s", 0) and not weak and (age or 0) <= 300:
+        out = base * rules.get("near_factor", 1.0)
+    else:
+        out = base * (1 + rules.get("far_weight", 0) * (1 - lasting(rules, tau))
+                      + rules.get("age_weight", 0) * min((age or 0) / 900, 1) + rules.get("weak_weight", 0) * weak)
+    return max(out, min(base, rules.get("floor_s", 0)))
 
 
 class Board:
@@ -141,6 +166,11 @@ class Router:
         a, b = self.net.edges[edge], self.net.edges[nxt]
         if a.u == b.v and a.v == b.u and a.v not in self.dead_ends:
             return None  # U-turns only where there is no other way on
+        if not memory:  # the usual case, without building and slicing a sequence
+            pair = (edge, nxt)
+            if pair in self.banned:
+                return None
+            return pair if pair in self.prefixes else (nxt,) if (nxt,) in self.prefixes else ()
         sequence = (memory or (edge,)) + (nxt,)
         if any(sequence[k:] in self.banned for k in range(len(sequence) - 1)):
             return None
@@ -189,6 +219,8 @@ class Engine:
     def __init__(self, router, centre=(0.0, 0.0), radius_m=1e9, cfg=CFG):
         self.router, self.centre, self.radius, self.cfg = router, centre, radius_m, cfg
         self.board = Board()
+        self.normal = None  # one Speed per edge without anything live, when the caller knows it
+        self.reach = None  # edge -> seconds from the ambulance, while a route is being judged
         self.places = self._main_nodes()
         self.place_xy = np.array([router.node_xy[n] for n in self.places])
         self.marks = {}  # gate id -> "open" or "locked", as an operator said
@@ -210,10 +242,52 @@ class Engine:
             self.believed = before
 
     def delayed(self, edge, offset=0.0):
-        """[(report id, seconds)] still ahead on an edge, of the delays that count."""
+        """[(report id, seconds)] still ahead on an edge, of the delays that count. Never reduced for distance:
+        how long accidents and other reports last is not known; the tuning was on traffic jams only."""
         return [(name, d["seconds"]) for name, d in self.delays.items()
                 if edge in d["edges"] and (d["sure"] or name in self.believed)
                 and not (offset > 0 and d["edges"][edge] <= offset)]
+
+    @contextmanager
+    def looking(self, origin=None, on=None):
+        """Judge roads as seen from here: what is far off counts less. on: (edge, metres along it, ...)."""
+        if self.reach is not None or not (self.cfg["reroute"].get("persist_s") and self.normal):
+            yield
+            return
+        net, length = self.router.net, lambda i: self.router.net.edges[i].length
+        plain = lambda i: length(i) / (self.normal[i].kmh / 3.6)
+        start, already = origin, 0.0
+        if on is not None:
+            start, already = net.edges[on[0]].v, plain(on[0]) * max(length(on[0]) - on[1], 0.0) / length(on[0])
+        best, queue = {start: already}, [(already, str(start), start)]
+        while queue:
+            d, _, node = heapq.heappop(queue)
+            if d > best[node]:
+                continue
+            for i in net.out.get(node, ()):
+                new = d + plain(i)
+                if new < best.get(net.edges[i].v, math.inf):
+                    best[net.edges[i].v] = new
+                    heapq.heappush(queue, (new, str(net.edges[i].v), net.edges[i].v))
+        self.reach = {i: best[e.u] for i, e in enumerate(net.edges) if e.u in best}
+        if on is not None:
+            self.reach[on[0]] = 0.0
+        try:
+            yield
+        finally:
+            self.reach = None
+
+    def still_there(self, edge):
+        return 1.0 if self.reach is None else lasting(self.cfg["reroute"], self.reach.get(edge, 0.0))
+
+    def edge_seconds(self, i, factor=1.0, speed="kmh"):
+        """Seconds to drive an edge. A live speed far off is weighed against the normal one."""
+        length = self.router.net.edges[i].length
+        out = length / (getattr(self.router.speeds[i], speed) * factor / 3.6)
+        if self.reach is not None and i in self.live:
+            p = self.still_there(i)
+            out = p * out + (1 - p) * length / (getattr(self.normal[i], speed) * factor / 3.6)
+        return out
 
     def factor(self, edge, status):
         """A partly blocked road is slowed by assumption, unless its speed is known now."""
@@ -307,7 +381,7 @@ class Engine:
         for i in range(len(self.router.net.edges)):
             status = state.get(i, (CLEAR,))[0]
             if status != CLOSED and i not in self.router.unusable:
-                out[i] = self.router.seconds(i, self.factor(i, status))
+                out[i] = self.edge_seconds(i, self.factor(i, status))
         for d in self.delays.values():
             for i in d["edges"]:
                 if i in out:
@@ -326,13 +400,17 @@ class Engine:
         if barred & set(self.gates_ahead([edge], offset)):
             return []  # a gate that may not be passed is ahead on this very road
         length = self.router.net.edges[edge].length
-        rest = self.router.seconds(edge, self.factor(edge, status)) * max(length - offset, 0.0) / length
+        rest = self.edge_seconds(edge, self.factor(edge, status)) * max(length - offset, 0.0) / length
         rest += max((s for _, s in self.delayed(edge, offset)), default=0)
         return [(rest, edge, self.router.state_after((*history, edge)))]
 
     def route(self, goal, origin=None, on=None, alternatives=True, use_heuristic=True):
         """goal, origin: road nodes. on: (edge, metres along it, edges driven before it) for a moving vehicle.
         A gate nobody has marked open is avoided when that costs no more than gates.max_added_s."""
+        with self.looking(origin, on):
+            return self._route(goal, origin, on, alternatives, use_heuristic)
+
+    def _route(self, goal, origin, on, alternatives, use_heuristic):
         if on is None and origin == goal:
             return Plan(True, "already there", shares={})
         state = self.board.state()
@@ -409,9 +487,10 @@ class Engine:
             speed = self.router.speeds[i]
             f = self.factor(i, state.get(i, (CLEAR,))[0])
             delays.update(self.delayed(i, offset if n == 0 else 0.0))  # each report once
-            eta += length / (speed.kmh * f / 3.6)
-            low += length / (speed.high_kmh * f / 3.6)
-            high += length / (speed.low_kmh * f / 3.6)
+            whole = self.router.net.edges[i].length
+            eta += self.edge_seconds(i, f) * length / whole
+            low += self.edge_seconds(i, f, "high_kmh") * length / whole
+            high += self.edge_seconds(i, f, "low_kmh") * length / whole
             metres[speed.source] = metres.get(speed.source, 0.0) + length
         extra = sum(delays.values())
         return eta + extra, low + extra, high + extra, metres
@@ -599,7 +678,10 @@ class Trip:
             setattr(trip, k, data.get(k, getattr(trip, k)))
         trip.believed = set(data.get("believed", []))
         state = engine.board.state()
-        again = lambda kept: engine.describe(kept["path"], kept["offset"], state)
+        def again(kept):
+            with trip._looking():
+                return engine.describe(kept["path"], kept["offset"], state)
+
         trip.route = again(data["route"]) if data["route"] else None
         trip.offer = None if not data["offer"] else {
             **{k: v for k, v in data["offer"].items() if k not in ("path", "offset")}, "plan": again(data["offer"])}
@@ -609,6 +691,9 @@ class Trip:
         """Gates still ahead of the vehicle that nobody has marked open."""
         path, offset = self.ahead()
         return [g for g in self.engine.gates_ahead(path, offset) if self.engine.marks.get(g) != "open"]
+
+    def _looking(self):
+        return self.engine.looking(self.origin, self._on())
 
     def _on(self):
         """Where the ambulance is, for a new search."""
@@ -710,6 +795,10 @@ class Trip:
         self.now = now
         if self.goal is None or self.origin is None or self.held:
             return
+        with self._looking():
+            self._check()
+
+    def _check(self):
         state = self.engine.board.state()
         if self.route is None:
             if self.gps_ok:
@@ -745,9 +834,25 @@ class Trip:
         finally:
             self.believed = kept
 
-    def _worth(self, path, current, best):
-        """True if another route saves enough and was not already refused."""
-        return best.ok and best.path != path and current - best.eta_s >= self.engine.cfg["reroute"]["min_saving_s"] - 0.5 \
+    def _problem(self, path, offset):
+        """(seconds until reached, age of the data, weak) of the first thing slowing the road ahead, or None."""
+        engine = self.engine
+        for n, i in enumerate(path):
+            found = engine.delayed(i, offset if n == 0 else 0.0)
+            if found:  # a report is weighed for how sure it is, not for how far away it is
+                return 0.0, 0, engine.delays[found[0][0]].get("weak", False)
+            if i in engine.slow:
+                speed = engine.router.speeds[i]
+                return (engine.reach or {}).get(i, 0.0), speed.age_s, speed.weak
+        return None
+
+    def _worth(self, path, offset, current, best, offer=False):
+        """True if another route saves enough and was not already refused. An offer is the driver's choice, so it
+        needs only the plain saving; the weighting is for changes made without asking."""
+        with self.engine.believing(self.believed):
+            problem = None if offer else self._problem(path, offset)
+            enough = needed(self.engine.cfg["reroute"], problem)
+        return best.ok and best.path != path and current - best.eta_s >= enough - 0.5 \
             and not any(set(best.path[1:]) <= refused for refused in self.rejected)
 
     def _slow_ahead(self, path, offset):
@@ -766,7 +871,7 @@ class Trip:
         rules = self.engine.cfg["reroute"]
         current, best = self._times(path, offset, state, self.believed)
         cause = self._slow_ahead(path, offset)
-        if not self._worth(path, current, best):
+        if not self._worth(path, offset, current, best):
             self.offered = 0
             if cause and not (self.decision and self.decision["kind"] in ("fastest", "switched", "kept")
                               and self.decision["version"] == self.version and self.decision["road"] == cause[1]):
@@ -796,7 +901,7 @@ class Trip:
                  and not (n == 0 and d["edges"][i] <= offset)}
         if ahead:
             current, best = self._times(path, offset, state, self.believed | ahead)
-            if self._worth(path, current, best):
+            if self._worth(path, offset, current, best, offer=True):
                 first = self.engine.delays[sorted(ahead)[0]]
                 if not self.offer or self.offer["believe"] != sorted(ahead):
                     self.offers += 1
@@ -808,6 +913,10 @@ class Trip:
 
     def accept(self, offer_id):
         """Take an offered route, worked out again from where the vehicle is now."""
+        with self._looking():
+            return self._accept(offer_id)
+
+    def _accept(self, offer_id):
         if not self.offer or self.offer["id"] != offer_id or not self.gps_ok or not self.route:
             return False
         offer, state = self.offer, self.engine.board.state()
@@ -837,6 +946,10 @@ class Trip:
         return not self.engine.blocked(rest, self.offset, self.engine.board.state(), [self.origin, self.goal], True)
 
     def keep_old(self, now=None):
+        with self._looking():
+            return self._keep_old(now)
+
+    def _keep_old(self, now):
         if not self.can_keep_old():
             return False
         self.now = now

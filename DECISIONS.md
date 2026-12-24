@@ -145,3 +145,22 @@ Each is reversible. Newest at the bottom.
 71. (Overnight 2) A slowdown is a link below 0.6 of its own median speed for the day, from 15 minute windows every 5
     minutes with 5 or more buses, without stop time, and without links that have a mapped signal within 30 m. One day
     of data gives 11 finished slowdowns (middle 10 min): too few to use. How long a jam lasts stays an assumption.
+72. (Overnight 3, written before any run) Tuning picks, on 300 simulated trips, the settings with the highest mean
+    time saved minus half the mean time lost. The 500 test trips use another seed, other start times and other jam
+    lengths, and are run once. "Clearly better than never changing" means: 95% interval of the mean saving above 0,
+    and at least twice as many trips 30 s faster as 30 s slower. If not, traffic only offers a route.
+    Simulation ASSUMPTIONS: 40% of traffic reports are doubtful and 30% of those are false; data is up to 10 min old.
+73. (Overnight 4) The app keeps 15 minute recent bus speeds. 30 minutes gave a speed on 7.4% of main road length
+    instead of 2.8%, with the same middle error (14%), but your earlier rule says 15 minutes and the recorder keeps
+    only 20. **FOR YOU TO CHOOSE:** 30 minutes needs a changed rule and a recorder restart.
+74. (Overnight 3, after the one test run) On 500 new SIMULATED trips the new rule saves 20.8 s on average against
+    never changing route (95% interval 12.7 to 29.2), 62 trips helped, 24 worse, worst loss 406 s. By the test in 72 it
+    is clearly better than never changing, so it stays on. It is NOT better than the old rule on average (22.1 s, 81
+    helped, 45 worse): it trades a little saving for half as many trips made worse. A perfect router saves 73.7 s.
+    These are simulated trips, not evidence about real ambulances. Nothing was changed after seeing the result.
+75. (Overnight 3) With the new rule on, one browser test failed: a single unconfirmed report was no longer offered to
+    the driver, because the offer also asked for the bigger saving. Offers now need only the plain 60 s: the driver
+    decides. Automatic changes keep the weighting. The simulation has no reports, so decision 74 is unaffected.
+76. (Overnight 3) The same test still failed: the "may be gone on arrival" discount was also shrinking the assumed
+    delay of a reported accident (10 minutes ahead it counted under a fifth). The discount now applies to traffic
+    speeds only; reports are weighed for being unconfirmed, not for distance. The simulation has no reports.

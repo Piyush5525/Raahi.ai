@@ -320,6 +320,7 @@ class Service:
         if base is not None:
             traffic.base = list(base)
         traffic.set_recent(self.env.recent())
+        engine.normal = traffic.base  # what a jam far ahead is weighed against
         live = bool(traffic.recent or traffic.simulated)
         if not live and not self.traffic_on:
             if base is None:
@@ -348,7 +349,7 @@ class Service:
                 continue
             sure = state == PARTIAL or incident.status == "verified" or incident.sources >= 2
             out[incident.incident_id] = {"edges": dict(zip(edges, offsets)), "type": kind, "sure": sure,
-                                         "seconds": seconds[kind]}
+                                         "seconds": seconds[kind], "weak": incident.status != "verified"}
         return out
 
     def demo_traffic(self, user, trip_id, level, road=None, road_id=None):
@@ -841,7 +842,8 @@ class Service:
                        position_age_s=self._age(record))
             if trip.route:
                 path, offset = trip.ahead()
-                with engine.believing(trip.believed):
+                # weighed the same way as the decisions, so that the times on the screen agree
+                with engine.believing(trip.believed), trip._looking():
                     eta, low, high, used = engine.time_of(path, offset, engine.board.state())
                 turns = [{"in_m": d, "action": a, "road": road} for d, a, road in engine.turn_list(path, offset)
                          if d >= 0]
@@ -849,7 +851,10 @@ class Service:
                 out["route"] = {"version": trip.version, "coords": self.coords(trip.route.path), "metres": round(metres),
                                 "eta_s": round(eta), "eta_low_s": round(low), "eta_high_s": round(high),
                                 "shares": {k: v / sum(used.values()) for k, v in sorted(used.items())} if sum(used.values()) else {},
-                                "turns": turns, "label": ETA_LABEL}
+                                "turns": turns, "label": ETA_LABEL,
+                                # bus speeds, recent or usual, cover less than half of what is left
+                                "limited_data": used.get("a recent bus", 0) + used.get("b usual bus", 0)
+                                < 0.5 * sum(used.values())}
                 out["next_turn"] = turns[0] if turns else None
                 decision = trip.decision if trip.decision and trip.decision["version"] == trip.version else None
                 if trip.version > 1:
