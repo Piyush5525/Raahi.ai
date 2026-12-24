@@ -47,6 +47,15 @@ function colours(night: boolean) {
 }
 
 /** Our own road data only: no outside tiles, fonts or keys. onReady runs once the given lines are on screen. */
+/** Where a closure mark may sit, in pixels from its true place, nearest first. */
+const SPOTS = [[0, 0], [24, 0], [-24, 0], [0, -24], [0, 24], [36, 0], [-36, 0], [26, -26], [-26, -26], [0, -36]];
+/** Pixels from a point to a piece of line. */
+function away(x: number, y: number, a: { x: number; y: number }, b: { x: number; y: number }) {
+  const dx = b.x - a.x, dy = b.y - a.y, long = dx * dx + dy * dy;
+  const t = long ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / long)) : 0;
+  return Math.hypot(x - a.x - t * dx, y - a.y - t * dy);
+}
+
 export default function MapView({ roads, lines, dots, fit, follow, places, night, label, onPick, onReady, stamp }: {
   roads: any;
   lines: Line[];
@@ -144,6 +153,7 @@ export default function MapView({ roads, lines, dots, fit, follow, places, night
     markers.current.forEach((x) => x.remove());
     markers.current = [];
     if (!loaded || !m) return;
+    const closures: { marker: Marker; el: HTMLElement; at: [number, number] }[] = [];
     for (const d of dots) {
       const el = document.createElement("div");
       const headed = d.bearing !== undefined && d.bearing !== null;
@@ -163,6 +173,7 @@ export default function MapView({ roads, lines, dots, fit, follow, places, night
       const turns = headed && !d.upright;
       const marker = new Marker({ element: el, rotationAlignment: turns ? "map" : "viewport", rotation: turns ? d.bearing! : 0 });
       markers.current.push(marker.setLngLat(lngLat(d.at)).addTo(m));
+      if (d.kind === "closure") closures.push({ marker, el, at: lngLat(d.at) });
     }
     for (const p of places ?? []) {
       const el = document.createElement("div");
@@ -174,6 +185,16 @@ export default function MapView({ roads, lines, dots, fit, follow, places, night
     const declutter = () => {
       const root = box.current;
       if (!root) return;
+      // a closure mark steps aside, a little way, rather than lie on the route to be driven
+      const route = lines.filter((l) => l.kind === "route").map((l) => l.coords.map((p) => m.project(lngLat(p))));
+      for (const c of closures) {
+        const here = m.project(c.at);
+        const clear = ([x, y]: number[]) => route.every((path) => path.every((b, i) => i === 0
+          || (away(here.x + x, here.y + y, path[i - 1], b) >= 20 && away(here.x + x, here.y + y + 28, path[i - 1], b) >= 14)));
+        const spot = SPOTS.find(clear);
+        c.marker.setOffset((spot ?? SPOTS[0]) as [number, number]);
+        c.el.dataset.clear = spot ? "yes" : "no";
+      }
       const marks = [...root.querySelectorAll(".dot.closure, .dot.closure .dot-text")].map((x) => x.getBoundingClientRect());
       root.querySelectorAll<HTMLElement>(".place").forEach((place) => {
         const a = place.getBoundingClientRect();
@@ -184,12 +205,13 @@ export default function MapView({ roads, lines, dots, fit, follow, places, night
     m.on("render", declutter);
     m.triggerRepaint();
     return () => { m.off("render", declutter); };
-  }, [loaded, JSON.stringify(dots), JSON.stringify(places)]);
+  }, [loaded, JSON.stringify(dots), JSON.stringify(places), JSON.stringify(lines)]);
 
   useEffect(() => {
     const m = map.current;
     if (!loaded || !m || follow || !fit?.coords.length) return;
     const bounds = fit.coords.reduce((b, p) => b.extend(lngLat(p)), new LngLatBounds(lngLat(fit.coords[0]), lngLat(fit.coords[0])));
+    m.resize(); // the map's box may have just grown or shrunk
     const room = Math.min(40, Math.max(8, m.getContainer().clientHeight / 6));
     m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     // the driver's buttons lie over the foot of the map, except while a route change is being shown

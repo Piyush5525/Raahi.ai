@@ -194,3 +194,7 @@ header.bar button { padding: .45rem 1rem; }
 .filters { flex-wrap: nowrap; overflow-x: auto; gap: .2rem; }
 .filters button { white-space: nowrap; flex: 1 0 auto; padding: .35rem .25rem; }
 header.bar .row > button { flex: none; }
+/* a small phone, for the seconds a route change is shown: the figures and buttons make room for the map */
+@media (max-height: 700px) {
+  .tripbar.while-changing, .row.controls.while-changing, .turn.while-changing .then { display: none; }
+}

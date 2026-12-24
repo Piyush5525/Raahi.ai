@@ -221,10 +221,12 @@ Expected (written before the code):
 ### 4. Bus data windows
 Expected: 15, 20 and 30 minutes compared on main-road coverage and on how well they predict the next buses; "limited
 traffic data" shown when more than half a route's length has no bus speed.
+- [x] Done. results/eta/windows.md; the app keeps 15 minutes (DECISIONS 73).
 
 ### 5. Screens
 Expected: at 360 x 640 the route-change map is at least 1.5 times as tall as now; no marker label over the new route's
 middle; no "min" on Hindi screens.
+- [x] Done. Looked at day, night and Hindi at 360 x 640; map about 270 px (was about 162).
 
 ### 6. Demo ready
 Expected: the 3 minute script works from a fresh start; START_HERE.md fits one page.

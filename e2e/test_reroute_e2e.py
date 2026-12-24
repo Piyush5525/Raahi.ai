@@ -156,9 +156,21 @@ def test_a_route_change_shows_ambulance_closure_and_hospital_clear_of_the_bars(d
         assert stage["x"] <= box["x"] and box["x"] + box["width"] <= stage["x"] + stage["width"], kind
         assert bars["y"] + bars["height"] <= box["y"] + 2 and box["y"] + box["height"] <= stage["y"] + stage["height"], kind
     expect(page.locator(".over-bottom")).to_be_hidden()      # no button lies over the route, the closure or a name
+    expect(page.locator(".stage .dot.closure").first).to_have_attribute("data-clear", "yes")   # off the new route
+    if size[1] <= 700:  # a small phone gives the map the room of the figures and buttons for these seconds
+        seen = stage["y"] + stage["height"] - (bars["y"] + bars["height"])
+        assert seen >= 240, f"only {seen:.0f} px of map show the new route"
     assert page.locator(".over-top .banner, .phone > .banner:not(.sim)").count() <= 2
     demo.shot(page, f"48_route_change_all_visible_{size[0]}")
     expect(page.locator(".over-bottom")).to_be_visible(timeout=15000)    # the buttons come back
+
+
+def test_hindi_screens_say_minutes_in_hindi(demo):
+    page = demo.driver()
+    page.evaluate("localStorage.setItem('raahi.prefs', JSON.stringify({lang: 'hi', night: false, muted: false}))")
+    page.reload()
+    expect(page.get_by_test_id("eta")).to_contain_text("मिनट")
+    assert " min" not in page.locator("body").inner_text()
 
 
 @pytest.mark.parametrize("night", [False, True], ids=["day", "night"])

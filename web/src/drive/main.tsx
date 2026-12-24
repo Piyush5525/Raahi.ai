@@ -19,7 +19,7 @@ type Prefs = { lang: Lang; muted: boolean; theme: "auto" | "day" | "night"; spee
 const loadPrefs = (): Prefs => ({ lang: "en", muted: false, theme: "auto", speed: 1,
   ...JSON.parse(localStorage.getItem("raahi.prefs") ?? "{}") });
 const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`);
-const minutes = (s: number) => `${Math.max(1, Math.round(s / 60))} min`;
+const minutes = (s: number, unit: string) => `${Math.max(1, Math.round(s / 60))} ${unit}`;
 const clock = (inSeconds: number) => new Date(Date.now() + inSeconds * 1000).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
 const CHANGE_MS = 7000; // how long the old and new routes are shown together
 /** "roundabout:side:exit number", the number empty when it cannot be counted. */
@@ -286,8 +286,8 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
     return "";
   }, [t, prefs.lang]);
   /** Both times behind a decision, shown under its sentence. */
-  const times = (a: any) => a.old_s === undefined ? "" : a.kind === "fastest" ? t.thisTime.replace("{a}", minutes(a.new_s))
-    : t.bothTimes.replace("{a}", minutes(a.old_s)).replace("{b}", minutes(a.new_s));
+  const times = (a: any) => a.old_s === undefined ? "" : a.kind === "fastest" ? t.thisTime.replace("{a}", minutes(a.new_s, t.min))
+    : t.bothTimes.replace("{a}", minutes(a.old_s, t.min)).replace("{b}", minutes(a.new_s, t.min));
   const announce = useCallback(() => {
     const now = current.current;
     if (!now) return;
@@ -458,7 +458,7 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
             {route ? <Figures t={t} route={route} /> : !trip.alerts.some((a: any) => a.kind === "no_route") && <p className="banner bad" role="alert">{t.noRoute}</p>}
             {trip.message === "already there" && <p className="banner info">{t.arrived}</p>}
             {route && <p className="muted small">{t.sources}: {Object.entries(route.shares as Record<string, number>).map(([k, v]) =>
-              `${{ a: t.srcA, b: t.srcB, c: t.srcC, d: t.srcD }[k[0] as "a"]} ${Math.round(v * 100)}%`).join(", ")}. {info && `${t.busData}: ${String(info.bus_data_until).startsWith("none") ? t.noBusData : info.bus_data_until}.`}</p>}
+              `${{ a: t.srcA, b: t.srcB, c: t.srcC, d: t.srcD }[k[0] as "a"]} ${Math.round(v * 100)}%`).join(", ")}. {info && `${t.busData}: ${String(info.bus_data_until).startsWith("none") ? t.noBusData : info.bus_data_until}.`}{route.limited_data && ` ${t.limited}.`}</p>}
             <div className="controls">
               <button className="primary wide" data-testid="start" disabled={!route} onClick={() => {
                 sessionStorage.setItem("raahi.trip", JSON.stringify({ id: trip.id, goal, started: true }));
@@ -471,7 +471,7 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
 
         {screen === "nav" && trip && (
           <>
-            <div className="turn" role="status">
+            <div className={changing ? "turn while-changing" : "turn"} role="status">
               {turn && route && <Icon name={arrow(turn.action)} size={56} />}
               <div>
                 {turn && route && <span className="turn-distance">{km(turn.in_m)}</span>}
@@ -527,15 +527,15 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
               </div>
             </div>
             {route && (
-              <div className="tripbar">
-                <div><b data-testid="eta">{minutes(route.eta_s)}</b><span>{t.eta}</span></div>
+              <div className={changing ? "tripbar while-changing" : "tripbar"}>
+                <div><b data-testid="eta">{minutes(route.eta_s, t.min)}</b><span>{t.eta}</span></div>
                 <div><b data-testid="arrival">{clock(route.eta_s)}</b><span>{t.arrive}</span></div>
                 <div><b data-testid="distance">{km(route.metres)}</b><span>{t.distance}</span></div>
               </div>
             )}
-            {route && <p className="fine">{t.estimateShort}
+            {route && <p className="fine">{t.estimateShort}{route.limited_data && <span data-testid="limited"> · {t.limited}</span>}
               {seenAt.current !== null && <span data-testid="age"> · {t.positionAge.replace("{n}", String(Math.max(0, Math.round((Date.now() - seenAt.current) / 1000))))}</span>}</p>}
-            <div className="row controls">
+            <div className={changing ? "row controls while-changing" : "row controls"}>
               <button onClick={() => setPrefs({ ...prefs, muted: !prefs.muted })} aria-pressed={prefs.muted}>
                 <Icon name={prefs.muted ? "muted" : "sound"} /> {prefs.muted ? t.unmute : t.mute}
               </button>
@@ -570,8 +570,8 @@ function Figures({ t, route }: { t: Words; route: any }) {
     <>
       <div className="figures">
         <div>{t.distance}<b data-testid="distance">{km(route.metres)}</b></div>
-        <div>{t.eta}<b data-testid="eta">{minutes(route.eta_s)}</b>
-          <span className="muted">{t.etaRange} {minutes(route.eta_low_s)} – {minutes(route.eta_high_s)}</span></div>
+        <div>{t.eta}<b data-testid="eta">{minutes(route.eta_s, t.min)}</b>
+          <span className="muted">{t.etaRange} {minutes(route.eta_low_s, t.min)} – {minutes(route.eta_high_s, t.min)}</span></div>
       </div>
       <p className="muted">{t.estimate}.</p>
     </>
@@ -632,7 +632,7 @@ function Home({ t, token, info, listed, lang, onPick, onOut }: {
     { title: t.clinics, items: found.filter((h) => h.kind === "clinic").slice(0, 4) },
     { title: t.needsChecking, items: found.filter((h) => h.kind === "check"), apart: true, locked: true },
   ].filter((g) => g.items.length);
-  const away = (h: any) => h.metres !== undefined ? `${km(h.metres)} · ${t.about.replace("{t}", minutes(h.eta_s))}`
+  const away = (h: any) => h.metres !== undefined ? `${km(h.metres)} · ${t.about.replace("{t}", minutes(h.eta_s, t.min))}`
     : h.straight_m !== undefined ? t.straight.replace("{d}", km(h.straight_m)) : "";
   return (
     <>
