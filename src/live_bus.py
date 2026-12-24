@@ -1,6 +1,8 @@
-"""BUS speeds of the last 15 minutes, from the recorder's small rolling file. No request is made to the feed.
+"""BUS speeds of the last 30 minutes, from the recorder's files. No request is made to the feed.
 
-The file is read into memory in one go: holding it open would stop the recorder from replacing it on Windows.
+The recorder's small rolling file holds 20 minutes, so the app keeps what it has seen for longer itself. Just after
+it starts, the older part comes from hourly files that are finished. The hourly file being written is never opened,
+and each file is read into memory in one go: holding one open would stop the recorder from replacing it on Windows.
 """
 import io
 from datetime import datetime, timedelta, timezone
@@ -14,7 +16,9 @@ from eta_network import CFG
 from eta_times import traversals
 from route_engine import Speed
 
-WINDOW = timedelta(minutes=15)
+WINDOW = timedelta(minutes=30)
+KEEP = WINDOW + timedelta(minutes=15)  # a pass at the start of the window needs the positions before it
+SETTLED = timedelta(minutes=1)  # this long after its hour ended, an hourly file is no longer written
 
 
 def read(path):
@@ -52,20 +56,39 @@ def speeds_from(rows, network, links, now, served=None):
 
 
 class RecentBuses:
-    """Segment speeds from the rolling file, for the running app."""
+    """Segment speeds from the recorder's files, for the running app."""
 
     def __init__(self, path):
         self.path, self.world = path, None
+        self.kept, self.loaded = {}, set()  # rows seen, and the finished hourly files already read
+
+    def _add(self, table):
+        for row in [] if table is None else table.to_pylist():
+            self.kept[row["bus"], row["position_time"], row["fetched_time"], row["lat"], row["lon"]] = row
+
+    def gather(self, now):
+        """Every row of the last KEEP, each once, as fresh copies."""
+        for back in range(2, -1, -1):
+            start = (now - timedelta(hours=back)).replace(minute=0, second=0, microsecond=0)
+            path = self.path.parent / f"buses_{start:%Y%m%dT%HZ}.parquet"
+            ended = start + timedelta(hours=1)
+            if path.name not in self.loaded and now - KEEP < ended <= now - SETTLED and path.exists():
+                table = read(path)
+                if table is not None:
+                    self.loaded.add(path.name)
+                    self._add(table)
+        self._add(read(self.path))
+        self.kept = {k: r for k, r in self.kept.items() if r["fetched_time"] >= now - KEEP}
+        return [dict(r) for r in self.kept.values()]
 
     def __call__(self, now):
-        table = read(self.path)
-        if table is None or table.num_rows == 0:
+        rows = self.gather(now)
+        if not rows:
             return {}
         import system4
 
         if self.world is None:
             self.world = system4.Map()
-        rows = table.to_pylist()
         x, y = self.world.project(np.array([r["lon"] for r in rows]), np.array([r["lat"] for r in rows]))
         for row, east, north in zip(rows, x, y):
             row.update(x=float(east), y=float(north), t=row["position_time"].timestamp() if row["position_time"]

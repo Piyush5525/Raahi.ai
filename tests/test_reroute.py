@@ -153,7 +153,7 @@ def test_when_traffic_clears_it_goes_back_but_not_before_two_minutes(world):
 
 
 def test_old_traffic_data_is_not_used(world):
-    buses(world, "B-C", 3, minutes_old=20)
+    buses(world, "B-C", 3, minutes_old=31)
     trip = start(world)
     wait(world, trip)
     state = wait(world, trip)

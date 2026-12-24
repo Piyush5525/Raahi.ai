@@ -69,6 +69,9 @@ class PilotEnvironment(Environment):
     def xy(self, lat, lon):
         return self.pilot.xy(lat, lon)
 
+    def landmark(self):
+        return "AIIMS", self.engine.centre
+
     def latlon(self, x, y):
         lon, lat = self.pilot.project(x, y, direction="INVERSE")
         return float(lat), float(lon)

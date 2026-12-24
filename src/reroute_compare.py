@@ -43,6 +43,8 @@ AGE_S = (0, 600)            # how old the data behind an observation is
 SPLITS = {"tune": (11, lambda rng, eta: rng.uniform(0, 0.6) * eta, lambda rng: rng.uniform(120, 900)),
           "test": (97, lambda rng, eta: rng.uniform(-0.3, 0.8) * eta,
                    lambda rng: min(max(rng.lognormvariate(math.log(600), 0.8), 60), 2400))}
+# new trips for a second single test, after the road-name fix: the same kinds of jam, another seed, nothing tuned
+SPLITS["final"] = (211, *SPLITS["test"][1:])
 OLD = {"min_saving_s": 60, "persist_s": 0, "far_weight": 0, "age_weight": 0, "weak_weight": 0, "near_factor": 1}
 SETTINGS = tuple(OLD)
 GRID = [("persist_s", (0, 300, 600, 1200)), ("min_saving_s", (45, 60, 90, 150, 240)), ("far_weight", (0, 0.5, 1, 2)),
@@ -208,10 +210,10 @@ def one(job, number):
     return [drive(trip, rule) for rule in rules]
 
 
-def both(number):
+def both(number, split="test"):
     """One test trip, all four ways."""
     new = {k: CFG["reroute"][k] for k in SETTINGS}
-    trip = make_trip("test", number)
+    trip = make_trip(split, number)
     never, old, newer = drive(trip, None), drive(trip, OLD), drive(trip, new)
     # the simulation steps 5 s at a time, so a driven time can beat the exact best by a few seconds
     return {"trip": number, "metres": round(trip["metres"]), "events": len(trip["events"]), "never_s": round(never[0]),
@@ -276,19 +278,19 @@ def tune(pool, trips):
     print("\n".join(lines[-2:]))
 
 
-def test(pool, trips):
+def test(pool, trips, split="test"):
     # finished trips are kept, so a run stopped by a full memory carries on; other settings start a new file
     name = "_".join(str(CFG["reroute"][k]) for k in SETTINGS)
-    kept = ROOT / "data" / "eta" / f"test_{trips}_{name}.jsonl"
+    kept = ROOT / "data" / "eta" / f"{split}_{trips}_{name}.jsonl"
     rows = [json.loads(line) for line in kept.read_text().splitlines()] if kept.exists() else []
     with open(kept, "a") as out:
-        for r in pool.imap(both, range(len(rows), trips)):
+        for r in pool.imap(partial(both, split=split), range(len(rows), trips)):
             rows.append(r)
             out.write(json.dumps(r) + "\n")
             out.flush()
             if len(rows) % 50 == 0:
                 print(f"{len(rows)} of {trips}", flush=True)
-    with open(OUT / "test500.csv", "w", newline="", encoding="utf-8") as f:
+    with open(OUT / f"{split}500.csv", "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, rows[0])
         writer.writeheader()
         writer.writerows(rows)
@@ -307,16 +309,19 @@ def test(pool, trips):
               f"Route changed on {sum(r['old_changes'] > 0 for r in rows)} trips (old) and "
               f"{sum(r['new_changes'] > 0 for r in rows)} (new).",
               f"**Clearly better than never changing: {'yes' if clearly else 'no'}.**", ""]
-    (OUT / "test500.md").write_text("\n".join(lines), encoding="utf-8")
+    (OUT / f"{split}500.md").write_text("\n".join(lines), encoding="utf-8")
     print("\n".join(lines))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", choices=("tune", "test"))
+    parser.add_argument("what", choices=("tune", "test", "final"))
     parser.add_argument("--trips", type=int)
     parser.add_argument("--workers", type=int, default=4)  # each holds the whole map, about 400 MB
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     with multiprocessing.Pool(args.workers, initializer=start_worker) as workers:
-        (tune if args.what == "tune" else test)(workers, args.trips or (300 if args.what == "tune" else 500))
+        if args.what == "tune":
+            tune(workers, args.trips or 300)
+        else:
+            test(workers, args.trips or 500, args.what)

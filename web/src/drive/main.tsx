@@ -22,6 +22,14 @@ const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.r
 const minutes = (s: number, unit: string) => `${Math.max(1, Math.round(s / 60))} ${unit}`;
 const clock = (inSeconds: number) => new Date(Date.now() + inSeconds * 1000).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
 const CHANGE_MS = 7000; // how long the old and new routes are shown together
+/** How old the bus data used on this route is. Always said, also when there is none. */
+function busWords(t: Words, route: any, until?: string) {
+  if (route.bus_data_at) {
+    const [oldest, newest] = route.bus_data_at.map((at: number) => Math.max(1, Math.round((Date.now() / 1000 - at) / 60)));
+    return t.busAge.replace("{a}", oldest === newest ? `${newest}` : `${newest}–${oldest}`);
+  }
+  return t.noLiveBus.replace("{d}", !until ? "…" : until.startsWith("none") ? t.noBusData : until);
+}
 /** "roundabout:side:exit number", the number empty when it cannot be counted. */
 const verb = (t: Words, action: string) => {
   const [kind, side, exit] = action.split(":");
@@ -458,7 +466,7 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
             {route ? <Figures t={t} route={route} /> : !trip.alerts.some((a: any) => a.kind === "no_route") && <p className="banner bad" role="alert">{t.noRoute}</p>}
             {trip.message === "already there" && <p className="banner info">{t.arrived}</p>}
             {route && <p className="muted small">{t.sources}: {Object.entries(route.shares as Record<string, number>).map(([k, v]) =>
-              `${{ a: t.srcA, b: t.srcB, c: t.srcC, d: t.srcD }[k[0] as "a"]} ${Math.round(v * 100)}%`).join(", ")}. {info && `${t.busData}: ${String(info.bus_data_until).startsWith("none") ? t.noBusData : info.bus_data_until}.`}{route.limited_data && ` ${t.limited}.`}</p>}
+              `${{ a: t.srcA, b: t.srcB, c: t.srcC, d: t.srcD }[k[0] as "a"]} ${Math.round(v * 100)}%`).join(", ")}. {info && `${t.busData}: ${String(info.bus_data_until).startsWith("none") ? t.noBusData : info.bus_data_until}.`}{route.limited_data && ` ${t.limited}.`} {busWords(t, route, info?.bus_data_until)}.</p>}
             <div className="controls">
               <button className="primary wide" data-testid="start" disabled={!route} onClick={() => {
                 sessionStorage.setItem("raahi.trip", JSON.stringify({ id: trip.id, goal, started: true }));
@@ -534,6 +542,7 @@ function Driver({ session, prefs, setPrefs, night, onOut }: {
               </div>
             )}
             {route && <p className="fine">{t.estimateShort}{route.limited_data && <span data-testid="limited"> · {t.limited}</span>}
+              <span data-testid="bus-age"> · {busWords(t, route, info?.bus_data_until)}</span>
               {seenAt.current !== null && <span data-testid="age"> · {t.positionAge.replace("{n}", String(Math.max(0, Math.round((Date.now() - seenAt.current) / 1000))))}</span>}</p>}
             <div className={changing ? "row controls while-changing" : "row controls"}>
               <button onClick={() => setPrefs({ ...prefs, muted: !prefs.muted })} aria-pressed={prefs.muted}>

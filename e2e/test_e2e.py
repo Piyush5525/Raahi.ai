@@ -229,9 +229,20 @@ class Demo:
 
     def status(self, incident_id, action, user="operator", reason="SIMULATED: confirmed by phone"):
         client = self.api(user)
-        version = client.get(f"/incidents/{incident_id}").json()["version"]
+        shown = client.get(f"/incidents/{incident_id}").json()
+        choice = self.choice(shown) if action in ("close", "partial") else {}
         return client.post(f"/incidents/{incident_id}/status",
-                           json={"action": action, "reason": reason, "expected_version": version})
+                           json={"action": action, "reason": reason, "expected_version": shown["version"], **choice})
+
+    def choice(self, shown):
+        """The road and direction an operator now has to pick: what the report is about, on the route if it can be."""
+        route = self.trip()["route"] if self.service.trips else None
+        on = {tuple(p) for p in route["coords"]} if route else set()
+        about = max(shown["segments"], key=lambda s: sum(tuple(p) in on for p in s["coords"]))
+        road = next(r for r in shown["choices"] if r["road"] == about["road"])
+        way = next(d for d in road["directions"]
+                   if d["key"] != "both" and about["coords"] in [s["coords"] for s in d["segments"]])
+        return {"road": about["road"], "direction": way["key"]}
 
     def uses_closed(self):
         state = self.trip()
@@ -251,8 +262,22 @@ def demo(env, browser, tmp_path):
     assert not d.errors, d.errors
 
 
+def pick(page):
+    """Choose the road and direction the selected card names, if the confirmation asks for them."""
+    if not page.get_by_test_id("pick-road").count():
+        return
+    card = page.locator("[data-testid=card][aria-current=true]").inner_text()
+    names, way = re.search(r" on (.+), ([^,\n]+)", card).groups()
+    page.get_by_test_id("pick-road").get_by_label(names.split(", ")[0], exact=True).check()
+    ways = page.get_by_test_id("pick-direction")
+    wanted = ways.get_by_label(re.compile(f"^{way}"))
+    (wanted if wanted.count() else ways.locator("input").last).check()
+
+
 def publish(page, reason):
     """Answer the confirmation that now sits in the right panel."""
+    if not page.get_by_test_id("confirm-road").count():  # nothing chosen yet
+        pick(page)
     page.get_by_test_id("confirm").locator("textarea").fill(reason)
     page.get_by_test_id("publish").click()
 
@@ -363,6 +388,7 @@ def test_03_operator_closes_road_ahead(demo):
     assert readable(ops) == []
     demo.shot(ops, "03_ops_evidence")
     ops.get_by_role("button", name="Closed", exact=True).click()
+    pick(ops)
     expect(ops.get_by_test_id("confirm-road")).not_to_be_empty()
     expect(ops.get_by_test_id("confirm-direction")).to_contain_text("bound")
     ops.screenshot(path=str(SHOTS / "03_ops_confirm.png"))
@@ -944,6 +970,7 @@ def test_27_review_screenshots(demo):
     expect(ops.get_by_test_id("evidence")).to_contain_text("Linked reports")
     keep(ops, "10_dashboard_evidence")
     ops.get_by_role("button", name="Closed", exact=True).click()
+    pick(ops)
     ops.get_by_test_id("confirm").locator("textarea").fill("SIMULATED: police confirmed")
     keep(ops, "11_closure_confirmation")
     ops.get_by_test_id("publish").click()
@@ -1058,6 +1085,7 @@ def test_32_operator_sees_the_exact_section_and_equal_status_buttons(demo):
     assert len(set(looks)) == 1 and looks[0].endswith("|1"), looks
     expect(ops.get_by_role("button", name="Reopen")).to_have_count(0)
     ops.get_by_role("button", name="Closed", exact=True).click()
+    pick(ops)
     section = demo.api("operator").get(f"/incidents/{found}").json()["section"]
     segments = demo.api("operator").get(f"/incidents/{found}").json()["segments"]
     assert section["trips"] == 1 and section["length_m"] > 0 and not section["two_way"]
@@ -1154,6 +1182,7 @@ def test_34_what_the_driver_corrects_is_what_is_sent(demo):
     page.select_option("select[name=direction]", "S")
     page.fill("input[name=note]", "two cars")
     page.select_option("select[name=where]", "ahead")
+    page.get_by_test_id("which-road").locator("input").nth(1).click()  # not the road in the text: the one ahead
     page.get_by_role("button", name="Send report").click()
     expect(page.locator(".phone")).to_have_attribute("data-screen", "nav")
     (card,) = demo.api("operator").get("/incidents").json()["incidents"]
@@ -1313,8 +1342,8 @@ def test_43_gps_loss_keeps_a_route_from_the_last_position_and_both_maps_agree(de
 
 
 
-def test_closing_a_junction_names_every_road_that_will_close(demo):
-    """A report with no stated direction blocks every segment near it. The operator must see each road's name."""
+def test_at_a_junction_the_operator_chooses_and_only_that_road_closes(demo):
+    """A report with no stated direction closes nothing by itself. Map, card and red button name the same road."""
     demo.driver()
     ops = demo.operator()
     net = demo.env.engine.router.net
@@ -1324,9 +1353,57 @@ def test_closing_a_junction_names_every_road_that_will_close(demo):
         if len(names) > 1:
             break
     assert len(names) > 1, "no point near the route touches two named roads"
-    demo.report(lat, lon, "unknown")
-    ops.get_by_test_id("card").click()
+    found = demo.report(lat, lon, "unknown")["incident_id"]
+    card = ops.get_by_test_id("card")
+    card.click()
+    for name in names:  # before anything is chosen, the card names every road the map marks
+        expect(card).to_contain_text(name)
     ops.get_by_role("button", name="Closed", exact=True).click()
-    for name in names:
-        expect(ops.get_by_test_id("confirm-road")).to_contain_text(name)
-    demo.shot(ops, "50_ops_confirm_two_roads")
+    publish_button = ops.get_by_test_id("publish")
+    ops.get_by_test_id("confirm").locator("textarea").fill("SIMULATED: police confirmed")
+    expect(publish_button).to_be_disabled()  # a reason is not enough: nothing has been chosen
+    expect(ops.locator("input[type=radio]:checked")).to_have_count(0)
+    road, other = sorted(names)[:2]
+    ops.get_by_test_id("pick-road").get_by_label(road, exact=True).check()
+    expect(publish_button).to_be_disabled()
+    ops.get_by_test_id("pick-direction").locator("input").last.check()
+    expect(ops.get_by_role("heading", name=re.compile(f"^Close {re.escape(road)}, .+\\?$"))).to_be_visible()
+    for place in (card, publish_button, ops.get_by_test_id("confirm-road")):
+        expect(place).to_contain_text(road)
+        expect(place).not_to_contain_text(other)
+    assert readable(ops) == []
+    demo.shot(ops, "50_ops_choose_road")
+    publish_button.click()
+    expect(ops.get_by_role("button", name="Reopen")).to_be_visible()
+    shown = demo.api("operator").get(f"/incidents/{found}").json()
+    assert shown["road"] == road and {s["road"] for s in shown["segments"]} == {road}
+    expect(card).to_contain_text(road)
+    expect(card).not_to_contain_text(other)
+
+
+def test_the_text_and_the_route_ahead_disagree_so_the_driver_is_asked(demo):
+    page = report_screen(demo, Stand(type="accident", road_words="Aurobindo Marg", passability="closed"))
+    fill_from(page, "accident on Aurobindo Marg, road closed")
+    send = page.get_by_role("button", name="Send report")
+    page.select_option("select[name=where]", "ahead")
+    question = page.get_by_test_id("which-road")
+    expect(question).to_contain_text("Which road is it?")
+    expect(question).to_contain_text("Aurobindo Marg (the road you named)")
+    expect(question).to_contain_text("(ahead on my route)")
+    expect(send).to_be_disabled()
+    assert demo.api("operator").get("/incidents").json()["incidents"] == []
+    assert readable(page) == []
+    send.scroll_into_view_if_needed()
+    page.screenshot(path=str(READER_SHOTS / "5_which_road.png"))
+    question.get_by_label("(the road you named)").click()
+    expect(question).to_have_count(0)
+    assert chosen(page, "where") == "road"
+    page.select_option("select[name=where]", "ahead")  # changes their mind: asked again, and picks the other
+    other = question.locator("label").nth(1).inner_text().replace(" (ahead on my route)", "").strip()
+    question.locator("input").nth(1).click()
+    expect(question).to_have_count(0)
+    assert chosen(page, "road") != "Aurobindo Marg" and chosen(page, "where") == "ahead"
+    send.click()
+    expect(page.locator(".phone")).to_have_attribute("data-screen", "nav")
+    (card,) = demo.api("operator").get("/incidents").json()["incidents"]
+    assert other in card["road"] and "Aurobindo Marg" not in card["road"]

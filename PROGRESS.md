@@ -236,3 +236,30 @@ Expected: the 3 minute script works from a fresh start; START_HERE.md fits one p
 - [x] First full browser run: 3 failures in each of 3 rounds. Two came from the road-name change (DECISIONS 79), fixed.
   The third (Hindi night reroute) passes since; its cause is not proven.
 - [x] After the fix: 429 unit tests passed; 90 browser tests passed in each of 3 rounds. Demo script followed again.
+
+## Final fixes (2026-12-24)
+
+Expected results, written before building:
+1. A bus pass 25 minutes old counts; one 31 minutes old does not. The app keeps the window itself (no recorder change);
+   it never opens the hour file the recorder is writing. The driver screen always says how old the bus data is, or that
+   there is none.
+2. Rerouting rule unchanged.
+3. 500 new trips (new seed) run once after all code changes; same table; nothing tuned afterwards.
+4. A report with no direction warns only: no delay, offer, reroute or block. Closing or partly closing needs a road and a
+   direction (or both directions), refused by the server without them. Only those segments are blocked. Map, card and red
+   button name the same road.
+5. The question reads like "Close <road>, towards <place>, from <A> to <B>?".
+6. Text names road X, "Ahead on my route" is on road Y: two choices shown, Send stays off until one is picked.
+7. Cause of the Hindi night failure shown by reproducing it; then 20 passes of 20.
+8. No TomTom key name in code or docs.
+
+End check (24 Dec, 21:20):
+- [x] 1 Window: tests/test_window.py. On real data, 30 min gave speeds on 2 segments where 15 min gave 0.
+- [x] 2 Rule unchanged.
+- [x] 3 results/reroute/final500.md, run once.
+- [x] 4 tests/test_closing.py and browser tests. [x] 5 Question seen in screenshots.
+- [x] 6 Browser test and results/review/ai_reader/5_which_road.png.
+- [x] 7 Reproduced with the road-name bug put back; 20 passes of 20 with today's code.
+- [x] 8 No TomTom key name in tracked code or docs.
+- [x] Unit 443; browser 47 + 11 + 33, three rounds, all passed. Demo script followed from a fresh start.
+- [ ] Open: the accident browser test fails when run alone (also on 310d610). Needs a decision before changing it.

@@ -10,7 +10,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from test_e2e import ROOT, Demo, Stand, browser, demo, env  # noqa: F401  (fixtures)
+from test_e2e import ROOT, Demo, Stand, browser, demo, env, pick  # noqa: F401  (fixtures)
 
 OUT = ROOT / "results" / "review" / "round1" / os.environ.get("RAAHI_SHOTS", "after")
 SIZES = {"390": (390, 844), "360": (360, 640), "1366": (1366, 768)}
@@ -112,6 +112,7 @@ def test_operator_screens(demo, size, mode):
     expect(ops.get_by_test_id("evidence")).to_contain_text("Linked reports")
     snap(ops, name("2_evidence"))
     ops.get_by_role("button", name="Closed", exact=True).click()
+    pick(ops)
     ops.locator("textarea").fill("SIMULATED: police confirmed")
     snap(ops, name("3_confirm"))
     ops.get_by_role("button", name="Cancel").click()

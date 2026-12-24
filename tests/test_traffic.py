@@ -32,9 +32,9 @@ def test_a_recent_bus_speed_is_preferred_and_carries_its_age():
     assert second.source == "d assumption" and second.age_s is None
 
 
-def test_a_bus_speed_older_than_15_minutes_is_not_used():
+def test_a_bus_speed_older_than_30_minutes_is_not_used():
     traffic = Traffic(BASE)
-    traffic.set_recent({0: (Speed(12, 10, 14, "a recent bus"), NOW - timedelta(minutes=16))})
+    traffic.set_recent({0: (Speed(12, 10, 14, "a recent bus"), NOW - timedelta(minutes=31))})
     assert traffic.speeds(NOW)[0].source == "b usual bus"
 
 
@@ -100,7 +100,7 @@ def test_recent_bus_speeds_are_matched_by_position_and_direction():
 def test_too_few_buses_or_old_ones_give_no_speed():
     network, links = two_way()
     assert live_bus.speeds_from(rows(4), network, links, NOW) == {}
-    assert live_bus.speeds_from(rows(6, end=NOW - timedelta(minutes=17)), network, links, NOW) == {}
+    assert live_bus.speeds_from(rows(6, end=NOW - timedelta(minutes=32)), network, links, NOW) == {}
 
 
 def test_a_missing_or_broken_rolling_file_gives_nothing(tmp_path):

@@ -11,5 +11,5 @@
 Named main roads with a speed on at least one stretch, at an average moment (of 217): 15 min 14, 20 min 19, 30 min 27.
 
 Longest good window: 30 minutes (predicts no more than 1 point worse than 15).
-The app still uses 15 minutes (your earlier rule), and the running recorder keeps 20.
+The app uses 30 minutes. The recorder keeps 20; the app keeps the rest itself (src/live_bus.py).
 Links left out elsewhere for traffic signals: 788. They are kept here.

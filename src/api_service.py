@@ -33,6 +33,8 @@ NO_HELPER = "the AI helper is not available; fill the form yourself"
 TRIPS_PER_MINUTE = 30
 ON_ROUTE_M, LOOK_AHEAD_M, ARRIVE_M = 40, 800, 30
 LANDMARK_M = 150  # a mapped place this close may name the end of a road section
+UNNAMED = "unnamed road"
+TOWARDS_DEG, TOWARDS_MIN_M = 45, 300  # ASSUMPTION: "towards AIIMS" if the road heads within this of it, from this far
 NEAREST = 8  # how many hospitals and clinics get a road distance and time
 CLINIC = re.compile(r"clinic|dispensary|health cent|diagnostic", re.IGNORECASE)  # by name only (ASSUMPTION)
 NAMED_ROAD_M = 100  # a report may name a road only if it is this close to it
@@ -65,6 +67,10 @@ class Environment:
     def places(self):
         """(name, xy) of mapped places, if this map has them."""
         return []
+
+    def landmark(self):
+        """(name, xy) of the one place everybody steers by, to say which way a road goes. None if there is none."""
+        return None
 
 
 def utcnow():
@@ -266,9 +272,53 @@ class Service:
                 return WARNING if newer else CLEAR
         return incident_state(incident)
 
+    def _chosen(self, incident):
+        """The close or partial decision whose chosen road still stands, or None."""
+        for decision in reversed(self._mine(incident)):
+            if decision["action"] in ("open", "reopen"):
+                return None
+            if decision["action"] in ("close", "partial"):
+                return decision if decision.get("edges") else None
+        return None
+
     def where(self, incident):
+        """(first report, (segments, metres along each)): what an operator chose, else what the report is near."""
         first = next(r for r in incident.reports if r.report_id == incident.incident_id)
+        chosen = self._chosen(incident)
+        if chosen:
+            net, ids = self.env.engine.router.net, set(chosen["edges"])
+            edges = [i for i, e in enumerate(net.edges)
+                     if f"{e.u}-{e.v}" in ids and (e.name or UNNAMED) == chosen["road"]]
+            if edges:  # none only if the map has changed: then nothing that was blocked is silently dropped
+                point = Point(self.env.xy(first.lat, first.lon))
+                return first, (edges, [float(net.edges[i].line.project(point)) for i in edges])
         return first, self.env.segments(first.lat, first.lon, first.direction, first.road_id)
+
+    def _options(self, incident):
+        """{road: {direction: segments}} an operator can choose from: every road near the first report, each way it
+        runs there, and both ways."""
+        first = next(r for r in incident.reports if r.report_id == incident.incident_id)
+        net = self.env.engine.router.net
+        near = list(self.env.segments(first.lat, first.lon, "unknown", None)[0])
+        if first.road_id:
+            near += [i for i in self.env.segments(first.lat, first.lon, "unknown", first.road_id)[0] if i not in near]
+        roads = {}
+        for i in near:
+            roads.setdefault(net.edges[i].name or UNNAMED, []).append(i)
+        out = {}
+        for road, edges in roads.items():
+            ways = []  # [(bearing of the first segment, segments going that way)]
+            for i in edges:
+                bearing = net.edges[i].bearing(net.edges[i].length / 2)
+                same = next((w for b, w in ways if turn(b, bearing) < 90), None)
+                if same is None:
+                    ways.append((bearing, [i]))
+                else:
+                    same.append(i)
+            out[road] = {compass(b): w for b, w in ways}
+            if len(ways) > 1:
+                out[road]["both"] = edges
+        return out
 
     def sync(self, force=False):
         """Work the incidents out again and replace the routing board with them."""
@@ -344,6 +394,8 @@ class Service:
                 continue
             first, (edges, offsets) = self.where(incident)
             kind = str(first.type)
+            if str(first.direction) == "unknown" and not self._chosen(incident):
+                continue  # a report that says no direction only warns, until an operator chooses what it is about
             if kind not in seconds or set(edges) & engine.live or (state == PARTIAL and incident.status == "verified"
                                                                    and kind != "accident"):
                 continue
@@ -425,6 +477,12 @@ class Service:
                 data["corrects"] = f"{user}:{body['corrects']}"
             return self._take(name, data)
 
+    def roads_at(self, lat, lon, direction):
+        """The names of the roads a report put at this point would be about."""
+        net = self.env.engine.router.net
+        edges = self.env.segments(lat, lon, direction, None)[0]
+        return {"roads": list(dict.fromkeys(net.edges[i].name or UNNAMED for i in edges))}
+
     def reader_status(self):
         return {"state": self.reader.state}
 
@@ -479,15 +537,39 @@ class Service:
                 return incident
         raise Refused(404, "no such incident")
 
+    def _way(self, key, edges):
+        """One thing that can be chosen: its segments, its two ends and which way it goes."""
+        net = self.env.engine.router.net
+        section = self._section(edges)
+        towards, mark = None, self.env.landmark()
+        if mark and key != "both":
+            middle = net.edges[edges[0]].line.interpolate(net.edges[edges[0]].length / 2)
+            east, north = mark[1][0] - middle.x, mark[1][1] - middle.y
+            if math.hypot(east, north) > TOWARDS_MIN_M \
+                    and turn(math.degrees(math.atan2(east, north)) % 360, net.edges[edges[0]].bearing(
+                        net.edges[edges[0]].length / 2)) <= TOWARDS_DEG:
+                towards = mark[0]
+        return {**section, "key": key, "towards": towards, "ids": [f"{net.edges[i].u}-{net.edges[i].v}" for i in edges],
+                "segments": self._segments(edges)}
+
+    def _segments(self, edges):
+        net = self.env.engine.router.net
+        return [{"road": net.edges[i].name or UNNAMED, "level": net.edges[i].level,
+                 "heading": compass(net.edges[i].bearing(net.edges[i].length / 2)), "coords": self.coords([i])}
+                for i in edges]
+
     def show(self, incident, full=False):
         now = self.clock()
         net = self.env.engine.router.net
         first, (edges, _) = self.where(incident)
+        chosen = self._chosen(incident)
         out = {"id": incident.incident_id, "version": self.version_of(incident), "status": incident.status,
                "road_state": self.road_state(incident), "type": str(first.type), "priority": incident.priority,
                "priority_reasons": incident.reasons, "sources": incident.sources,
                "direction": str(first.direction), "lat": first.lat, "lon": first.lon,
-               "road": next((net.edges[i].name for i in edges if net.edges[i].name), "") or "unnamed road",
+               # every road the map shows for it, by name; once an operator chose one, that one alone
+               "road": ", ".join(dict.fromkeys(net.edges[i].name or UNNAMED for i in edges)) or UNNAMED,
+               "chosen": {"road": chosen["road"], "direction": chosen["direction"]} if chosen else None,
                "conflict": incident.status == "needs_review",
                "age_s": round((now - max(r.observed_at for r in incident.reports)).total_seconds()),
                "evidence_requested": any(d["action"] == "request_evidence" for d in self._mine(incident)),
@@ -496,9 +578,9 @@ class Service:
                "possible_matches": incident.possible_matches,
                "ai_filled": any(r.report_id in self.ai_texts for r in incident.reports)}
         if full:
-            out["segments"] = [{"road": net.edges[i].name or "unnamed road", "level": net.edges[i].level,
-                                "heading": compass(net.edges[i].bearing(net.edges[i].length / 2)),
-                                "coords": self.coords([i])} for i in edges]
+            out["segments"] = self._segments(edges)
+            out["choices"] = [{"road": road, "directions": [self._way(key, w) for key, w in ways.items()]}
+                              for road, ways in self._options(incident).items()]
             out["reports"] = [{"report_id": r.report_id, "source_type": str(r.source_type), "source_id": r.source_id,
                                "observed_at": r.observed_at.isoformat(), "passability": str(r.passability),
                                "direction": str(r.direction), "note": r.note,
@@ -551,7 +633,7 @@ class Service:
             self.sync()
             return [self.show(i) for i in self.incidents]
 
-    def decide(self, user, role, incident_id, action, reason, expected_version):
+    def decide(self, user, role, incident_id, action, reason, expected_version, road=None, direction=None):
         if role not in DECIDERS:
             raise Refused(403, "only an operator or authority can decide")
         action = "close" if action == "closed" else action
@@ -572,9 +654,17 @@ class Service:
             if action in ("close", "partial") and not edges:
                 raise Refused(422, "no road segment within reach of this report, so nothing would be blocked; "
                                    "ask for a report with the road named")
+            chosen = {}
+            if action in ("close", "partial"):  # only what was chosen, never every road near the report
+                picked = self._options(incident).get(road, {}).get(direction)
+                if not picked:
+                    raise Refused(422, "choose the road and the direction, or both directions")
+                net = self.env.engine.router.net
+                chosen = {"road": road, "direction": direction,
+                          "edges": [f"{net.edges[i].u}-{net.edges[i].v}" for i in picked]}
             now = self.clock()
             payload = {"action": action, "report_id": incident.incident_id, "actor": user, "role": role,
-                       "why": reason.strip(), "at": now.isoformat()}
+                       "why": reason.strip(), "at": now.isoformat(), **chosen}
             self.store.add_event("decision", payload)
             self.store.add_audit(now.isoformat(), user, role, action, incident.incident_id, reason.strip())
             self._apply("decision", payload)
@@ -852,6 +942,8 @@ class Service:
                                 "eta_s": round(eta), "eta_low_s": round(low), "eta_high_s": round(high),
                                 "shares": {k: v / sum(used.values()) for k, v in sorted(used.items())} if sum(used.values()) else {},
                                 "turns": turns, "label": ETA_LABEL,
+                                # when the oldest and newest bus speed used on this route were measured; None if none
+                                "bus_data_at": self._bus_data_at(path),
                                 # bus speeds, recent or usual, cover less than half of what is left
                                 "limited_data": used.get("a recent bus", 0) + used.get("b usual bus", 0)
                                 < 0.5 * sum(used.values())}
@@ -911,6 +1003,11 @@ class Service:
                                 "road": net.edges[edge].name, "type": update.why})
                     break
         return sorted(out, key=lambda a: a["id"])
+
+    def _bus_data_at(self, path):
+        now, speeds = self.clock().timestamp(), self.env.engine.router.speeds
+        ages = [speeds[i].age_s for i in path if speeds[i].source == "a recent bus"]
+        return [round(now - max(ages)), round(now - min(ages))] if ages else None
 
     def _age(self, record):
         """Whole seconds since the position was received, or None if there has been none."""

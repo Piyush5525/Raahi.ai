@@ -59,6 +59,7 @@ const en = {
   needsChecking: "Needs checking: may not be hospitals",
   lastKnown: "Based on last known position.", positionAge: "position {n} s old", gpsIsOff: "GPS LOSS IS ON", min: "min", limited: "limited traffic data",
   busData: "Bus data", noBusData: "none, all speeds are assumptions",
+  busAge: "bus data {a} min old", noLiveBus: "no bus data from the last 30 min; usual speeds up to {d}",
   describe: "Describe it (optional)", noPatient: "Do not type patient details.", fillFrom: "Fill the form from my text",
   reading: "Reading your text…", helperStarting: "The AI helper is starting. You can fill the form below now.",
   helperOff: "The AI helper is off. Fill the form below.", checkReport: "Check this report",
@@ -68,6 +69,8 @@ const en = {
   onThatRoad: "On {road}, nearest point ({d})", atThatPlace: "At {place}",
   congestion: "Traffic jam", signalFault: "Signal not working", pOpen: "Yes, road open", pUnstated: "Not stated",
   stillNeeded: "Choose the lines marked “Choose…” to send.",
+  whichRoad: "Which road is it?", whichNamed: "{road} (the road you named)", whichAhead: "{road} (ahead on my route)",
+  whichHere: "{road} (at my position)", noName: "a road with no name",
   directions: { unknown: "Not stated", N: "North", NE: "North-east", E: "East", SE: "South-east", S: "South",
     SW: "South-west", W: "West", NW: "North-west" } as Record<string, string>,
 };
@@ -129,6 +132,7 @@ const hi: typeof en = {
   needsChecking: "जाँच ज़रूरी: शायद अस्पताल नहीं",
   lastKnown: "पिछली ज्ञात स्थिति के आधार पर।", positionAge: "स्थान {n} से. पुराना", gpsIsOff: "GPS बंद है (अभ्यास)", min: "मिनट", limited: "ट्रैफ़िक की जानकारी कम है",
   busData: "बस डेटा", noBusData: "कोई नहीं, सभी गति अनुमान हैं",
+  busAge: "बस डेटा {a} मिनट पुराना", noLiveBus: "पिछले 30 मिनट का बस डेटा नहीं; सामान्य गति {d} तक की",
   describe: "घटना लिखें (वैकल्पिक)", noPatient: "मरीज़ की जानकारी न लिखें।", fillFrom: "मेरे लिखे से फ़ॉर्म भरें",
   reading: "आपका लिखा पढ़ा जा रहा है…", helperStarting: "AI सहायक चालू हो रहा है। आप नीचे फ़ॉर्म अभी भर सकते हैं।",
   helperOff: "AI सहायक बंद है। नीचे फ़ॉर्म भरें।", checkReport: "यह सूचना जाँचें",
@@ -138,6 +142,8 @@ const hi: typeof en = {
   onThatRoad: "{road} पर, सबसे पास की जगह ({d})", atThatPlace: "{place} पर",
   congestion: "ट्रैफ़िक जाम", signalFault: "सिग्नल खराब", pOpen: "हाँ, सड़क खुली है", pUnstated: "नहीं बताया",
   stillNeeded: "भेजने के लिए “चुनें…” वाली पंक्तियाँ चुनें।",
+  whichRoad: "कौन-सी सड़क है?", whichNamed: "{road} (जो आपने लिखी)", whichAhead: "{road} (मेरे रास्ते पर आगे)",
+  whichHere: "{road} (मेरी जगह पर)", noName: "बिना नाम की सड़क",
   directions: { unknown: "नहीं बताया", N: "उत्तर", NE: "उत्तर-पूर्व", E: "पूर्व", SE: "दक्षिण-पूर्व", S: "दक्षिण",
     SW: "दक्षिण-पश्चिम", W: "पश्चिम", NW: "उत्तर-पश्चिम" } as Record<string, string>,
 };

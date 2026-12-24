@@ -63,6 +63,8 @@ class Decision(Body):
     action: str = Field(pattern="^(request_evidence|open|partial|closed|close|uncertain|reopen)$")
     reason: str = Field(max_length=300)
     expected_version: int
+    road: str | None = Field(None, max_length=200)  # to close or partly close: which road ...
+    direction: str | None = Field(None, pattern="^(N|NE|E|SE|S|SW|W|NW|both)$")  # ... and which way
 
 
 class GateMark(Body):
@@ -199,6 +201,11 @@ def create_app(service, extra=None):
         response.status_code = 201 if out["status"] == "accepted" else 200
         return out
 
+    @app.get("/reports/roads_at")
+    def roads_at(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180),
+                 direction: str = Query(default="unknown", pattern="^(N|NE|E|SE|S|SW|W|NW|unknown)$"), who=Depends(user)):
+        return service.roads_at(lat, lon, direction)
+
     @app.get("/reports/reader")
     def reader(who=Depends(user)):
         return service.reader_status()
@@ -218,7 +225,8 @@ def create_app(service, extra=None):
 
     @app.post("/incidents/{incident_id}/status")
     def status(incident_id: str, body: Decision, who=Depends(user)):
-        return service.decide(*who, incident_id, body.action, body.reason, body.expected_version)
+        return service.decide(*who, incident_id, body.action, body.reason, body.expected_version,
+                              body.road, body.direction)
 
     @app.get("/gates")
     def gates(q: str = Query(default="", max_length=80), who=Depends(decider)):

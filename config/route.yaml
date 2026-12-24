@@ -19,7 +19,7 @@ status:
   report_radius_m: 30       # a report is put on the road segments this close to it
   report_bearing_deg: 45    # and pointing within this of the reported direction
 traffic:
-  recent_max_age_min: 15    # a bus speed older than this is not "recent"
+  recent_max_age_min: 30    # a bus speed older than this is not "recent" (the window src/live_bus.py uses)
   slow_share: 0.6           # ASSUMPTION: below this share of the normal speed counts as a slowdown
   simulated_share:          # ASSUMPTION: the demo's SIMULATED traffic drives at this share of the normal speed
     slow: 0.5

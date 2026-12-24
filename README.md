@@ -219,12 +219,12 @@ Plain Python, on the same 5 km map. **ETAs are estimates, not validated for ambu
 
 The driver is kept on the route with the shortest time that can be relied on. Times are estimates, not validated.
 
-- **Speed sources, best first:** SIMULATED traffic set in the demo; bus speed of the last 15 minutes (the recorder
+- **Speed sources, best first:** SIMULATED traffic set in the demo; bus speed of the last 30 minutes (the recorder
   must be running a version that writes `data/delhi_bus/live/recent.pq`); usual bus speed; road-type median; assumption.
   TomTom is not used: see [docs/tomtom_terms.md](docs/tomtom_terms.md).
 - **Rerouting:** every 30 s and after any change. A route at least 60 s faster on two checks is taken, then at least
   2 minutes pass before another such change. A confirmed closure changes it at once. One unconfirmed report only
-  offers the faster route. A slowdown far ahead counts for less, because it may be gone on arrival, and an
+  offers the faster route, and a report that states no direction only warns. A slowdown far ahead counts for less, because it may be gone on arrival, and an
   unconfirmed report must promise a bigger saving. Numbers are in `config/route.yaml`; some are assumptions,
   others were tuned on simulated trips.
 - **Demo:** Demo controls on the driver screen, "SIMULATED traffic": pick a road ahead, Slow or Heavy.

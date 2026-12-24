@@ -119,6 +119,15 @@ def write_json(path, data):
     temporary.replace(path)
 
 
+def read_state(path):
+    """The last status written; {} if there is none or it cannot be read (a power cut can leave it blank)."""
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return state if isinstance(state, dict) else {}
+
+
 class Recorder:
     def __init__(self, pilot, folder, salt_value, fetch, now=time.time, sleep=time.sleep,
                  free_gb=lambda folder: shutil.disk_usage(folder).free / 1e9):
@@ -130,7 +139,7 @@ class Recorder:
         self.last_seen = {}  # bus -> what identifies its last saved position
         self.hour, self.rows = None, []
         self.recent = []  # the rows of the last ROLLING_S seconds
-        previous = json.loads(self.state_path.read_text()) if self.state_path.exists() else {}
+        previous = read_state(self.state_path)
         self.last_ok = previous.get("last_ok")
         self.stats = {"requests": 0, "good": 0, "errors": 0, "rows": 0, "repeats": 0, "outside": 0, "gaps": 0, "ids_blanked": 0}
         for path in sorted(self.folder.glob("buses_*.parquet"))[-2:]:  # so a restart does not save repeats
@@ -279,7 +288,10 @@ def status(folder=LIVE, now=None):
     path = Path(folder) / "status.json"
     if not path.exists():
         return "never started"
-    state = json.loads(path.read_text(encoding="utf-8"))
+    state = read_state(path)
+    if not state:
+        return ("stopped: its status file cannot be read\n*** THE RECORDER IS NOT RUNNING: its status file is damaged. "
+                "Start it with: python src/bus_recorder.py start ***")
     alive = state["running"] and (now or time.time()) - state["heartbeat"] < 60
     head = "RUNNING" if alive else f"stopped: {state['stopped_because'] or 'it ended without saying why'}"
     last = utc(state["last_ok"]).isoformat() if state["last_ok"] else "none"

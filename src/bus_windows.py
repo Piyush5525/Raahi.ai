@@ -71,7 +71,7 @@ def main():
     lines += ["", f"Named main roads with a speed on at least one stretch, at an average moment (of {roads}): "
               + ", ".join(f"{m} min {named(s):.0f}" for m, s in every.items()) + ".",
               "", f"Longest good window: {choose(errors)} minutes (predicts no more than 1 point worse than 15).",
-              "The app still uses 15 minutes (your earlier rule), and the running recorder keeps 20.",
+              "The app uses 30 minutes. The recorder keeps 20; the app keeps the rest itself (src/live_bus.py).",
               f"Links left out elsewhere for traffic signals: {len(signalled_links(world))}. They are kept here.", ""]
     OUT.write_text("\n".join(lines), encoding="utf-8")
     print("\n".join(lines))

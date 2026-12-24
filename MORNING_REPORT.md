@@ -1,5 +1,10 @@
 # Morning report (overnight round, 2026-12-24)
 
+**Later on 24 Dec (final fixes):** questions 1 to 3 and 6 below are answered and done. The window is 30 minutes and
+needs no recorder change. A report with no direction now only warns, and the operator chooses road and direction.
+500 new trips: results/reroute/final500.md. **The bus recorder is stopped** (PC reboot, 19:29 IST); start it with
+`.\.venv\Scripts\python.exe src\bus_recorder.py start`.
+
 ## In 5 lines
 
 1. All six parts are done, and all tests pass on the last full run.
@@ -55,7 +60,7 @@ simulation, not measured.
 2. [The same in Hindi](results/review/round2/driver_5_new_route_360_hi.jpg)
 3. [The same at night](results/review/round2/driver_5_new_route_360_night.jpg)
 4. [Traffic reroute with both times](results/e2e/44_traffic_reroute.png) (SIMULATED)
-5. [Operator closing two roads at a junction](results/e2e/50_ops_confirm_two_roads.png)
+5. [Operator choosing the road at a junction](results/e2e/50_ops_choose_road.png)
 
 ## Problems left
 

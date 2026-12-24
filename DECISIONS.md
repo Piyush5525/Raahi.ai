@@ -175,3 +175,19 @@ Each is reversible. Newest at the bottom.
     so from link 240 on, speeds could land on the wrong road. Two browser tests failed in all 3 runs because of it; no
     test was changed. The rename now happens after the links are built, and tests/test_road_names.py checks the two
     match. The tuning and the 500-trip test ran before entry 78's change, so their numbers are not affected.
+80. (Final fixes) The 30 minute window needs no recorder change: the app keeps what it read from recent.pq for 45
+    minutes and fills a cold start from finished hourly files. It never opens the hour file being written, because the
+    recorder's replace of that file has no error guard.
+81. A report with no direction warns only: no delay, offer or reroute, even from two reporters. Typed (AI-read)
+    reports usually state no direction; the plain form sends the direction of the route.
+82. Closing or partly closing needs a chosen road and direction, for every report, with nothing preselected; the server
+    refuses without them. Closures recorded before this keep blocking what they blocked.
+83. "towards AIIMS" is said when the road heads within 45 degrees of AIIMS from over 300 m away (ASSUMPTION);
+    otherwise the compass direction.
+84. **FOR YOU TO CHECK, tests changed because the rules changed:** the browser and API test helpers now choose a road
+    and direction before closing; test_34 answers "which road"; three tests that encoded the 15 minute limit use 31 or
+    32 minutes; my junction test from entry 77 now expects only the chosen road to close. No other expected result
+    changed.
+85. (Found after a reboot) A power cut had left the recorder's status.json all zero bytes. That crashed the recorder's
+    start and status commands, and start.py with them. An unreadable status file now counts as "not running". The data
+    file itself was not edited; the recorder rewrites it when it starts. The recorded bus files were all readable.

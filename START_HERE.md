@@ -44,7 +44,7 @@ On the **operator** screen:
 
 1. Sign in.
 2. Press a report in the list on the left.
-3. Press **Closed**, type a reason, and press the red button.
+3. Press **Closed**. Choose the road, then the direction. Type a reason and press the red button.
 4. Look at the driver screen. It takes another way and says so.
 
 The full 3 minute show is in [docs/demo_script.md](docs/demo_script.md).
@@ -54,4 +54,5 @@ The full 3 minute show is in [docs/demo_script.md](docs/demo_script.md).
 - **The page does not open:** check that PowerShell still shows the two addresses.
 - **An error says "only one usage of each socket address":** it is already running. Use the one that is open, or
   close that window first.
+- **The report form asks "Which road is it?":** your words and your place do not match. Choose one.
 - **The box "Fill the form from my text" does not work:** fill the form by hand. It works without it.

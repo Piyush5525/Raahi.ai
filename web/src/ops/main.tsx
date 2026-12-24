@@ -48,8 +48,18 @@ const plural = (words: string) => upper(words.replace(/(\d+)(.*?)\(s\)/, (_, n, 
 const age = (s: number) => (s < 90 ? `${s} s ago` : s < 5400 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`);
 const heading: Record<string, string> = { N: "northbound", NE: "north-eastbound", E: "eastbound", SE: "south-eastbound",
   S: "southbound", SW: "south-westbound", W: "westbound", NW: "north-westbound", unknown: "direction unknown" };
-/** Every road a decision would act on: near a junction it is more than the one the card is named after. */
-const roadNames = (i: Incident) => [...new Set<string>((i.segments ?? []).map((s: any) => s.road))].join(", ") || i.road;
+type Choice = { road: string; key: string };
+/** What the operator has picked, out of what the server offers for this item. */
+const picked = (i: Incident, c: Choice) => i.choices?.find((r: any) => r.road === c.road)?.directions.find((d: any) => d.key === c.key);
+const wayWords = (key: string) => (key === "both" ? "both directions" : heading[key]);
+/** The short question asked before a road is closed or partly closed. */
+function question(action: Action, road: string, way: any) {
+  const which = way.key === "both" ? "both directions" : way.towards ? `towards ${way.towards}` : heading[way.key];
+  const { from, to } = way;
+  const where = from && to && from !== to ? (way.key === "both" ? `between ${from} and ${to}` : `from ${from} to ${to}`)
+    : from || to ? `near ${from || to}` : "";
+  return `${action === "closed" ? "Close" : "Partly blocked:"} ${[road, which, where].filter(Boolean).join(", ")}?`;
+}
 const headings = (i: Incident) => [...new Set<string>((i.segments ?? []).map((s: any) => heading[s.heading]))].join(" and ") || heading[i.direction];
 
 function App() {
@@ -81,6 +91,7 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
   const [now, setNow] = useState(Date.now());
   const [tab, setTab] = useState<"queue" | "map" | "evidence">("queue");
   const [confirm, setConfirm] = useState<{ action: Action; incident: Incident } | null>(null);
+  const [choice, setChoice] = useState<Choice>({ road: "", key: "" }); // nothing is chosen until the operator does
   const [notice, setNotice] = useState("");
   const [gates, setGates] = useState<Gate[]>([]);
   const [search, setSearch] = useState("");
@@ -135,21 +146,28 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
   useEffect(() => { load(); }, [search]);
 
   const stale = now - fresh > STALE_MS;
+  // while a closure is being decided, the map, the card and the button all name exactly what has been picked
+  const way = confirm && picked(confirm.incident, choice);
+  const section = way ?? detail?.section;
+  const roadOf = (i: Incident) => (way && i.id === confirm!.incident.id ? choice.road : i.road);
+  const wayOf = (i: Incident) => way && i.id === confirm!.incident.id ? wayWords(choice.key)
+    : i.chosen ? wayWords(i.chosen.direction) : heading[i.direction];
   const lines: Line[] = [
     ...ambulances.filter((a) => a.coords.length).map((a) => ({ coords: a.coords, kind: "route" as const })),
-    ...(detail?.segments ?? []).map((s: any) => ({
+    ...((way ?? detail)?.segments ?? []).map((s: any) => ({
       coords: s.coords,
-      kind: confirm?.action === "closed" || detail.road_state === "closed" ? "closed" as const
-        : detail.road_state === "partial" ? "partial" as const : "uncertain" as const,
+      kind: way ? (confirm!.action === "closed" ? "closed" as const : "partial" as const)
+        : detail?.road_state === "closed" ? "closed" as const
+          : detail?.road_state === "partial" ? "partial" as const : "uncertain" as const,
     })),
   ];
   const dots: Dot[] = [
     ...ambulances.filter((a) => a.position).map((a) => ({ at: [a.position.lat, a.position.lon] as LatLon,
       kind: "ambulance" as const, label: `Ambulance, ${a.driver} (SIMULATED)`, bearing: a.position.heading, upright: true,
       text: `${a.driver} · ${a.gps_ok ? "" : "GPS lost · "}${a.age_s ?? "?"} s old` })),
-    ...(detail?.section?.arrows ?? []).map((a: any) => ({ at: a.at as LatLon, kind: "arrow" as const,
+    ...(section?.arrows ?? []).map((a: any) => ({ at: a.at as LatLon, kind: "arrow" as const,
       label: "Direction of travel", bearing: a.bearing })),
-    ...(incidents ?? []).map((i) => ({ at: [i.lat, i.lon] as LatLon, kind: "report" as const, label: `${i.type} on ${i.road}: ${state(i).text}` })),
+    ...(incidents ?? []).map((i) => ({ at: [i.lat, i.lon] as LatLon, kind: "report" as const, label: `${i.type} on ${roadOf(i)}: ${state(i).text}` })),
     ...gates.map((g) => ({ at: [g.lat, g.lon] as LatLon, kind: "gate" as const, label: `${g.label}: ${gateState(g).text}` })),
   ];
 
@@ -203,7 +221,7 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
                   <li key={i.id}>
                     <button className="card" data-testid="card" aria-current={selected === i.id} onClick={() => { setSelected(i.id); setTab("evidence"); setNotice(""); }}>
                       <Badge {...state(i)} /> {i.ai_filled && <span className="ai">Filled by AI from your text</span>} <b>{i.priority[0].toUpperCase() + i.priority.slice(1)} priority</b><br />
-                      {i.type[0].toUpperCase() + i.type.slice(1)} on {i.road}, {heading[i.direction]}<br />
+                      {i.type[0].toUpperCase() + i.type.slice(1)} on {roadOf(i)}, {wayOf(i)}<br />
                       <span className="muted">{many(i.sources, "source")} · {age(i.age_s)}{i.conflict ? " · reports conflict" : ""}{i.evidence_requested ? " · evidence requested" : ""}</span>
                     </button>
                   </li>
@@ -249,9 +267,9 @@ function Desk({ session, night, onNight, onOut }: { session: Session; night: boo
           {!selected && <p className="muted" data-testid="evidence-hint">Choose a report in the review queue. Its road section, the reports
             behind it and the decision buttons appear here.</p>}
           {selected && !detail && <p role="status">Loading…</p>}
-          {detail && !confirm && <Evidence incident={detail} onAct={(action) => { setNotice(""); setConfirm({ action, incident: detail }); }} />}
+          {detail && !confirm && <Evidence incident={detail} onAct={(action) => { setNotice(""); setChoice({ road: "", key: "" }); setConfirm({ action, incident: detail }); }} />}
           {confirm && (
-            <Confirm {...confirm} token={session.token}
+            <Confirm {...confirm} token={session.token} choice={choice} onChoose={setChoice}
               onClose={(message) => { setConfirm(null); if (message) setNotice(message); load(); }} />
           )}
         </section>
@@ -322,12 +340,16 @@ function Evidence({ incident: i, onAct }: { incident: Incident; onAct: (a: Actio
   );
 }
 
-function Confirm({ action, incident, token, onClose }: { action: Action; incident: Incident; token: string; onClose: (m?: string) => void }) {
+function Confirm({ action, incident, token, choice, onChoose, onClose }: { action: Action; incident: Incident; token: string;
+  choice: Choice; onChoose: (c: Choice) => void; onClose: (m?: string) => void }) {
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const info = ACTIONS.find((a) => a.id === action)!;
-  const section = incident.section;
+  const blocks = action === "closed" || action === "partial"; // then a road and a direction must be picked first
+  const way = blocks ? picked(incident, choice) : null;
+  const section = blocks ? way : incident.section;
+  const road = blocks ? choice.road : incident.road;
   // "Reopen" on a partly blocked road records it as open: there is no closure to lift
   const sent = action === "reopen" && incident.road_state !== "closed" ? "open" : action;
 
@@ -336,8 +358,8 @@ function Confirm({ action, incident, token, onClose }: { action: Action; inciden
     try {
       // the version the operator was looking at when the button was pressed, not a newer one
       await api(`/incidents/${encodeURIComponent(incident.id)}/status`, token,
-        { action: sent, reason, expected_version: incident.version });
-      onClose(`Published: ${info.label} on ${incident.road}.`);
+        { action: sent, reason, expected_version: incident.version, ...(way ? { road: choice.road, direction: choice.key } : {}) });
+      onClose(`Published: ${info.label} on ${road}.`);
     } catch (x) {
       const e = x as ApiError;
       if (e.status === 409) onClose("Not published: this item changed while you were deciding. Look at it again.");
@@ -349,23 +371,39 @@ function Confirm({ action, incident, token, onClose }: { action: Action; inciden
 
   return (
     <div data-testid="confirm" role="group" aria-labelledby="confirm-title" onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
-      <h3 id="confirm-title">Publish “{info.label}”?</h3>
+      <h3 id="confirm-title">{way ? question(action, road, way) : blocks ? `${info.label}: which road?` : `Publish “${info.label}”?`}</h3>
       <p>{info.says}</p>
-      <dl>
-        <dt>Road</dt><dd data-testid="confirm-road">{roadNames(incident)}</dd>
-        <dt>Direction</dt><dd data-testid="confirm-direction">{headings(incident)}{section?.two_way ? " (both directions)" : ""}</dd>
+      {blocks && <>
+        <fieldset data-testid="pick-road">
+          <legend>Road</legend>
+          {incident.choices.map((r: any) => (
+            <label className="check" key={r.road}><input type="radio" name="road" checked={choice.road === r.road}
+              onChange={() => onChoose({ road: r.road, key: "" })} />{r.road}</label>
+          ))}
+        </fieldset>
+        {choice.road && <fieldset data-testid="pick-direction">
+          <legend>Direction</legend>
+          {incident.choices.find((r: any) => r.road === choice.road).directions.map((d: any) => (
+            <label className="check" key={d.key}><input type="radio" name="direction" value={d.key} checked={choice.key === d.key}
+              onChange={() => onChoose({ road: choice.road, key: d.key })} />{wayWords(d.key)}{d.towards ? ` (towards ${d.towards})` : ""}</label>
+          ))}
+        </fieldset>}
+      </>}
+      {(!blocks || way) && <dl>
+        <dt>Road</dt><dd data-testid="confirm-road">{road}</dd>
+        <dt>Direction</dt><dd data-testid="confirm-direction">{way ? wayWords(way.key) : headings(incident)}{section?.two_way && !way ? " (both directions)" : ""}</dd>
         {section && <>
           <dt>From</dt><dd data-testid="confirm-from">{junction(section.from)}</dd>
           <dt>To</dt><dd data-testid="confirm-to">{junction(section.to)}</dd>
           <dt>Length</dt><dd data-testid="confirm-length">{section.length_m} m</dd>
           <dt>Active trips</dt><dd data-testid="confirm-trips">{section.trips ? `${many(section.trips, "trip")} on this section` : "none on this section"}</dd>
         </>}
-      </dl>
+      </dl>}
       <label className="reason">Reason (required, recorded)<textarea rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></label>
       {error && <p role="alert" className="error">{error}</p>}
       <button className={`wide ${action === "closed" ? "destructive" : "primary"}`} data-testid="publish"
-        disabled={busy || reason.trim().length < 3} onClick={publish}>
-        {action === "closed" ? `Close ${incident.road}, ${headings(incident)}` : "Publish"}
+        disabled={busy || reason.trim().length < 3 || (blocks && !way)} onClick={publish}>
+        {action === "closed" ? (way ? `Close ${road}, ${wayWords(way.key)}` : "Close: choose the road first") : "Publish"}
       </button>
       <button className="wide" onClick={() => onClose()}>Cancel</button>
     </div>

@@ -74,11 +74,35 @@ export default function Report({ t, token, route, position, travelled, onDone }:
       : where === "ahead" ? (route ? along(route.coords, further) : position)
         : where === "here" ? position : null;
   const missing = !!draft && (!type || !where || !road || !place);
+  const heading = route && (where === "ahead" || where === "here") ? headingAt(route.coords, where === "ahead" ? further : travelled) : "unknown";
+
+  // The text names one road, but "ahead" or "here" may be on another. Then the person says which; nothing is guessed.
+  const check = !!draft && !!spot && !!road && road !== NONE && (where === "ahead" || where === "here");
+  const about = `${road}|${where}`;
+  const roadsAt = (p: LatLon) => api(`/reports/roads_at?lat=${p[0]}&lon=${p[1]}&direction=${heading}`, token).then((r) => r.roads as string[]);
+  const [at, setAt] = useState<{ about: string; roads: string[] } | null>(null);
+  const spotKey = check ? `${about}|${spot![0].toFixed(4)},${spot![1].toFixed(4)}` : "";
+  useEffect(() => {
+    let stop = false;
+    if (spotKey) roadsAt(spot!).then((roads) => { if (!stop) setAt({ about, roads }); })
+      .catch((x) => { if (!stop) setError((x as ApiError).message); });
+    return () => { stop = true; };
+  }, [spotKey]);
+  const known = check && at?.about === about ? at.roads : null;
+  const other = known && !known.includes(road) ? known[0] ?? "" : null; // "" is a road with no name
 
   async function send() {
     if (!spot) return;
     setBusy(true);
     try {
+      if (check) { // the ambulance has moved on since the last look
+        const roads = await roadsAt(spot);
+        if (!roads.includes(road)) {
+          setAt({ about, roads });
+          setBusy(false);
+          return;
+        }
+      }
       await api("/reports", token, { lat: spot[0], lon: spot[1], type, passability: pass === "unstated" ? "unsure" : pass,
         // from typed text, only a direction the writer stated or chose; the plain form takes the route's
         direction: draft ? direction : route ? headingAt(route.coords, where === "ahead" ? further : travelled) : "unknown",
@@ -165,11 +189,21 @@ export default function Report({ t, token, route, position, travelled, onDone }:
         </select>
       </label>
       {draft && <label>{t.note}<input type="text" name="note" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /></label>}
+      {other !== null && (
+        <fieldset data-testid="which-road">
+          <legend>{t.whichRoad}</legend>
+          <label className="check"><input type="radio" name="which" checked={false} onChange={() => setWhere("road")} />
+            {t.whichNamed.replace("{road}", road)}</label>
+          <label className="check"><input type="radio" name="which" checked={false}
+            onChange={() => setRoad(roads.some((r) => r.name === other) ? other : NONE)} />
+            {(where === "ahead" ? t.whichAhead : t.whichHere).replace("{road}", other && other !== "unnamed road" ? other : t.noName)}</label>
+        </fieldset>
+      )}
       {error && <p className="error" role="alert">{error}</p>}
       {missing && <p className="muted">{t.stillNeeded}</p>}
       <div className="row">
         <button onClick={() => onDone("")}>{t.cancel}</button>
-        <button className="primary" disabled={!who || busy || reading || missing || !spot} onClick={send}>{t.send}</button>
+        <button className="primary" disabled={!who || busy || reading || missing || !spot || (check && !known) || other !== null} onClick={send}>{t.send}</button>
       </div>
     </>
   );

@@ -122,7 +122,13 @@ def world(tmp_path):
             if version is None:
                 version = self.incident(incident_id)["version"]
             return self.post(user, f"/incidents/{incident_id}/status",
-                             {"action": action, "reason": reason, "expected_version": version})
+                             {"action": action, "reason": reason, "expected_version": version,
+                              **(self.choice(incident_id) if action in ("close", "partial") else {})})
+
+        def choice(self, incident_id):
+            """What the operator must now pick: here the road and direction the report is about."""
+            about = self.incident(incident_id)["segments"]
+            return {"road": about[0]["road"], "direction": about[0]["heading"]} if about else {}
 
         def closed_report(self, **kwargs):
             """A report that an operator then closes. Returns the incident id."""
@@ -473,7 +479,8 @@ def test_the_later_of_two_decisions_wins_even_in_the_same_instant(world):
     incident = world.report(passability="partial")["incident_id"]
     for action in ("partial", "open"):
         assert world.service.decide("op1", "operator", incident, action, "seen on camera",
-                                    world.service.version_of(world.service.find(incident)))
+                                    world.service.version_of(world.service.find(incident)),
+                                    **(world.choice(incident) if action == "partial" else {}))
     assert world.incident(incident)["road_state"] == "clear"
 
 

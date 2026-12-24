@@ -410,7 +410,7 @@ class PilotMap:
         recent = good[(end <= now) & (end > now - pd.Timedelta(minutes=rules["recent_min"]))]
         recent = {r.link: measured(r, "a recent bus")
                   for r in recent.sort_values("bin_start_utc").itertuples()}
-        if live:  # the running app takes "recent" from the last 15 minutes only (src/live_bus.py)
+        if live:  # the running app takes "recent" from the last 30 minutes only (src/live_bus.py)
             recent = {}
         local = now + IST
         of_day = f"{local.hour:02d}:{local.minute // 15 * 15:02d}"

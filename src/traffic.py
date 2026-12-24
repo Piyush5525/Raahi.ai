@@ -1,6 +1,6 @@
 """One traffic picture for routing: a speed, its source and its age for every road segment.
 
-Best first: SIMULATED traffic set in the demo, bus speed of the last 15 minutes, then the base speed (usual bus,
+Best first: SIMULATED traffic set in the demo, bus speed of the last 30 minutes, then the base speed (usual bus,
 road-type median or assumption). No traffic company is used: none has given permission (docs/tomtom_terms.md).
 """
 from dataclasses import replace
