@@ -164,3 +164,9 @@ Each is reversible. Newest at the bottom.
 76. (Overnight 3) The same test still failed: the "may be gone on arrival" discount was also shrinking the assumed
     delay of a reported accident (10 minutes ahead it counted under a fifth). The discount now applies to traffic
     speeds only; reports are weighed for being unconfirmed, not for distance. The simulation has no reports.
+77. (Overnight 6, found by following the demo) The operator's confirmation named one road, but a report with no stated
+    direction blocks every segment near it, which can be two roads at a junction. It now lists every road. The area
+    blocked is unchanged. **FOR YOU TO CHECK:** whether such a report should block only the road the card is named after.
+78. (Overnight 6) A road name the map carries in two spellings showed as a code list; the app map now uses the first.
+    The bus-data analyses keep the map as it was, so their numbers do not change.
+

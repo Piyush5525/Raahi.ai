@@ -1311,3 +1311,22 @@ def test_43_gps_loss_keeps_a_route_from_the_last_position_and_both_maps_agree(de
     expect(page.get_by_test_id("age")).to_contain_text(re.compile(r"position [0-2] s old"))
     assert record["trip"].gps_ok and not record["trip"].from_last_known
 
+
+
+def test_closing_a_junction_names_every_road_that_will_close(demo):
+    """A report with no stated direction blocks every segment near it. The operator must see each road's name."""
+    demo.driver()
+    ops = demo.operator()
+    net = demo.env.engine.router.net
+    for fraction in [n / 100 for n in range(2, 99)]:
+        lat, lon, _ = demo.route_point(fraction)
+        names = {net.edges[i].name for i in demo.env.segments(lat, lon, "unknown", None)[0] if net.edges[i].name}
+        if len(names) > 1:
+            break
+    assert len(names) > 1, "no point near the route touches two named roads"
+    demo.report(lat, lon, "unknown")
+    ops.get_by_test_id("card").click()
+    ops.get_by_role("button", name="Closed", exact=True).click()
+    for name in names:
+        expect(ops.get_by_test_id("confirm-road")).to_contain_text(name)
+    demo.shot(ops, "50_ops_confirm_two_roads")

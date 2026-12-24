@@ -230,3 +230,4 @@ middle; no "min" on Hindi screens.
 
 ### 6. Demo ready
 Expected: the 3 minute script works from a fresh start; START_HERE.md fits one page.
+- [x] Done. Followed on a fresh start with the AI reader on; two faults found and fixed (DECISIONS 77, 78).

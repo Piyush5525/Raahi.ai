@@ -48,6 +48,8 @@ const plural = (words: string) => upper(words.replace(/(\d+)(.*?)\(s\)/, (_, n, 
 const age = (s: number) => (s < 90 ? `${s} s ago` : s < 5400 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`);
 const heading: Record<string, string> = { N: "northbound", NE: "north-eastbound", E: "eastbound", SE: "south-eastbound",
   S: "southbound", SW: "south-westbound", W: "westbound", NW: "north-westbound", unknown: "direction unknown" };
+/** Every road a decision would act on: near a junction it is more than the one the card is named after. */
+const roadNames = (i: Incident) => [...new Set<string>((i.segments ?? []).map((s: any) => s.road))].join(", ") || i.road;
 const headings = (i: Incident) => [...new Set<string>((i.segments ?? []).map((s: any) => heading[s.heading]))].join(" and ") || heading[i.direction];
 
 function App() {
@@ -350,7 +352,7 @@ function Confirm({ action, incident, token, onClose }: { action: Action; inciden
       <h3 id="confirm-title">Publish “{info.label}”?</h3>
       <p>{info.says}</p>
       <dl>
-        <dt>Road</dt><dd data-testid="confirm-road">{incident.road}</dd>
+        <dt>Road</dt><dd data-testid="confirm-road">{roadNames(incident)}</dd>
         <dt>Direction</dt><dd data-testid="confirm-direction">{headings(incident)}{section?.two_way ? " (both directions)" : ""}</dd>
         {section && <>
           <dt>From</dt><dd data-testid="confirm-from">{junction(section.from)}</dd>

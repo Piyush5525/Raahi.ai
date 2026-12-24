@@ -4,6 +4,7 @@ Map data (c) OpenStreetMap contributors (ODbL). Bus speeds come from Delhi Trans
     python src/route_map.py fetch      # turn restrictions and hospitals from OpenStreetMap
     python src/route_map.py hospitals
 """
+import ast
 import json
 import re
 import time
@@ -27,6 +28,11 @@ DATA = ROOT / "data" / "route"
 OUT = ROOT / "results" / "route"
 HOSPITAL_NOTE = "From OpenStreetMap only: this says nothing about beds, an emergency department or readiness."
 IST = timedelta(hours=5, minutes=30)
+
+
+def one_name(name):
+    """The first of several spellings. The map file writes them as a list in text."""
+    return str(ast.literal_eval(name)[0]) if name.startswith("[") else name
 
 
 def landmark_query(lat, lon, radius):
@@ -295,6 +301,8 @@ class PilotMap:
 
         self.project = projector()
         self.network = from_graphml(system4.MAP, self.project)
+        for edge in self.network.edges:
+            edge.name = one_name(edge.name)
         graph = ox.load_graphml(system4.MAP)
         nodes, ways = raw_map()
         shapes, self.lonlat, way_ids, ends = [], [], [], []
