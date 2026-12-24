@@ -301,8 +301,6 @@ class PilotMap:
 
         self.project = projector()
         self.network = from_graphml(system4.MAP, self.project)
-        for edge in self.network.edges:
-            edge.name = one_name(edge.name)
         graph = ox.load_graphml(system4.MAP)
         nodes, ways = raw_map()
         shapes, self.lonlat, way_ids, ends = [], [], [], []
@@ -330,11 +328,11 @@ class PilotMap:
                 through.setdefault(point, []).append(i)
         self.gate_list = [Gate(str(gate_nodes[p]["id"]), self.xy(p[1], p[0]), tuple(edges),
                                restricted(gate_nodes[p].get("tags", {})), gate_nodes[p].get("tags", {}).get("locked") == "yes",
-                               next((self.network.edges[i].name for i in edges if self.network.edges[i].name), ""))
+                               one_name(next((self.network.edges[i].name for i in edges if self.network.edges[i].name), "")))
                           for p, edges in sorted(through.items())]
         labels = gate_labels([(g.road, g.xy, gate_nodes[p].get("tags", {}).get("name", ""))
                               for g, p in zip(self.gate_list, sorted(through))], self.landmarks(),
-                             [(e.name, e.line) for e in self.network.edges if e.name])
+                             [(one_name(e.name), e.line) for e in self.network.edges if e.name])
         self.gate_list = [replace(g, label=label) for g, label in zip(self.gate_list, labels)]
         closed_ways = {w for w, d in ways.items() if any(d.get("tags", {}).get(t) in CFG["no_access"]
                                                          for t in ("access", "vehicle", "motor_vehicle"))}
@@ -352,6 +350,10 @@ class PilotMap:
         self.unusable_counts = {"barrier": len(barrier), "no access": len(private), "banned turn inside": len(turns)}
         self.links = build_links(self.network)
         self.link_of = {i: n for n, link in enumerate(self.links) for i in link}
+        # One spelling of each name, for showing. Only after the links: they are cut by name, and the recorded bus
+        # speeds are filed by link number.
+        for edge in self.network.edges:
+            edge.name = one_name(edge.name)
         self.centre = self.xy(PILOT["centre"]["lat"], PILOT["centre"]["lon"])
         self.summary, self.usual = self._tables()
 

@@ -170,3 +170,8 @@ Each is reversible. Newest at the bottom.
 78. (Overnight 6) A road name the map carries in two spellings showed as a code list; the app map now uses the first.
     The bus-data analyses keep the map as it was, so their numbers do not change.
 
+79. (Final browser run) Entry 78 had a serious fault. It renamed the roads before the app cut them into links, but links
+    are cut by name and recorded bus speeds are filed by link number. The app built 16 fewer links than the speed tables,
+    so from link 240 on, speeds could land on the wrong road. Two browser tests failed in all 3 runs because of it; no
+    test was changed. The rename now happens after the links are built, and tests/test_road_names.py checks the two
+    match. The tuning and the 500-trip test ran before entry 78's change, so their numbers are not affected.

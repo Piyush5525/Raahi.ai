@@ -231,3 +231,8 @@ middle; no "min" on Hindi screens.
 ### 6. Demo ready
 Expected: the 3 minute script works from a fresh start; START_HERE.md fits one page.
 - [x] Done. Followed on a fresh start with the AI reader on; two faults found and fixed (DECISIONS 77, 78).
+
+### End check
+- [x] First full browser run: 3 failures in each of 3 rounds. Two came from the road-name change (DECISIONS 79), fixed.
+  The third (Hindi night reroute) passes since; its cause is not proven.
+- [x] After the fix: 429 unit tests passed; 90 browser tests passed in each of 3 rounds. Demo script followed again.
