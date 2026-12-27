@@ -13,13 +13,13 @@ MAY = {
     "GET /me": FIVE, "GET /options": FIVE, "GET /events": FIVE, "GET /ai": {S}, "POST /referrals/from-note": {S}, "POST /hospitals/shortlist": {S},
     "POST /cases": {S}, "GET /cases": {S, A, D, R}, "GET /cases/{c}": {S, A, D, R}, "POST /cases/{c}/answer": {R}, "POST /cases/{c}/hospital": {S},
     "POST /cases/{c}/cancel": {S}, "GET /ambulances": {A}, "GET /cases/{c}/ambulances": {A}, "POST /cases/{c}/assign": {A},
-    "POST /cases/{c}/help/seen": {A}, "POST /cases/{c}/steps": {D}, "POST /cases/{c}/equipment-check": {D}, "POST /cases/{c}/help": {D},
+    "POST /cases/{c}/help/seen": {A}, "POST /cases/{c}/free-ambulance": {A}, "POST /cases/{c}/steps": {D}, "POST /cases/{c}/equipment-check": {D}, "POST /cases/{c}/help": {D},
     "GET /cases/{c}/navigation": {D}, "POST /cases/{c}/position": {D}, "POST /cases/{c}/checklist/icu_bed": {R}, "POST /cases/{c}/gate": {R},
     "POST /cases/{c}/received": {R}, "POST /cases/{c}/not-arrived": {R}, "GET /cases/{c}/timeline": {S, A, D, R}, "GET /cases/{c}/audit": {S, A, D, R},
     "GET /times": {S, A, R}, "GET /alerts": {P}, "GET /alerts/{a}": {P}, "POST /alerts/{a}/action": {P}, "POST /demo/cases/{c}/drive": {A, D}}
 BODY = {"/answer": {"answer": "declined", "reason": "full"}, "/hospital": {"receiving_hospital": "demo-east", "reason": "nearer"}, "/cancel": {"reason": "sent twice"},
         "/assign": {"ambulance_id": "AMB-03", "reason": "nearer"}, "/steps": {"step": "reached_hospital"}, "/equipment-check": {"items": {"oxygen": True}},
-        "/help": {"kind": "medical"}, "/position": at(0, 0), "/checklist/icu_bed": {"status": "ready"}, "/gate": {"gate": "Gate 9"}, "/not-arrived": {},
+        "/help": {"kind": "medical"}, "/position": at(0, 0), "/checklist/icu_bed": {"status": "ready"}, "/gate": {"gate": "Gate 9"}, "/not-arrived": {}, "/free-ambulance": {"reason": "crew called"},
         "/drive": {"action": "start"}, "/action": {"action": "stop_public"}, "/from-note": {"text": "a note"}, "/shortlist": {"needs": []}}
 
 

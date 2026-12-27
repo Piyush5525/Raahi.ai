@@ -4,6 +4,8 @@ hospital_answer_s: 120     # no answer after this: remind the hospital and warn 
 max_reminders: 5
 confirm_remind_s: 300      # after the driver's "Handover done": remind the hospital to tap "Patient received", again each time
 confirm_close_s: 1800      # after this the case closes as "closed, not confirmed by hospital"
+driver_remind_s: 300       # the hospital has confirmed, but the driver has not tapped "Handover done": remind the driver
+driver_late_s: 600         # ... and tell the ambulance service, who may then free the ambulance. It is never freed by itself
 near_minutes: [10, 5]      # tell the receiving hospital when the ambulance is this near
 position_stale_s: 30       # an older position is marked stale
 jump_m: 500                # farther than this AND faster than jump_kmh from the last position: not believed until a second one agrees

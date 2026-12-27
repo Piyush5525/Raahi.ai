@@ -5,7 +5,9 @@
   "reason": {
    "value": "chest pain since 2 hours",
    "known": true,
-   "filled_by": "ai"
+   "filled_by": "ai",
+   "check": "sure",
+   "why": null
   },
   "needs": {
    "value": [
@@ -13,32 +15,44 @@
     "cath_lab"
    ],
    "known": true,
-   "filled_by": "ai"
+   "filled_by": "ai",
+   "check": "please_check",
+   "why": "medical"
   },
   "other_need": {
    "value": "unknown",
    "known": false,
-   "filled_by": "ai"
+   "filled_by": "ai",
+   "check": "please_check",
+   "why": "medical"
   },
   "ambulance_type": {
    "value": "advanced",
    "known": true,
-   "filled_by": "ai"
+   "filled_by": "ai",
+   "check": "sure",
+   "why": null
   },
   "age_group": {
    "value": "senior",
    "known": true,
-   "filled_by": "ai"
+   "filled_by": "ai",
+   "check": "sure",
+   "why": null
   },
   "contact_person": {
    "value": "Dr Mehta, casualty desk",
    "known": true,
-   "filled_by": "ai"
+   "filled_by": "ai",
+   "check": "sure",
+   "why": null
   },
   "note": {
    "value": "unknown",
    "known": false,
-   "filled_by": "ai"
+   "filled_by": "ai",
+   "check": "please_check",
+   "why": "not_found"
   }
  },
  "staff_must_choose": [

@@ -31,7 +31,7 @@ ABOUT = {
         "Turn a typed note into form fields. Nothing is saved or sent. **Always look at `ai`:** `ready` gives `fields`; `loading` means try "
         "again in 10 seconds (the first load takes about a minute); `off` means fill in the form by hand. Show every filled field as "
         "\"Filled by AI\". `\"unknown\"` means that the note does not say: leave that field empty. Staff must choose the priority and the "
-        "hospital themselves. A reading can take 10 seconds or more, so wait at least 45 seconds before giving up.",
+        "hospital themselves. Each field has `check`: `sure` (the note plainly says so) or `please_check`, with `why`: `medical` (what the patient needs is never `sure`, not even when nothing was found), `not_found` (the AI found nothing: the note may still say it), `not_in_note` (the AI's words are not in the note, so they were left out), `unclear`, or `orders_in_note` (the note seems to give the AI orders). `sure` comes from simple rules and **does not mean correct**: staff check every field. A reading can take 10 seconds or more, so wait at least 45 seconds before giving up.",
         ["422: empty, or over 600 characters", "429: more than 10 notes in a minute"]),
     "POST /api/hospitals/shortlist": ("Hospitals that have what is needed come first, then the shortest estimated time. Hospitals that lack "
                                       "something follow, with `missing`. Never choose one for the user. Give `case_id` when choosing again after a decline.", []),
@@ -49,7 +49,7 @@ ABOUT = {
                                            "`reason` is needed only if the present hospital has not declined.",
                                            ["409: that hospital declined already, or the ambulance has arrived"]),
     "POST /api/cases/{case_id}/cancel": ("Cancel the transfer, with a reason. The ambulance is free again. Also possible after the hospital said that the patient "
-                                         "has not arrived, to end that case by hand.", ["409: already closed or cancelled, or handed over"]),
+                                         "has not arrived, to end that case by hand.", ["409: already closed or cancelled, handed over, or the hospital has confirmed the patient"]),
     "GET /api/ambulances": ("All ambulances, free or busy.", []),
     "GET /api/cases/{case_id}/ambulances": ("Free ambulances for this case: right type first, then nearest. `warnings` says what does not fit. Of more than 3 of one type, those farther away have a rougher estimate (`method`: `straight_line`).", []),
     "POST /api/cases/{case_id}/assign": ("Give the job to an ambulance. To replace one, call it again with another `ambulance_id` and a `reason`: "
@@ -58,6 +58,10 @@ ABOUT = {
                                          ["409: that ambulance already has a job. Load the list again", "422: replacing without a `reason`",
                                           "422 with `detail.needs_field` = `basic_reason`: confirm the basic ambulance with a reason and send again"]),
     "POST /api/cases/{case_id}/help/seen": ("Tell the driver that the call for help was seen.", ["409: nobody asked for help"]),
+    "POST /api/cases/{case_id}/free-ambulance": ("The hospital has confirmed the patient, but the driver has not tapped \"Handover done\". 10 minutes after the hospital's tap (`driver_late_s` in "
+                                                 "`/api/options`) the ambulance service may free the ambulance, with a short reason. Call the crew first: the server never frees it by itself, because they "
+                                                 "may still be busy. It closes the case. Who did it and why is saved in `release`. A second tap is safe.",
+                                                 ["409: the hospital has not confirmed, the 10 minutes are not over, or the driver has tapped", "422: no reason, or it seems to hold a phone number, name, address or ID"]),
     "POST /api/cases/{case_id}/steps": ("The driver's main button. Send `next_step` from the case. Order: accepted, started, reached_patient, "
                                         "patient_on_board, on_the_way, reached_hospital, handover_done. A second tap is safe: it gives `\"repeated\": true`. "
                                         "After `handover_done` the trip is over: the ambulance is free, the location track is deleted, and the case is "
@@ -73,12 +77,12 @@ ABOUT = {
     "POST /api/cases/{case_id}/checklist/{item_id}": ("Change one item. `item_id` is the `id` in `checklist`.", ["409: accept the patient first"]),
     "POST /api/cases/{case_id}/gate": ("Say which gate to use. This also marks `entry_gate` as ready.", ["409: accept the patient first"]),
     "POST /api/cases/{case_id}/received": ("The hospital's tap: \"Patient received\". Send no body. It closes the case. It also works a little early, once the driver has tapped "
-                                           "\"Reached hospital\"; the case then closes at the driver's tap. After the case closed by itself, it still works: the case stays "
+                                           "\"Reached hospital\"; the location track is deleted at once, and the case closes at the driver's tap (or see `free-ambulance`). After the case closed by itself, it still works: the case stays "
                                            "`closed_unconfirmed`, and `confirmation.state` becomes `confirmed_late`.", ["409: the ambulance has not reached the hospital, or the case was cancelled"]),
     "POST /api/cases/{case_id}/not-arrived": ("The hospital says that the patient is not there, though the driver tapped \"Handover done\". The case stays open (or opens again), and the "
                                               "ambulance service and the sending hospital are alerted at once. It then waits until the hospital taps \"Patient received\" or the "
                                               "sender cancels it. `note` is optional: `{}` is enough.", ["409: no handover was reported, or the hospital has already confirmed"]),
-    "GET /api/cases/{case_id}/timeline": ("Every saved step, the minutes of each part, and the slowest part. `handover` holds both taps: show both times. Never show \"time saved\": we have no real "
+    "GET /api/cases/{case_id}/timeline": ("Every saved step, the minutes of each part, and the slowest part. `handover` holds both taps: show both times. The patient transfer (`total_minutes`) ends at the first of the two; the wait for the other tap is shown apart, as `hospital_confirms` or `driver_finishes`. Never show \"time saved\": we have no real "
                                           "numbers from before.", []),
     "GET /api/cases/{case_id}/audit": ("Who did what and when. The sending hospital sees everything; others see what their own side did.", []),
     "GET /api/times": ("Average minutes over your finished cases. SIMULATED and real cases are kept apart.", []),
@@ -130,9 +134,12 @@ SENT = {  # event -> (to, when)
     "public_alert_ended": ([P, A, D], "the area is over: `data.public_alert.end_reason` says why (the emergency is over, passed, went another way, already warned in this trip, paused, stopped, destination changed, position lost, not moved for too long)"),
     "basic_ambulance_assigned": ([S, R], "a basic ambulance is coming though an advanced one was asked for. `data.missing_equipment`"),
     "handover_reminder": ([R], "the hospital has not confirmed 5 minutes after the driver's \"Handover done\" (setting), and again every 5 minutes"),
+    "driver_handover_reminder": ([D], "the hospital has confirmed, but the driver has not tapped \"Handover done\" for 5 minutes (setting). Once"),
+    "ambulance_still_busy": ([A], "the same after 10 minutes (setting). Once. From now on `free-ambulance` works"),
+    "ambulance_freed": ([D, A], "the ambulance service freed the ambulance. `case_closed` follows"),
     "patient_received": ([S, A, R], "the hospital taps \"Patient received\""),
     "patient_not_arrived": ([A, S, R], "the hospital says that the patient has not arrived. **Show this very clearly**"),
-    "case_closed": ([S, R, A, D], "both the driver and the hospital have tapped"),
+    "case_closed": ([S, R, A, D], "both the driver and the hospital have tapped, or the hospital has and the ambulance service freed the ambulance"),
     "case_closed_unconfirmed": ([S, R, A, D], "the hospital has not confirmed for 30 minutes (setting)"),
     "case_cancelled": ([S, R, A, D], "the sender cancels"),
 }
@@ -311,6 +318,7 @@ def examples():
     dump("case_waiting_for_confirmation.json", late["GET /api/cases/{case}"][0]["response"])
     dump("case_patient_not_arrived.json", late["POST /api/cases/{case}/not-arrived"][0]["response"])
     dump("case_closed_unconfirmed.json", late["POST /api/cases/{case}/received"][0]["response"])
+    dump("case_ambulance_freed.json", late["POST /api/cases/{case}/free-ambulance"][-1]["response"])
     assert "Zeta" not in json.dumps(calls) and "waiting_for_confirmation" in json.dumps(late["GET /api/cases/{case}"][0]["response"]["status"])
     return calls, events
 
@@ -318,7 +326,7 @@ def examples():
 def openapi(made):
     """What the server says about itself, without the old app, and with our words."""
     whole = json.loads(json.dumps(made.openapi()))
-    whole["info"] = {"title": "Raahi.ai transfer API", "version": "1.3.0", "description": "SIMULATED demo. See API.md."}
+    whole["info"] = {"title": "Raahi.ai transfer API", "version": "1.4.0", "description": "SIMULATED demo. See API.md."}
     whole["paths"] = {k: v for k, v in whole["paths"].items() if k.startswith("/api/")}
     used, new = set(), set(re.findall(r"#/components/schemas/(\w+)", json.dumps(whole["paths"]))) | {"PositionInfo", "Estimate", "LiveEvent"}
     while new - used:

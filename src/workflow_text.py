@@ -82,6 +82,11 @@ EVENTS = {
     "public_alert_moved": two("SIMULATED public alert moved on: {road}.", "नकली (SIMULATED) सार्वजनिक सूचना आगे बढ़ी: {road}।"),
     "public_alert_ended": two("SIMULATED public alert ended on {road}.", "{road} पर नकली (SIMULATED) सार्वजनिक सूचना समाप्त।"),
     "handover_reminder": two("Has patient {code} arrived? Please tap Patient received.", "क्या मरीज़ {code} पहुँच गया? कृपया ‘मरीज़ मिल गया’ दबाएँ।"),
+    "driver_handover_reminder": two("The hospital has confirmed patient {code}. If you have finished, tap Handover done.",
+                                    "अस्पताल ने मरीज़ {code} की पुष्टि कर दी है। काम पूरा हो गया हो तो ‘मरीज़ सौंप दिया’ दबाएँ।"),
+    "ambulance_still_busy": two("Ambulance {ambulance} is still marked busy, {minutes} minutes after the hospital confirmed the patient. Call the crew. If they have finished, free it.",
+                                "अस्पताल की पुष्टि के {minutes} मिनट बाद भी एम्बुलेंस {ambulance} व्यस्त दिख रही है। चालक दल से बात करें। काम पूरा हो गया हो तो उसे खाली करें।"),
+    "ambulance_freed": two("The ambulance service marked ambulance {ambulance} as free.", "एम्बुलेंस सेवा ने एम्बुलेंस {ambulance} को खाली कर दिया है।"),
     "patient_received": two("{hospital} confirms: patient {code} was received.", "{hospital} ने पुष्टि की: मरीज़ {code} मिल गया।"),
     "patient_not_arrived": two("{hospital} says patient {code} has NOT arrived. Call ambulance {ambulance} now.",
                                "{hospital} के अनुसार मरीज़ {code} नहीं पहुँचा। एम्बुलेंस {ambulance} से तुरंत बात करें।"),
@@ -102,12 +107,12 @@ NOTHING = two("nothing on our list", "हमारी सूची में स
 PRIVACY = two("Do not type the patient's name, phone number or address.", "मरीज़ का नाम, फ़ोन नंबर या पता न लिखें।")
 FREE_TEXT = {  # every field a person can type freely in, by the call it belongs to
     "from_note": ["text"], "referral": ["reason", "other_need", "contact_person", "note"], "answer": ["reason", "limits"],
-    "change_hospital": ["reason"], "cancel": ["reason"], "assign": ["reason", "basic_reason"], "checklist": ["who"], "gate": ["gate"],
+    "change_hospital": ["reason"], "cancel": ["reason"], "free_ambulance": ["reason"], "assign": ["reason", "basic_reason"], "checklist": ["who"], "gate": ["gate"],
     "not_arrived": ["note"]}
 NO_ROAD = two("this road", "इस सड़क")
 URGENT = {"referral_received", "hospital_reminder", "hospital_no_answer", "hospital_declined", "hospital_changed",
           "job_assigned", "job_withdrawn", "help_needed", "emergency_started", "case_cancelled", "handover_reminder",
-          "patient_not_arrived", "basic_ambulance_assigned", "public_approval_needed"}
+          "patient_not_arrived", "driver_handover_reminder", "ambulance_still_busy", "basic_ambulance_assigned", "public_approval_needed"}
 
 
 def fill(words, **names):

@@ -393,6 +393,14 @@
    }
   },
   {
+   "form": "free_ambulance",
+   "field": "reason",
+   "text": {
+    "en": "Do not type the patient's name, phone number or address.",
+    "hi": "मरीज़ का नाम, फ़ोन नंबर या पता न लिखें।"
+   }
+  },
+  {
    "form": "assign",
    "field": "reason",
    "text": {
@@ -435,5 +443,7 @@
  ],
  "confirm_remind_s": 300,
  "confirm_close_s": 1800,
+ "driver_remind_s": 300,
+ "driver_late_s": 600,
  "hindi_checked": false
 }

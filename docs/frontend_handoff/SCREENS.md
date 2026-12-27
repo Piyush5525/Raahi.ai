@@ -29,6 +29,15 @@ Everywhere:
 | Finished: timeline, both handover times, slowest step | none | `GET /api/cases/{case_id}/timeline` |
 | Averages | none | `GET /api/times` |
 
+**Fields filled by AI.** Beside each one show "Filled by AI" and its `check`:
+
+- `please_check`: a clear mark, "Please check", and the cause from `why`: `medical` "Medical need: always check", `not_found` "The AI
+  found nothing. Read the note", `not_in_note` "The AI's words are not in the note, so it was left empty", `unclear` "The note is not clear here",
+  `orders_in_note` "Check everything: this note has unusual sentences".
+- `sure`: a quiet mark, "Found in the note". Do not write "correct" or show a percentage: how often the AI is right is not measured.
+- What is needed (`needs`) stays marked also when it is empty: a missed ventilator, oxygen, ICU bed or blood is the worst mistake.
+- Keep the note visible beside the form. Never send by itself, and never tick "I have checked this" for the user (`staff_confirmed`).
+
 Small button on an open case: Cancel, with a reason (`POST /api/cases/{case_id}/cancel`).
 On `hospital_no_answer`, show a warning with "Wait" and "Choose another hospital" (that needs a `reason`).
 
@@ -41,6 +50,7 @@ On `hospital_no_answer`, show a warning with "Wait" and "Choose another hospital
 | ... the chosen one has `right_type: false` | **Confirm basic ambulance**, with a short reason; show `missing_equipment` | `assign` with `basic_reason` |
 | Case, `check_not_arrived` | none: show it large, call the crew | the case |
 | Case, `answer_help` | **I have seen it** | `POST /api/cases/{case_id}/help/seen` |
+| Case, `free_ambulance`: the hospital has the patient, the driver has not tapped | **Free the ambulance**, with a short reason. Above it: "Call the crew first. They may still be busy." | `POST .../free-ambulance` |
 | Case, under way: map, step, arrival | none; small: Replace ambulance | live `position`; `assign` with a `reason` |
 | Handed over, not yet confirmed | none | `GET /api/cases?status=waiting_for_confirmation` |
 | All ambulances | none | `GET /api/ambulances` |
@@ -65,6 +75,7 @@ The driver does not wait for the hospital's confirmation. For the job list use `
 
 - Always there: **Need help**, one tap (`POST .../help` with `{}`).
 - `next_action` = `wait_for_hospital`: the hospital declined. No button; say so by voice. `hospital_changed` ends it.
+- `driver_handover_reminder`: speak it and show **Handover done** large. `ambulance_freed`: the trip is over, go back to waiting for a job.
 - No typing. While driving, send the position every 3 to 5 seconds (`navigator.geolocation.watchPosition`),
   with `age_s` = `(Date.now() - position.timestamp) / 1000` and `seq` = `position.timestamp`. A phone
   browser may stop doing so while Google Maps is in front: when your page comes back, send the newest

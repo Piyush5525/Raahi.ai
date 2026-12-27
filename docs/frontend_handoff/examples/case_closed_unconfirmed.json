@@ -1,21 +1,21 @@
 {
- "id": "sboGSUssrTfb",
+ "id": "rkaeHyX0_YPK",
  "status": "closed_unconfirmed",
  "hospital_answer": {
   "state": "accepted",
-  "asked_at": "2026-12-27T13:33:22.769161+00:00",
-  "answered_at": "2026-12-27T13:33:22.781037+00:00",
+  "asked_at": "2026-12-27T14:22:36.079749+00:00",
+  "answered_at": "2026-12-27T14:22:36.093473+00:00",
   "reason": null,
   "limits": null,
   "cannot_provide": [],
   "reminders": 0,
   "reminded_at": null
  },
- "patient_code": "P-5KBCQ",
+ "patient_code": "P-JZAQ9",
  "simulated": true,
- "created_at": "2026-12-27T13:33:22.769161+00:00",
- "updated_at": "2026-12-27T13:33:33.899065+00:00",
- "closed_at": "2026-12-27T13:33:33.601169+00:00",
+ "created_at": "2026-12-27T14:22:36.079749+00:00",
+ "updated_at": "2026-12-27T14:22:46.217370+00:00",
+ "closed_at": "2026-12-27T14:22:45.906747+00:00",
  "cancel_reason": null,
  "priority": "urgent",
  "needs": [
@@ -60,7 +60,7 @@
    "monitor",
    "blood_box"
   ],
-  "assigned_at": "2026-12-27T13:33:22.791536+00:00"
+  "assigned_at": "2026-12-27T14:22:36.104633+00:00"
  },
  "driver_step": "handover_done",
  "next_action": null,
@@ -68,14 +68,15 @@
  "help": null,
  "confirmation": {
   "state": "confirmed_late",
-  "driver_at": "2026-12-27T13:33:23.956814+00:00",
-  "hospital_at": "2026-12-27T13:33:33.899065+00:00",
+  "driver_at": "2026-12-27T14:22:36.411862+00:00",
+  "hospital_at": "2026-12-27T14:22:46.217370+00:00",
   "reminders": 2,
-  "reminded_at": "2026-12-27T13:33:30.592379+00:00",
+  "reminded_at": "2026-12-27T14:22:42.899377+00:00",
   "not_arrived_at": null,
   "note": null
  },
  "basic_for_advanced": null,
+ "release": null,
  "checklist": [
   {
    "id": "oxygen",

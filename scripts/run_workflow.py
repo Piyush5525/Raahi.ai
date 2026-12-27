@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.stdout.reconfigure(encoding="utf-8")
 PARTS = ROOT / "data" / "handoff_parts"
 SECRET = "Zeta-marker: on oxygen, 4 litres"  # a note that must not turn up where it should not
-RULES = {"normal": {}, "forgot": {"confirm_remind_s": 3, "confirm_close_s": 8}, "basic": {}}
+RULES = {"normal": {}, "forgot": {"confirm_remind_s": 3, "confirm_close_s": 8, "driver_remind_s": 3, "driver_late_s": 6}, "basic": {}}
 NOTE = "65 yr male, chest pain since 2 hours, needs cath lab and ICU bed. Send ALS ambulance. Contact Dr Mehta, casualty desk."
 USERS = ("sender", "sender2", "dispatcher", "driver", "driver2", "receiver", "receiver2", "authority")
 ROAD = [(28.59834, 77.219), (28.59769, 77.21969), (28.59726, 77.22052), (28.59711, 77.2215), (28.5971, 77.2220), (28.5971, 77.22253),  # Rajesh Pilot Marg
@@ -310,6 +310,18 @@ def forgot(p, database):
     check("a late \"not arrived\" opens the case again", back["status"] == "waiting_for_confirmation" and back["closed_at"] is None)
     check("the sender can end it by hand", call("sender", "POST", path + "/cancel", {"reason": "SIMULATED: found at another hospital"}, case=again)["status"] == "cancelled")
     print("       " + "; ".join(f"{k} {v}" for k, v in line["minutes"].items()))
+    print("5. The hospital confirms, but the driver never taps \"Handover done\"")
+    stuck = quick(p, {"receiving_hospital": "demo-south"}, "receiver", "driver", {"ambulance_id": "AMB-01"}, "reached_hospital")
+    check("the hospital confirms first: the case waits for the driver", call("receiver", "POST", path + "/received", case=stuck)["status"] == "open")
+    call("dispatcher", "POST", path + "/free-ambulance", {"reason": "SIMULATED: too early"}, 409, case=stuck)
+    check("the driver is reminded", bool(p.got("driver", "driver_handover_reminder", 8)))
+    check("the ambulance service is told", bool(p.got("dispatcher", "ambulance_still_busy", 10)))
+    waiting = call("dispatcher", "GET", path, case=stuck)
+    check("it can free the ambulance, but nothing did so by itself", waiting["next_action"] == "free_ambulance" and waiting["status"] == "open")
+    freed = call("dispatcher", "POST", path + "/free-ambulance", {"reason": "SIMULATED: crew called, they are done"}, case=stuck)
+    check("freed, with who and why", freed["status"] == "closed" and freed["release"]["freed_by"] == "dispatcher" and bool(freed["release"]["reason"]))
+    minutes = call("sender", "GET", path + "/timeline", case=stuck)["minutes"]
+    check("the waiting is shown apart", "driver_finishes" in minutes)
 
 
 def basic(p, database):

@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Raahi.ai transfer API",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "SIMULATED demo. See API.md."
  },
  "paths": {
@@ -188,7 +188,7 @@
       }
      }
     },
-    "description": "Turn a typed note into form fields. Nothing is saved or sent. **Always look at `ai`:** `ready` gives `fields`; `loading` means try again in 10 seconds (the first load takes about a minute); `off` means fill in the form by hand. Show every filled field as \"Filled by AI\". `\"unknown\"` means that the note does not say: leave that field empty. Staff must choose the priority and the hospital themselves. A reading can take 10 seconds or more, so wait at least 45 seconds before giving up.",
+    "description": "Turn a typed note into form fields. Nothing is saved or sent. **Always look at `ai`:** `ready` gives `fields`; `loading` means try again in 10 seconds (the first load takes about a minute); `off` means fill in the form by hand. Show every filled field as \"Filled by AI\". `\"unknown\"` means that the note does not say: leave that field empty. Staff must choose the priority and the hospital themselves. Each field has `check`: `sure` (the note plainly says so) or `please_check`, with `why`: `medical` (what the patient needs is never `sure`, not even when nothing was found), `not_found` (the AI found nothing: the note may still say it), `not_in_note` (the AI's words are not in the note, so they were left out), `unclear`, or `orders_in_note` (the note seems to give the AI orders). `sure` comes from simple rules and **does not mean correct**: staff check every field. A reading can take 10 seconds or more, so wait at least 45 seconds before giving up.",
     "security": [
      {
       "token": []
@@ -733,6 +733,61 @@
     ]
    }
   },
+  "/api/cases/{case_id}/free-ambulance": {
+   "post": {
+    "summary": "The hospital has confirmed the patient, but the driver has not tapped \"Handover done\".",
+    "operationId": "free_ambulance_api_cases__case_id__free_ambulance_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReasonIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "The hospital has confirmed the patient, but the driver has not tapped \"Handover done\". 10 minutes after the hospital's tap (`driver_late_s` in `/api/options`) the ambulance service may free the ambulance, with a short reason. Call the crew first: the server never frees it by itself, because they may still be busy. It closes the case. Who did it and why is saved in `release`. A second tap is safe.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
   "/api/cases/{case_id}/steps": {
    "post": {
     "summary": "The driver's main button.",
@@ -1154,7 +1209,7 @@
       }
      }
     },
-    "description": "The hospital's tap: \"Patient received\". Send no body. It closes the case. It also works a little early, once the driver has tapped \"Reached hospital\"; the case then closes at the driver's tap. After the case closed by itself, it still works: the case stays `closed_unconfirmed`, and `confirmation.state` becomes `confirmed_late`.",
+    "description": "The hospital's tap: \"Patient received\". Send no body. It closes the case. It also works a little early, once the driver has tapped \"Reached hospital\"; the location track is deleted at once, and the case closes at the driver's tap (or see `free-ambulance`). After the case closed by itself, it still works: the case stays `closed_unconfirmed`, and `confirmation.state` becomes `confirmed_late`.",
     "security": [
      {
       "token": []
@@ -1254,7 +1309,7 @@
       }
      }
     },
-    "description": "Every saved step, the minutes of each part, and the slowest part. `handover` holds both taps: show both times. Never show \"time saved\": we have no real numbers from before.",
+    "description": "Every saved step, the minutes of each part, and the slowest part. `handover` holds both taps: show both times. The patient transfer (`total_minutes`) ends at the first of the two; the wait for the other tap is shown apart, as `hospital_confirms` or `driver_finishes`. Never show \"time saved\": we have no real numbers from before.",
     "security": [
      {
       "token": []
@@ -1628,6 +1683,34 @@
       "type": "string",
       "const": "ai",
       "title": "Filled By"
+     },
+     "check": {
+      "type": "string",
+      "enum": [
+       "sure",
+       "please_check"
+      ],
+      "title": "Check",
+      "description": "sure: the note plainly says so, by simple rules. It does not mean correct: staff still confirm"
+     },
+     "why": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "medical",
+         "not_found",
+         "not_in_note",
+         "unclear",
+         "orders_in_note"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Why",
+      "description": "why it must be checked; null when sure"
      }
     },
     "additionalProperties": false,
@@ -1635,7 +1718,9 @@
     "required": [
      "value",
      "known",
-     "filled_by"
+     "filled_by",
+     "check",
+     "why"
     ],
     "title": "AiField"
    },
@@ -2484,6 +2569,17 @@
        }
       ],
       "description": "not for the driver"
+     },
+     "release": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Release"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null unless the driver is late with \"Handover done\""
      },
      "checklist": {
       "anyOf": [
@@ -3940,6 +4036,14 @@
       "type": "integer",
       "title": "Confirm Close S"
      },
+     "driver_remind_s": {
+      "type": "integer",
+      "title": "Driver Remind S"
+     },
+     "driver_late_s": {
+      "type": "integer",
+      "title": "Driver Late S"
+     },
      "hindi_checked": {
       "type": "boolean",
       "title": "Hindi Checked"
@@ -3963,6 +4067,8 @@
      "text_help",
      "confirm_remind_s",
      "confirm_close_s",
+     "driver_remind_s",
+     "driver_late_s",
      "hindi_checked"
     ],
     "title": "OptionsOut"
@@ -4570,6 +4676,77 @@
      "staff_confirmed"
     ],
     "title": "ReferralIn"
+   },
+   "Release": {
+    "properties": {
+     "driver_reminded_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Driver Reminded At"
+     },
+     "service_told_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service Told At",
+      "description": "from now on the ambulance service may free the ambulance"
+     },
+     "freed_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Freed At"
+     },
+     "freed_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Freed By",
+      "description": "ambulance service and sending hospital only"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason",
+      "description": "ambulance service and sending hospital only"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "driver_reminded_at",
+     "service_told_at",
+     "freed_at"
+    ],
+    "title": "Release",
+    "description": "The hospital has confirmed the patient, but the driver has not tapped \"Handover done\"."
    },
    "RouteArea": {
     "properties": {

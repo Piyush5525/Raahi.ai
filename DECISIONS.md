@@ -264,3 +264,16 @@ Backend testing (expected results in docs/backend_test_plan.md, written first):
      This also makes the older app quicker. The bus recorder itself was not touched.
 124. An arrival estimate between the same two places is used again for 30 seconds. Of the free ambulances, only the 3 nearest of each type get a road-map time.
 125. SQLite's faster way of writing (WAL) was not used: it keeps deleted positions in a second file for a while.
+
+Stuck ambulance and AI marks (handoff 1.4.0):
+
+126. The 5 and 10 minutes start at the hospital's tap. Each message comes once, also after a restart. Only the ambulance service can free the ambulance, only after
+     the 10 minutes, and only with a reason. Before that it gives 409, so that nobody frees it out of habit while the crew is busy.
+127. Freeing closes the case, because the hospital has confirmed. The driver's handover time stays empty: we do not make up a tap.
+128. The patient transfer ends at the first of the two taps, the driver's or the hospital's. The wait for the other is shown apart and is never the "slowest step".
+129. The raw track is deleted when the hospital confirms, as the ambulance must have arrived by then. The driver and the receiving hospital see that the
+     ambulance was freed, but not by whom or why.
+130. "sure" or "please check" comes from simple rules on the note, not from the model's own confidence, which cannot be trusted. Medical needs are never sure, also when
+     none was found. The rules do not change what the AI fills in, and they were not tuned on the 30 notes.
+131. The AI was not measured: the two columns in ml/data/check_notes.csv were empty (180 of 180 rows), and the plan says to stop then. No new notes were written either.
+132. A case can no longer be cancelled once the hospital has confirmed the patient. It freed the ambulance at once, and recorded a real transfer as cancelled.

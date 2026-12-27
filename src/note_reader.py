@@ -129,6 +129,53 @@ def clean(raw, text):
     return {k: out[k] for k in FIELDS}
 
 
+NO = r"\b(?:no|not|without|denies|nahi|nahin|bina|unavailable)\b|नहीं|बिना"
+UNSURE = r"\?|\b(?:suspect\w*|query|probabl[ey]|possibl[ey]|maybe|likely|r/o|rule out|shayad|lagta|lag raha)\b|शायद|लगता|लग रहा"
+CALL = r"\b(?:contact|call|speak|talk|phone|ask for|sampark|baat)\b|संपर्क|सम्पर्क|बात|फ़ोन|फोन"
+LASTING = (r"\b(?:for|since|from|last|past)\s*$", r"\s*(?:se\b|से|ago\b|pehle|पहले|back\b)")  # around a number of years that is no age
+
+
+def marks(raw, found, text):
+    """{field: (check, why)}: "sure" only where the note says it plainly. Simple rules, no measure of how good the AI is.
+    What is needed is never sure, not even when nothing was found: a need that was missed does the most harm."""
+    raw = raw if isinstance(raw, dict) else {}
+    if reported(text) != text:
+        return dict.fromkeys(FIELDS, ("please_check", "orders_in_note"))
+    parts = [p.lower() for p in re.split(r"(?<=[.!;।\n])", text)]
+
+    def around(value):
+        """The sentence that holds this, and the smaller piece between commas."""
+        inside = lambda pieces: next((p for p in pieces if f" {normal(value)} " in f" {normal(p)} "), None)
+        whole = inside(parts) or text.lower()
+        return whole, inside(whole.split(",")) or whole
+
+    def look(field):
+        value = found[field]
+        if field in ("needs", "other_need"):
+            return "medical"
+        if value == UNKNOWN:
+            said = normal(raw[field]) if field != "age_group" and isinstance(raw.get(field), str) else ""
+            if said in ("", UNKNOWN):
+                return "not_found"
+            return "unclear" if f" {said} " in f" {normal(text)} " else "not_in_note"
+        if field == "ambulance_type":
+            low = text.lower()
+            named = [m for m in re.finditer("|".join(TYPES.values()), low)]
+            plain = len(named) == 1 and "cardiac" not in named[0].group()
+            return None if plain and not re.search(NO, around(named[0].group())[0]) else "unclear"
+        if field == "age_group":
+            low = text.lower()
+            ages = [*re.finditer(YEARS, low)]
+            lasting = ages and (re.search(LASTING[0], low[:ages[0].start()]) or re.match(LASTING[1], low[ages[0].end():]))
+            return None if len(ages) == 1 and not lasting and not re.search(SMALL, low[:ages[0].start()]) else "unclear"
+        sentence, piece = around(value)
+        if field == "contact_person":
+            return None if re.search(CALL, sentence) else "unclear"
+        return "unclear" if re.search(NO, piece) or re.search(UNSURE, sentence) else None
+
+    return {f: ("please_check", why) if (why := look(f)) else ("sure", None) for f in FIELDS}
+
+
 class NoteReader:
     OFF = {"off": "AI is off. Fill in the form by hand.", "failed": "AI is off: it could not start. Fill in the form by hand.",
            "low_memory": "AI is off: this computer has too little free memory. Fill in the form by hand.",
@@ -158,14 +205,16 @@ class NoteReader:
             said = self.status()
             return self._empty(said["state"], said["message"])
         try:
-            found = clean(self.reader.fill(SYSTEM, EXAMPLES, "Note", text, SCHEMA, 300), text)
+            raw = self.reader.fill(SYSTEM, EXAMPLES, "Note", text, SCHEMA, 300)
+            found = clean(raw, text)
+            check = marks(raw, found, text)
         except Exception as error:  # whatever the model does wrong, the form still works
             print(f"AI note reader: {type(error).__name__}", flush=True)
             return self._empty("off", "AI could not read this note. Fill in the form by hand.")
         warning = private(text)
         return {"ai": "ready", "message": "Filled by AI. Check every field before you send."
                 + (f" The note seems to contain {warning}: do not copy it into the form." if warning else ""),
-                "fields": {k: {"value": v, "known": v != UNKNOWN, "filled_by": "ai"} for k, v in found.items()},
+                "fields": {k: {"value": v, "known": v != UNKNOWN, "filled_by": "ai", "check": check[k][0], "why": check[k][1]} for k, v in found.items()},
                 "staff_must_choose": ["priority", "receiving_hospital"], "staff_must_confirm": True, "model": self.reader.name}
 
     @staticmethod

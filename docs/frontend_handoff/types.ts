@@ -5,6 +5,8 @@ export interface AiField {
   value: string | ("icu_bed" | "ventilator" | "oxygen" | "blood" | "specialist" | "cath_lab" | "operation_theatre" | "other")[];
   known: boolean;
   filled_by: "ai";
+  check: "sure" | "please_check"; // sure: the note plainly says so, by simple rules. It does not mean correct: staff still confirm
+  why: "medical" | "not_found" | "not_in_note" | "unclear" | "orders_in_note" | null; // why it must be checked; null when sure
 }
 
 export interface AiStatus {
@@ -125,6 +127,7 @@ export interface CaseOut {
   help?: HelpCall | null;
   confirmation?: Confirmation | null;
   basic_for_advanced?: BasicForAdvanced | null; // not for the driver
+  release?: Release | null; // null unless the driver is late with "Handover done"
   checklist?: CheckItem[] | null;
   readiness?: Readiness | null;
   position?: PositionInfo | null;
@@ -359,6 +362,8 @@ export interface OptionsOut {
   text_help: TextHelp[]; // show it beside every field that a person types in
   confirm_remind_s: number;
   confirm_close_s: number;
+  driver_remind_s: number;
+  driver_late_s: number;
   hindi_checked: boolean;
 }
 
@@ -448,6 +453,15 @@ export interface ReferralIn {
   request_id?: string | null; // made by the screen; the same one never makes two cases
 }
 
+/** The hospital has confirmed the patient, but the driver has not tapped "Handover done". */
+export interface Release {
+  driver_reminded_at: string | null;
+  service_told_at: string | null; // from now on the ambulance service may free the ambulance
+  freed_at: string | null;
+  freed_by?: string | null; // ambulance service and sending hospital only
+  reason?: string | null; // ambulance service and sending hospital only
+}
+
 export interface RouteArea {
   roads: string[];
   direction: Direction | null;
@@ -533,7 +547,7 @@ export interface TimelineStep {
   attempt: number;
 }
 
-export type EventType = "referral_received" | "hospital_reminder" | "hospital_no_answer" | "hospital_accepted" | "hospital_accepted_with_limits" | "hospital_declined" | "hospital_changed" | "request_withdrawn" | "job_assigned" | "job_withdrawn" | "ambulance_assigned" | "step_done" | "equipment_warning" | "help_needed" | "help_seen" | "ambulance_left" | "ambulance_near" | "ambulance_arrived" | "readiness_changed" | "hospital_ready" | "emergency_started" | "emergency_updated" | "emergency_ended" | "authority_acknowledged" | "authority_clearing" | "public_alerts_changed" | "public_approval_needed" | "public_alert_started" | "public_alert_moved" | "public_alert_ended" | "basic_ambulance_assigned" | "handover_reminder" | "patient_received" | "patient_not_arrived" | "case_closed" | "case_closed_unconfirmed" | "case_cancelled";
+export type EventType = "referral_received" | "hospital_reminder" | "hospital_no_answer" | "hospital_accepted" | "hospital_accepted_with_limits" | "hospital_declined" | "hospital_changed" | "request_withdrawn" | "job_assigned" | "job_withdrawn" | "ambulance_assigned" | "step_done" | "equipment_warning" | "help_needed" | "help_seen" | "ambulance_left" | "ambulance_near" | "ambulance_arrived" | "readiness_changed" | "hospital_ready" | "emergency_started" | "emergency_updated" | "emergency_ended" | "authority_acknowledged" | "authority_clearing" | "public_alerts_changed" | "public_approval_needed" | "public_alert_started" | "public_alert_moved" | "public_alert_ended" | "basic_ambulance_assigned" | "handover_reminder" | "driver_handover_reminder" | "ambulance_still_busy" | "ambulance_freed" | "patient_received" | "patient_not_arrived" | "case_closed" | "case_closed_unconfirmed" | "case_cancelled";
 
 /** What /api/live sends. */
 export type LiveMessage =

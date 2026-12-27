@@ -53,7 +53,8 @@ therefore NOT met reliably. Before the fixes: slowest over 30 s, and live connec
 
 ## Known limits
 
-- If the hospital confirms early and the driver never taps "Handover done", the ambulance stays busy until somebody cancels.
+- If the hospital confirms and the driver never taps "Handover done", the ambulance stays busy until the ambulance service frees it (possible after 10 minutes,
+  tests in `tests/test_wf_12_free_ambulance.py`). It is never freed by itself.
 - A plain name, without a hint such as "name:", cannot be recognised in typed text.
 - The AI was replaced by a stand-in: these tests say nothing about its accuracy.
 - Everything ran on one computer with made-up cases. No real phone, mobile network, hospital or ambulance was involved.

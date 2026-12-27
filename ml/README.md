@@ -19,4 +19,8 @@ Make it again with `make_check_notes.py`; it never overwrites a file that exists
 
 The notes and answers were written by the same AI assistant that wrote the reader. A person who knows referral notes
 should check them, the Hindi above all, before any accuracy is reported.
+**Not done yet (27 December 2026): the last two columns of `check_notes.csv` are still empty, so the AI has not been measured.**
+Each field the AI fills is marked `sure` or `please_check` by simple rules (`marks` in `src/note_reader.py`). `sure` means only that
+the note plainly says so. How often it is right is not measured either.
+
 Seven of these notes were tried while building, to see that it runs. That is not a test result.

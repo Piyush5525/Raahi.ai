@@ -11,6 +11,8 @@ No patient code, no typed text, no user name. Each row says whether it is SIMULA
 `ml/export_step_times.py` writes them to a CSV file.
 
 Two cautions: cancelled cases are not saved, and a step's time is when somebody tapped the button, which can be late.
+The transfer ends at the first of the two handover taps. The wait for the other tap (`hospital_confirms` or `driver_finishes`) is
+paperwork: never train on it as transfer time.
 
 ## Later, in this order
 

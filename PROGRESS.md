@@ -276,6 +276,8 @@ Resume from here. Screens are built by somebody else: do not touch `web/`.
 | Handoff in `docs/frontend_handoff/` | written; API.md, EVENTS.md, types and openapi.json come from `scripts/make_handoff.py` |
 | Round 2: alerts from the real position, `--same-wifi`, recorder status repaired, `ml/data/check_notes.csv` | done; no real phone tried, recorder not started, notes not checked yet |
 | Backend testing, 11 areas (`tests/test_wf_*.py`, `scripts/load_transfers.py`) | done, results in `docs/backend_test_plan.md`; handoff 1.3.0 |
+| Ambulance stuck as busy; "sure" or "please check" on AI fields | done; handoff 1.4.0; 1033 tests and the 3 workflow runs passed (27 Dec 2026) |
+| Measuring the AI on the 30 notes | **stopped**: the correction columns of `ml/data/check_notes.csv` are empty. Then: run once, compare with keywords, no tuning on these notes |
 | Open | slowest answer with 20 cases at once is 1.8 to 4.0 s (own limit 3 s); Hindi not checked by a person (`docs/hindi_review.md`); AI accuracy not measured; no real phone tried |
 
 After changing `src/workflow_api.py` or the events: `run_workflow.py --save-examples` for all three scenarios, `make_handoff.py`, and a line in CHANGELOG.md.

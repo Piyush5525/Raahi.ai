@@ -1,0 +1,115 @@
+{
+ "id": "1IcJl6VyqXsd",
+ "status": "closed",
+ "hospital_answer": {
+  "state": "accepted",
+  "asked_at": "2026-12-27T14:22:57.181261+00:00",
+  "answered_at": "2026-12-27T14:22:57.192449+00:00",
+  "reason": null,
+  "limits": null,
+  "cannot_provide": [],
+  "reminders": 0,
+  "reminded_at": null
+ },
+ "patient_code": "P-GH4A2",
+ "simulated": true,
+ "created_at": "2026-12-27T14:22:57.181261+00:00",
+ "updated_at": "2026-12-27T14:23:04.246566+00:00",
+ "closed_at": "2026-12-27T14:23:04.246566+00:00",
+ "cancel_reason": null,
+ "priority": "urgent",
+ "needs": [
+  "oxygen"
+ ],
+ "other_need": null,
+ "ambulance_type": "basic",
+ "sending_hospital": {
+  "id": "demo-north",
+  "name": "Demo North Clinic (fictional)",
+  "lat": 28.5995,
+  "lon": 77.219
+ },
+ "receiving_hospital": {
+  "id": "demo-south",
+  "name": "Demo South Hospital (fictional)",
+  "lat": 28.5355,
+  "lon": 77.209
+ },
+ "declined": [],
+ "ambulance": {
+  "id": "AMB-01",
+  "type": "advanced",
+  "driver_name": "Driver One (fictional)",
+  "equipment": [
+   "stretcher",
+   "oxygen",
+   "ventilator",
+   "monitor",
+   "blood_box"
+  ],
+  "assigned_at": "2026-12-27T14:22:57.201173+00:00"
+ },
+ "driver_step": "reached_hospital",
+ "next_action": null,
+ "equipment_check": null,
+ "help": null,
+ "confirmation": {
+  "state": "confirmed",
+  "driver_at": null,
+  "hospital_at": "2026-12-27T14:22:57.278509+00:00",
+  "reminders": 0,
+  "reminded_at": null,
+  "not_arrived_at": null,
+  "note": null
+ },
+ "basic_for_advanced": null,
+ "release": {
+  "driver_reminded_at": "2026-12-27T14:23:00.916397+00:00",
+  "service_told_at": "2026-12-27T14:23:03.927997+00:00",
+  "freed_at": "2026-12-27T14:23:04.246566+00:00",
+  "freed_by": "dispatcher",
+  "reason": "SIMULATED: crew called, they are done"
+ },
+ "checklist": [
+  {
+   "id": "oxygen",
+   "label": {
+    "en": "Oxygen",
+    "hi": "ऑक्सीजन"
+   },
+   "status": "not_started",
+   "who": null,
+   "updated_at": null
+  },
+  {
+   "id": "entry_gate",
+   "label": {
+    "en": "Entry gate",
+    "hi": "प्रवेश द्वार"
+   },
+   "status": "not_started",
+   "who": null,
+   "updated_at": null
+  }
+ ],
+ "readiness": {
+  "ready": false,
+  "missing": [
+   "oxygen",
+   "entry_gate"
+  ],
+  "missing_text": [
+   {
+    "en": "Oxygen",
+    "hi": "ऑक्सीजन"
+   },
+   {
+    "en": "Entry gate",
+    "hi": "प्रवेश द्वार"
+   }
+  ],
+  "entry_gate": "Gate 2, Emergency"
+ },
+ "position": null,
+ "eta": null
+}

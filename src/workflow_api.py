@@ -185,6 +185,8 @@ class OptionsOut(Out):
     text_help: list[TextHelp] = Field(description="show it beside every field that a person types in")
     confirm_remind_s: int
     confirm_close_s: int
+    driver_remind_s: int
+    driver_late_s: int
     hindi_checked: bool
 
 
@@ -198,6 +200,8 @@ class AiField(Out):
     value: str | list[Need]
     known: bool
     filled_by: Literal["ai"]
+    check: Literal["sure", "please_check"] = Field(description="sure: the note plainly says so, by simple rules. It does not mean correct: staff still confirm")
+    why: Literal["medical", "not_found", "not_in_note", "unclear", "orders_in_note"] | None = Field(description="why it must be checked; null when sure")
 
 
 class NoteOut(Out):
@@ -328,6 +332,15 @@ class Confirmation(Out):
     note: str | None
 
 
+class Release(Out):
+    """The hospital has confirmed the patient, but the driver has not tapped "Handover done"."""
+    driver_reminded_at: str | None
+    service_told_at: str | None = Field(description="from now on the ambulance service may free the ambulance")
+    freed_at: str | None
+    freed_by: str | None = Field(None, description="ambulance service and sending hospital only")
+    reason: str | None = Field(None, description="ambulance service and sending hospital only")
+
+
 class BasicForAdvanced(Out):
     reason: str
     missing_equipment: list[Equipment]
@@ -369,6 +382,7 @@ class CaseOut(Out):
     help: HelpCall | None = None
     confirmation: Confirmation | None = None
     basic_for_advanced: BasicForAdvanced | None = Field(None, description="not for the driver")
+    release: Release | None = Field(None, description="null unless the driver is late with \"Handover done\"")
     checklist: list[CheckItem] | None = None
     readiness: Readiness | None = None
     position: PositionInfo | None = None
@@ -647,6 +661,10 @@ def add(app, flow, user):
     @path("post", "/cases/{case_id}/help/seen", CaseOut)
     def help_seen(case_id: str, who=ambulances):
         return flow.help_seen(*who, case_id)
+
+    @path("post", "/cases/{case_id}/free-ambulance", CaseOut)
+    def free_ambulance(case_id: str, body: ReasonIn, who=ambulances):
+        return flow.free_ambulance(*who, case_id, body.reason)
 
     @path("post", "/cases/{case_id}/steps", CaseOut)
     def step(case_id: str, body: StepIn, who=driver):

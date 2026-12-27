@@ -1,99 +1,99 @@
 {
- "case_id": "EWu9I7pJ72bj",
- "patient_code": "P-WJ2JN",
+ "case_id": "mmCO_7U7_dhp",
+ "patient_code": "P-Y94PR",
  "simulated": true,
  "steps": [
   {
    "step": "referral_sent",
-   "at": "2026-12-27T13:33:24.344024+00:00",
+   "at": "2026-12-27T14:22:36.627290+00:00",
    "attempt": 1
   },
   {
    "step": "hospital_asked",
-   "at": "2026-12-27T13:33:24.344024+00:00",
+   "at": "2026-12-27T14:22:36.627290+00:00",
    "attempt": 1
   },
   {
    "step": "ambulance_assigned",
-   "at": "2026-12-27T13:33:28.090862+00:00",
+   "at": "2026-12-27T14:22:40.574518+00:00",
    "attempt": 1
   },
   {
    "step": "accepted",
-   "at": "2026-12-27T13:33:28.330977+00:00",
+   "at": "2026-12-27T14:22:40.920419+00:00",
    "attempt": 1
   },
   {
    "step": "hospital_declined",
-   "at": "2026-12-27T13:33:28.345203+00:00",
+   "at": "2026-12-27T14:22:40.936415+00:00",
    "attempt": 1
   },
   {
    "step": "hospital_asked",
-   "at": "2026-12-27T13:33:28.662695+00:00",
+   "at": "2026-12-27T14:22:41.256965+00:00",
    "attempt": 2
   },
   {
    "step": "hospital_accepted",
-   "at": "2026-12-27T13:33:28.979907+00:00",
+   "at": "2026-12-27T14:22:41.569502+00:00",
    "attempt": 2
   },
   {
    "step": "started",
-   "at": "2026-12-27T13:33:29.106057+00:00",
+   "at": "2026-12-27T14:22:41.799851+00:00",
    "attempt": 1
   },
   {
    "step": "reached_patient",
-   "at": "2026-12-27T13:33:29.358791+00:00",
+   "at": "2026-12-27T14:22:42.158347+00:00",
    "attempt": 1
   },
   {
    "step": "patient_on_board",
-   "at": "2026-12-27T13:33:29.470537+00:00",
+   "at": "2026-12-27T14:22:42.280068+00:00",
    "attempt": 1
   },
   {
    "step": "on_the_way",
-   "at": "2026-12-27T13:33:29.918345+00:00",
+   "at": "2026-12-27T14:22:42.735572+00:00",
    "attempt": 1
   },
   {
    "step": "reached_hospital",
-   "at": "2026-12-27T13:33:58.493870+00:00",
+   "at": "2026-12-27T14:23:11.995389+00:00",
    "attempt": 1
   },
   {
    "step": "handover_done",
-   "at": "2026-12-27T13:33:58.809809+00:00",
+   "at": "2026-12-27T14:23:12.211920+00:00",
    "attempt": 1
   },
   {
    "step": "hospital_confirmed",
-   "at": "2026-12-27T13:33:58.838755+00:00",
+   "at": "2026-12-27T14:23:12.241692+00:00",
    "attempt": 1
   }
  ],
  "minutes": {
   "waiting_for_hospital": 0.01,
-  "waiting_for_ambulance": 0.06,
-  "driver_accepts": 0.0,
+  "waiting_for_ambulance": 0.07,
+  "driver_accepts": 0.01,
   "getting_ready_to_go": 0.01,
-  "driving_to_patient": 0.0,
+  "driving_to_patient": 0.01,
   "loading_patient": 0.0,
   "leaving": 0.01,
-  "travel_to_hospital": 0.48,
-  "handover": 0.01,
+  "travel_to_hospital": 0.49,
+  "handover": 0.0,
   "hospital_confirms": 0.0
  },
- "total_minutes": 0.57,
+ "total_minutes": 0.59,
  "slowest": "travel_to_hospital",
  "handover": {
-  "driver_at": "2026-12-27T13:33:58.809809+00:00",
-  "hospital_at": "2026-12-27T13:33:58.838755+00:00",
+  "driver_at": "2026-12-27T14:23:12.211920+00:00",
+  "hospital_at": "2026-12-27T14:23:12.241692+00:00",
   "state": "confirmed"
  },
- "note": "Waiting for the hospital and for the ambulance run at the same time, so the parts do not add up to the total. After a change, the last hospital and the last ambulance are counted. The total ends when the driver hands the patient over; the hospital's confirmation is shown apart.",
+ "note": "Waiting for the hospital and for the ambulance run at the same time, so the parts do not add up to the total. After a change, the last hospital and the last ambulance are counted. The total ends at the first of the two taps, the driver's or the hospital's; the wait for the other one is shown apart.",
  "time_saved": null,
  "time_saved_note": "No time saved is claimed: there are no real 'before' numbers to compare with."
 }

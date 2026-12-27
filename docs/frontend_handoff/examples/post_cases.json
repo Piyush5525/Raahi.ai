@@ -1,9 +1,9 @@
 {
- "id": "EWu9I7pJ72bj",
+ "id": "mmCO_7U7_dhp",
  "status": "open",
  "hospital_answer": {
   "state": "waiting",
-  "asked_at": "2026-12-27T13:33:24.344024+00:00",
+  "asked_at": "2026-12-27T14:22:36.627290+00:00",
   "answered_at": null,
   "reason": null,
   "limits": null,
@@ -11,10 +11,10 @@
   "reminders": 0,
   "reminded_at": null
  },
- "patient_code": "P-WJ2JN",
+ "patient_code": "P-Y94PR",
  "simulated": true,
- "created_at": "2026-12-27T13:33:24.344024+00:00",
- "updated_at": "2026-12-27T13:33:24.344024+00:00",
+ "created_at": "2026-12-27T14:22:36.627290+00:00",
+ "updated_at": "2026-12-27T14:22:36.627290+00:00",
  "closed_at": null,
  "cancel_reason": null,
  "priority": "critical",
@@ -69,6 +69,7 @@
   "note": null
  },
  "basic_for_advanced": null,
+ "release": null,
  "checklist": [
   {
    "id": "icu_bed",

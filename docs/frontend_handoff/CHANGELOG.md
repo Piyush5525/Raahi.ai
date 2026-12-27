@@ -2,6 +2,32 @@
 
 No endpoint, event or field is renamed or removed without a line here. New ones are listed too.
 
+## 1.4.0 (27 December 2026)
+
+No endpoint or field was renamed or removed. Screens made for 1.3.0 keep working.
+
+**New: the driver forgets "Handover done"**
+
+- The hospital has confirmed, but the driver has not tapped: after 5 minutes the driver gets `driver_handover_reminder`, after 10
+  minutes the ambulance service gets `ambulance_still_busy`, and its `next_action` becomes `free_ambulance`.
+- Endpoint `POST /api/cases/{case_id}/free-ambulance` with `{"reason": "..."}`, ambulance service only. The ambulance is never freed by itself.
+- Event `ambulance_freed`. Case field `release` (null in most cases): when the driver was reminded, when the service was told,
+  when it was freed; `freed_by` and `reason` only for the ambulance service and the sending hospital.
+- Such a case is `closed`, but `confirmation.driver_at` stays null. Show "not tapped" there.
+- `/api/options`: `driver_remind_s`, `driver_late_s`.
+
+**New: which AI fields to look at**
+
+- Every field in the answer of `POST /api/referrals/from-note` has `check` (`sure` or `please_check`) and `why`. `needs` and
+  `other_need` are always `please_check`. `sure` does not mean correct: all fields still need a person.
+
+**Changed**
+
+- When the hospital confirms before the driver taps, the patient transfer ends at the hospital's tap: `handover` and `total_minutes`
+  stop there, and the wait for the driver is `minutes.driver_finishes`. The location track is deleted at that tap.
+- `cancel` gives 409 once the hospital has confirmed the patient. Hide the Cancel button then (`confirmation.hospital_at`).
+- `next_action` of the receiving hospital is null once it has confirmed.
+
 ## 1.3.0 (27 December 2026)
 
 After full backend testing. No endpoint or field was renamed or removed.
