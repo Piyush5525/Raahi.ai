@@ -20,7 +20,7 @@ Everywhere:
 | screen | main button | calls |
 |---|---|---|
 | New referral: a short form | **Send** | `POST /api/hospitals/shortlist` for the hospital list, then `POST /api/cases` |
-| ... optional "Fill from note" | Fill | `POST /api/referrals/from-note` |
+| ... optional "Fill from note" | Fill | `POST /api/referrals/note-readings`, then `GET /api/referrals/note-readings/{reading_id}` each second |
 | Case, waiting for the answer | none: show who is waited for | `GET /api/cases/{case_id}` |
 | Case, `next_action` = `choose_another_hospital` | **Choose another hospital** | shortlist with `case_id`, then `POST /api/cases/{case_id}/hospital` |
 | Case, under way: driver's step, arrival, what the hospital still misses | none | the case and live events |
@@ -28,6 +28,25 @@ Everywhere:
 | Case, `waiting_for_confirmation` | none: "Waiting for the hospital to confirm" | the case |
 | Finished: timeline, both handover times, slowest step | none | `GET /api/cases/{case_id}/timeline` |
 | Averages | none | `GET /api/times` |
+
+**While the AI reads** (about 10 seconds). The form stays open: never cover it or lock it.
+
+1. "Fill" sends the note, with the fields that staff have already touched as `typed`. The answer `reading` comes at once.
+2. Show "AI is reading the note... 6 s" (`seconds`) beside the note. Ask again every second, with all touched fields in `typed`.
+3. A field is touched from the first key or click in it, and stays touched, also if it is emptied again.
+4. On `ready`, fill in `fields`, but look once more at the touched ones, because staff may have typed since your last question:
+
+   ```ts
+   for (const [name, f] of Object.entries(reading.fields ?? {}))
+     if (!touched.has(name) && f.known) setField(name, f.value);   // never over what a person typed
+   ```
+
+5. Show `not_filled` beside the field that staff typed in, such as "The AI also found: Ventilator", with a small Add button. Never add it by itself.
+6. On `off`, or no answer after 45 seconds: "AI could not read this note", and staff go on by hand. Sending the form never waits for the AI.
+
+**What is needed: taking one away must be easy.** The AI may list one need too many. Show each need as a chip with a large **×** (at least 44 px): one tap, no
+question, and an "Undo" for a few seconds. When `other` goes, empty `other_need` too. After a change ask for the hospital list again. What you send in `needs` is
+exactly what the hospital sees; an empty list is allowed. Once the referral is sent, needs cannot be changed: cancel it and send a new one.
 
 **Fields filled by AI.** Beside each one show "Filled by AI" and its `check`:
 

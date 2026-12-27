@@ -279,6 +279,7 @@ Resume from here. Screens are built by somebody else: do not touch `web/`.
 | Backend testing, 11 areas (`tests/test_wf_*.py`, `scripts/load_transfers.py`) | done, results in `docs/backend_test_plan.md`; handoff 1.3.0 |
 | Ambulance stuck as busy; "sure" or "please check" on AI fields | done; handoff 1.4.0; 1033 tests and the 3 workflow runs passed (27 Dec 2026) |
 | Measuring the AI on the 30 notes | done: 173 of 180 fields right; then improved on 40 new notes, 106 of 120 on 20 unseen ones; handoff 1.4.1 |
-| Open | slowest answer with 20 cases at once is 1.8 to 4.0 s (own limit 3 s); Hindi not checked by a person (`docs/hindi_review.md`); AI measured on few made-up notes, misses "platelets" as blood (F04), slowest reading 18.9 s of 20 s; no real phone tried |
+| Blood words, staff type while the AI reads, `docs/PROJECT_SUMMARY.md`, backup check | done; handoff 1.5.0; 1165 tests and the 3 workflow runs passed; 15 new notes: 89 of 90 fields, blood 9 of 9 |
+| Open | the GitHub repository is PUBLIC and lacks this branch: the owner makes it private, then pushes; slowest answer with 20 cases at once is 1.8 to 4.0 s (own limit 3 s); Hindi not checked by a person (`docs/hindi_review.md`); AI measured on few made-up notes, slowest reading 18.9 s of 20 s; no real phone tried |
 
 After changing `src/workflow_api.py` or the events: `run_workflow.py --save-examples` for all three scenarios, `make_handoff.py`, and a line in CHANGELOG.md.

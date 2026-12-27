@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Raahi.ai transfer API",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "SIMULATED demo. See API.md."
  },
  "paths": {
@@ -189,6 +189,119 @@
      }
     },
     "description": "Turn a typed note into form fields. Nothing is saved or sent. **Always look at `ai`:** `ready` gives `fields`; `loading` means try again in 10 seconds (the first load takes about a minute); `off` means fill in the form by hand. Show every filled field as \"Filled by AI\". `\"unknown\"` means that the note does not say: leave that field empty. Staff must choose the priority and the hospital themselves. Each field has `check`: `sure` (the note plainly says so) or `please_check`, with `why`: `medical` (what the patient needs is never `sure`, not even when nothing was found), `not_found` (the AI found nothing: the note may still say it), `not_in_note` (the AI's words are not in the note, so they were left out), `unclear`, or `orders_in_note` (the note seems to give the AI orders). `sure` comes from simple rules and **does not mean correct**: staff check every field. A reading can take 10 seconds or more, so wait at least 45 seconds before giving up.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/referrals/note-readings": {
+   "post": {
+    "summary": "**Use this one for the form.** The same reading, but it answers at once with `ai: \"reading\"` and an `id`, so that staff can fill in the form meanwhile.",
+    "operationId": "start_reading_api_referrals_note_readings_post",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReadingIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NoteReading"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "**Use this one for the form.** The same reading, but it answers at once with `ai: \"reading\"` and an `id`, so that staff can fill in the form meanwhile. `typed` lists the fields that staff have already touched. Then ask once a second with `GET /api/referrals/note-readings/{reading_id}`. With `loading` or `off` there is no `id`: the same meaning as in `from-note`. Nothing is saved or sent.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/referrals/note-readings/{reading_id}": {
+   "get": {
+    "summary": "How far the reading is.",
+    "operationId": "look_at_reading_api_referrals_note_readings__reading_id__get",
+    "parameters": [
+     {
+      "name": "reading_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Reading Id"
+      }
+     },
+     {
+      "name": "typed",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "enum": [
+         "reason",
+         "needs",
+         "other_need",
+         "ambulance_type",
+         "age_group",
+         "contact_person",
+         "note"
+        ],
+        "type": "string"
+       },
+       "maxItems": 20,
+       "default": [],
+       "title": "Typed"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NoteReading"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "How far the reading is. Send every field that staff have touched, each time: `?typed=reason&typed=needs`. `reading`: show \"AI is reading\" and `seconds`. `ready`: `fields` holds only fields that nobody has touched; `not_filled` holds what the AI found for the others. **Never fill in `not_filled`**: show it beside the field, because it may name a ventilator that the person missed. `off`: the AI failed or took too long, go on by hand. One reading stops after 20 seconds (`limit_s`), but it may first wait as long for another user's note; after 45 seconds the answer is always `off`. Kept in memory for 2 minutes, only for the user who started it. When `needs` is typed, `other_need` counts as typed too.",
     "security": [
      {
       "token": []
@@ -3925,6 +4038,105 @@
     ],
     "title": "NoteOut"
    },
+   "NoteReading": {
+    "properties": {
+     "id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id",
+      "description": "ask with this; null when the AI is not there"
+     },
+     "ai": {
+      "type": "string",
+      "enum": [
+       "reading",
+       "ready",
+       "loading",
+       "off"
+      ],
+      "title": "Ai"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     },
+     "seconds": {
+      "type": "number",
+      "title": "Seconds",
+      "description": "since the reading began"
+     },
+     "limit_s": {
+      "type": "integer",
+      "title": "Limit S"
+     },
+     "fields": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "$ref": "#/components/schemas/AiField"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fields",
+      "description": "only fields that no person has touched"
+     },
+     "not_filled": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/AiField"
+      },
+      "type": "object",
+      "title": "Not Filled",
+      "description": "what the AI found for fields that a person has touched. Show it beside them, never fill it in"
+     },
+     "staff_must_choose": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Staff Must Choose"
+     },
+     "staff_must_confirm": {
+      "type": "boolean",
+      "title": "Staff Must Confirm"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "ai",
+     "message",
+     "seconds",
+     "limit_s",
+     "fields",
+     "not_filled",
+     "staff_must_choose",
+     "staff_must_confirm",
+     "model"
+    ],
+    "title": "NoteReading"
+   },
    "Option": {
     "properties": {
      "id": {
@@ -4414,6 +4626,41 @@
      "entry_gate"
     ],
     "title": "Readiness"
+   },
+   "ReadingIn": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "maxLength": 2000,
+      "title": "Text",
+      "description": "Do not type the patient's name, phone number or address."
+     },
+     "typed": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "reason",
+        "needs",
+        "other_need",
+        "ambulance_type",
+        "age_group",
+        "contact_person",
+        "note"
+       ]
+      },
+      "type": "array",
+      "maxItems": 20,
+      "title": "Typed",
+      "description": "fields that a person has already touched, also if they emptied them",
+      "default": []
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "ReadingIn"
    },
    "ReasonIn": {
     "properties": {

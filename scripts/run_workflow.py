@@ -112,6 +112,8 @@ def normal(p, database):
     if os.environ.get("RAAHI_AI") == "off":
         note = call("sender", "POST", "/api/referrals/from-note", {"text": NOTE})
         check("with the AI off, the note helper says so and the form still works", note["ai"] == "off" and note["fields"] is None, str(note))
+        note = call("sender", "POST", "/api/referrals/note-readings", {"text": NOTE, "typed": []})
+        check("the same when the screen does not wait for the AI", note["ai"] == "off" and note["id"] is None, str(note))
     needs = ["icu_bed", "cath_lab", "oxygen"]
     listed = call("sender", "POST", "/api/hospitals/shortlist", {"needs": needs})["hospitals"]
     check("the shortlist puts matching hospitals first", listed[0]["matches"] and not listed[-1]["matches"])
@@ -473,6 +475,13 @@ def read_note(p):
     check("the note was read", note["ai"] == "ready", str(note))
     for name, field in (note["fields"] or {}).items():
         print(f"       {name}: {field['value']}")
+    one = p.call("sender", "POST", "/api/referrals/note-readings", {"text": NOTE, "typed": []})
+    check("the screen is told at once that the AI is reading", one["ai"] == "reading" and one["fields"] is None, str(one))
+    end = time.monotonic() + 45
+    while one["ai"] == "reading" and time.monotonic() < end:
+        time.sleep(1)
+        one = p.call("sender", "GET", "/api/referrals/note-readings/{reading}", query={"typed": ["contact_person"]}, reading=one["id"])
+    check("what a person typed meanwhile is not filled in", one["ai"] == "ready" and "contact_person" not in one["fields"] and "reason" in one["fields"], str(one))
 
 
 if __name__ == "__main__":

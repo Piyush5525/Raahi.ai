@@ -21,6 +21,7 @@ The notes and answers were written by the same AI assistant that wrote the reade
 should check them, the Hindi above all, before any accuracy is reported.
 Done on 27 December 2026 for the 30 notes: 179 answers confirmed, 1 corrected (N23, reason). Never tune the reader on them.
 `data/practice_notes.jsonl` (40, for improving) and `data/final_notes.jsonl` (20, used up by one test) are **not checked by a person**.
+`data/blood_notes.jsonl` (15, blood words and what only sounds like blood) was used up by one test too, and is not checked by a person either.
 Each field the AI fills is marked `sure` or `please_check` by simple rules (`marks` in `src/note_reader.py`). `sure` means only that
 the note plainly says so. How often it is right: [results](../results/notes/README.md).
 

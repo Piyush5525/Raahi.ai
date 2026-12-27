@@ -286,3 +286,16 @@ Measuring the note reader (results/notes/README.md):
 135. In doubt a need stays or is added: one too many can be taken away, a missing one may not be noticed. The test about rubbish from the model was changed for this:
      the ICU bed that the note itself names is now filled in.
 136. The missed blood in F04 (platelets) was left open: changing the reader after the last test would make its numbers untrue. It needs new notes.
+
+Blood words, reading in the background, backup check (handoff 1.5.0):
+
+137. A blood product named in the note counts as blood, unless the note plainly says that it is not needed. "Platelet count" and "plasma glucose" are tests. In doubt it is filled in.
+     The model and its instructions were not changed. "Other need" is emptied when it holds nothing but blood words.
+138. Reading in the background is a new pair of endpoints; `from-note` stays. The screen asks each second: live events go to a whole hospital and are stored, and a reading should not be.
+139. The server never sees the form before it is sent, so the screen says which fields were touched. The server leaves those out and never forgets one. The last moment, between
+     answer and form, only the screen can guard: the lines for it are in SCREENS.md.
+140. What the AI found for a touched field is told apart (`not_filled`), so that a ventilator the person overlooked is not lost without a word.
+141. The 20 seconds are for one reading, as before. It can wait up to 20 seconds more for another user's note. After 45 seconds the answer is always "off".
+142. An extra need is taken away before sending, by leaving it out of `needs`. After sending it cannot be changed, because the hospital answered that list: cancel and send again.
+143. Backup check of all 48 commits on all branches: no key, password, bus recording, video, model or file over 0.7 MB. `.env` was committed once (bba8c4a), empty.
+     The repository on GitHub already holds `master` and `master-build`, and it is PUBLIC. Nothing was pushed or changed there.

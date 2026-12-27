@@ -41,6 +41,8 @@ An error looks like `{"detail": ...}`. `detail` is one of:
 | [`GET /api/options`](#get-apioptions) | sending_hospital, ambulance_service, driver, receiving_hospital, authority |
 | [`GET /api/ai`](#get-apiai) | sending_hospital |
 | [`POST /api/referrals/from-note`](#post-apireferralsfrom-note) | sending_hospital |
+| [`POST /api/referrals/note-readings`](#post-apireferralsnote-readings) | sending_hospital |
+| [`GET /api/referrals/note-readings/{reading_id}`](#get-apireferralsnote-readingsreading_id) | sending_hospital |
 | [`POST /api/hospitals/shortlist`](#post-apihospitalsshortlist) | sending_hospital |
 | [`POST /api/cases`](#post-apicases) | sending_hospital |
 | [`GET /api/cases`](#get-apicases) | sending_hospital, ambulance_service, driver, receiving_hospital |
@@ -300,6 +302,141 @@ Errors:
 - 422: empty, or over 600 characters
 - 429: more than 10 notes in a minute
 
+## POST /api/referrals/note-readings
+
+**Who:** sending_hospital
+
+**Use this one for the form.** The same reading, but it answers at once with `ai: "reading"` and an `id`, so that staff can fill in the form meanwhile. `typed` lists the fields that staff have already touched. Then ask once a second with `GET /api/referrals/note-readings/{reading_id}`. With `loading` or `off` there is no `id`: the same meaning as in `from-note`. Nothing is saved or sent.
+
+Send (as `sender`):
+
+```json
+{
+  "text": "65 yr male, chest pain since 2 hours, needs cath lab and ICU bed. Send ALS ambulance. Contact Dr Mehta, casualty desk.",
+  "typed": []
+}
+```
+
+Comes back (200):
+
+```json
+{
+  "id": "5pbQovveDNry",
+  "ai": "reading",
+  "message": "AI is reading the note. You can fill in the form meanwhile; what you type is kept.",
+  "seconds": 0.0,
+  "limit_s": 20,
+  "fields": null,
+  "not_filled": {},
+  "staff_must_choose": [
+    "priority",
+    "receiving_hospital"
+  ],
+  "staff_must_confirm": true,
+  "model": null
+}
+```
+
+Send (as `sender`):
+
+```json
+{
+  "text": "65 yr male, chest pain since 2 hours, needs cath lab and ICU bed. Send ALS ambulance. Contact Dr Mehta, casualty desk.",
+  "typed": []
+}
+```
+
+Comes back (200):
+
+```json
+{
+  "id": null,
+  "ai": "off",
+  "message": "AI is off. Fill in the form by hand.",
+  "seconds": 0.0,
+  "limit_s": 20,
+  "fields": null,
+  "not_filled": {},
+  "staff_must_choose": [
+    "priority",
+    "receiving_hospital"
+  ],
+  "staff_must_confirm": true,
+  "model": null
+}
+```
+
+Errors:
+
+- 422: empty, over 600 characters, or an unknown name in `typed`
+- 429: more than 10 notes in a minute, both ways of reading together
+
+## GET /api/referrals/note-readings/{reading_id}
+
+**Who:** sending_hospital
+
+How far the reading is. Send every field that staff have touched, each time: `?typed=reason&typed=needs`. `reading`: show "AI is reading" and `seconds`. `ready`: `fields` holds only fields that nobody has touched; `not_filled` holds what the AI found for the others. **Never fill in `not_filled`**: show it beside the field, because it may name a ventilator that the person missed. `off`: the AI failed or took too long, go on by hand. One reading stops after 20 seconds (`limit_s`), but it may first wait as long for another user's note; after 45 seconds the answer is always `off`. Kept in memory for 2 minutes, only for the user who started it. When `needs` is typed, `other_need` counts as typed too.
+
+Comes back (200):
+
+```json
+{
+  "id": "5pbQovveDNry",
+  "ai": "reading",
+  "message": "AI is reading the note. You can fill in the form meanwhile; what you type is kept.",
+  "seconds": 1.0,
+  "limit_s": 20,
+  "fields": null,
+  "not_filled": {},
+  "staff_must_choose": [
+    "priority",
+    "receiving_hospital"
+  ],
+  "staff_must_confirm": true,
+  "model": null
+}
+```
+
+Comes back (200):
+
+```json
+{
+  "id": "5pbQovveDNry",
+  "ai": "ready",
+  "message": "Filled by AI. Check every field before you send. What you typed was kept.",
+  "seconds": 9.1,
+  "limit_s": 20,
+  "fields": {
+    "reason": {
+      "value": "chest pain since 2 hours",
+      "known": true,
+      "filled_by": "ai",
+      "check": "sure",
+      "why": null
+    },
+    "needs": {
+      "value": [
+        "icu_bed",
+        "cath_lab"
+      ],
+      "known": true,
+      "filled_by": "ai",
+      "check": "please_check",
+      "why": "medical"
+    },
+    "other_need": {
+      "value": "unknown",
+      "known": false,
+      "filled_by": "ai",
+      "check": "please_check",
+      "why": "medical"
+  ... (shortened; the whole answer is in examples/)
+```
+
+Errors:
+
+- 404: no such reading, older than 2 minutes, or the server was started again: go on by hand
+
 ## POST /api/hospitals/shortlist
 
 **Who:** sending_hospital
@@ -347,8 +484,8 @@ Comes back (200):
         "minutes_low": 14.2,
         "minutes_high": 24.9,
         "distance_m": 6094,
-        "arrive_at": "2026-12-27T14:40:51.214041+00:00",
-        "calculated_at": "2026-12-27T14:22:36.355059+00:00",
+        "arrive_at": "2026-12-27T17:50:57.773683+00:00",
+        "calculated_at": "2026-12-27T17:32:42.914701+00:00",
         "method": "road_map",
         "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
         "speed_sources": {
@@ -356,7 +493,7 @@ Comes back (200):
         },
         "live_bus_age_min": null,
         "bus_data_until": "2026-12-23T16:00:00+00:00",
-        "bus_data_age_h": 94.4
+        "bus_data_age_h": 97.5
       }
     },
     {
@@ -393,7 +530,7 @@ Send (as `sender`):
   "note": "On oxygen, 4 litres",
   "ai_filled": [],
   "staff_confirmed": true,
-  "request_id": "example-1798381356613241900"
+  "request_id": "example-1798392763172033300"
 }
 ```
 
@@ -401,11 +538,11 @@ Comes back (201):
 
 ```json
 {
-  "id": "mmCO_7U7_dhp",
+  "id": "VqT0ERbzQ88l",
   "status": "open",
   "hospital_answer": {
     "state": "waiting",
-    "asked_at": "2026-12-27T14:22:36.627290+00:00",
+    "asked_at": "2026-12-27T17:32:43.186094+00:00",
     "answered_at": null,
     "reason": null,
     "limits": null,
@@ -413,10 +550,10 @@ Comes back (201):
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-Y94PR",
+  "patient_code": "P-TPYJB",
   "simulated": true,
-  "created_at": "2026-12-27T14:22:36.627290+00:00",
-  "updated_at": "2026-12-27T14:22:36.627290+00:00",
+  "created_at": "2026-12-27T17:32:43.186094+00:00",
+  "updated_at": "2026-12-27T17:32:43.186094+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -488,23 +625,23 @@ Comes back (200):
 {
   "cases": [
     {
-      "id": "mmCO_7U7_dhp",
+      "id": "VqT0ERbzQ88l",
       "status": "closed",
       "hospital_answer": {
         "state": "accepted_with_limits",
-        "asked_at": "2026-12-27T14:22:41.256965+00:00",
-        "answered_at": "2026-12-27T14:22:41.569502+00:00",
+        "asked_at": "2026-12-27T17:32:47.798264+00:00",
+        "answered_at": "2026-12-27T17:32:48.112345+00:00",
         "reason": null,
         "limits": "SIMULATED: ICU bed free in 30 minutes",
         "cannot_provide": [],
         "reminders": 0,
         "reminded_at": null
       },
-      "patient_code": "P-Y94PR",
+      "patient_code": "P-TPYJB",
       "simulated": true,
-      "created_at": "2026-12-27T14:22:36.627290+00:00",
-      "updated_at": "2026-12-27T14:23:12.241692+00:00",
-      "closed_at": "2026-12-27T14:23:12.241692+00:00",
+      "created_at": "2026-12-27T17:32:43.186094+00:00",
+      "updated_at": "2026-12-27T17:33:17.759592+00:00",
+      "closed_at": "2026-12-27T17:33:17.759592+00:00",
       "cancel_reason": null,
       "priority": "critical",
       "needs": [
@@ -543,11 +680,11 @@ Comes back (200):
 
 ```json
 {
-  "id": "mmCO_7U7_dhp",
+  "id": "VqT0ERbzQ88l",
   "status": "open",
   "hospital_answer": {
     "state": "waiting",
-    "asked_at": "2026-12-27T14:22:36.627290+00:00",
+    "asked_at": "2026-12-27T17:32:43.186094+00:00",
     "answered_at": null,
     "reason": null,
     "limits": null,
@@ -555,10 +692,10 @@ Comes back (200):
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-Y94PR",
+  "patient_code": "P-TPYJB",
   "simulated": true,
-  "created_at": "2026-12-27T14:22:36.627290+00:00",
-  "updated_at": "2026-12-27T14:22:36.627290+00:00",
+  "created_at": "2026-12-27T17:32:43.186094+00:00",
+  "updated_at": "2026-12-27T17:32:43.186094+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -629,7 +766,7 @@ Comes back (200):
 
 ```json
 {
-  "id": "mmCO_7U7_dhp",
+  "id": "VqT0ERbzQ88l",
   "status": "open",
   "hospital_answer": {
     "state": "declined"
@@ -676,11 +813,11 @@ Comes back (200):
 
 ```json
 {
-  "id": "mmCO_7U7_dhp",
+  "id": "VqT0ERbzQ88l",
   "status": "open",
   "hospital_answer": {
     "state": "waiting",
-    "asked_at": "2026-12-27T14:22:41.256965+00:00",
+    "asked_at": "2026-12-27T17:32:47.798264+00:00",
     "answered_at": null,
     "reason": null,
     "limits": null,
@@ -688,10 +825,10 @@ Comes back (200):
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-Y94PR",
+  "patient_code": "P-TPYJB",
   "simulated": true,
-  "created_at": "2026-12-27T14:22:36.627290+00:00",
-  "updated_at": "2026-12-27T14:22:41.256965+00:00",
+  "created_at": "2026-12-27T17:32:43.186094+00:00",
+  "updated_at": "2026-12-27T17:32:47.798264+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -745,11 +882,11 @@ Comes back (200):
 
 ```json
 {
-  "id": "18a87aIYuVPu",
+  "id": "Jq9xD0hrygC4",
   "status": "cancelled",
   "hospital_answer": {
     "state": "waiting",
-    "asked_at": "2026-12-27T14:22:40.888645+00:00",
+    "asked_at": "2026-12-27T17:32:47.537811+00:00",
     "answered_at": null,
     "reason": null,
     "limits": null,
@@ -757,11 +894,11 @@ Comes back (200):
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-YDEHB",
+  "patient_code": "P-396VX",
   "simulated": true,
-  "created_at": "2026-12-27T14:22:40.888645+00:00",
-  "updated_at": "2026-12-27T14:22:40.904144+00:00",
-  "closed_at": "2026-12-27T14:22:40.904144+00:00",
+  "created_at": "2026-12-27T17:32:47.537811+00:00",
+  "updated_at": "2026-12-27T17:32:47.554789+00:00",
+  "closed_at": "2026-12-27T17:32:47.554789+00:00",
   "cancel_reason": "SIMULATED: sent by mistake",
   "priority": "stable",
   "needs": [
@@ -888,8 +1025,8 @@ Comes back (200):
         "minutes_low": 7.5,
         "minutes_high": 13.0,
         "distance_m": 3249,
-        "arrive_at": "2026-12-27T14:32:20.430163+00:00",
-        "calculated_at": "2026-12-27T14:22:40.362471+00:00",
+        "arrive_at": "2026-12-27T17:42:26.985645+00:00",
+        "calculated_at": "2026-12-27T17:32:46.917953+00:00",
         "method": "road_map",
         "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
         "speed_sources": {
@@ -897,7 +1034,7 @@ Comes back (200):
         },
         "live_bus_age_min": null,
         "bus_data_until": "2026-12-23T16:00:00+00:00",
-        "bus_data_age_h": 94.4
+        "bus_data_age_h": 97.5
       }
     },
     {
@@ -928,22 +1065,22 @@ Comes back (200):
 
 ```json
 {
-  "id": "mmCO_7U7_dhp",
+  "id": "VqT0ERbzQ88l",
   "status": "open",
   "hospital_answer": {
     "state": "waiting",
-    "asked_at": "2026-12-27T14:22:36.627290+00:00",
+    "asked_at": "2026-12-27T17:32:43.186094+00:00",
     "answered_at": null,
     "reason": null,
     "limits": null,
     "cannot_provide": [],
     "reminders": 1,
-    "reminded_at": "2026-12-27T14:22:39.969308+00:00"
+    "reminded_at": "2026-12-27T17:32:46.714682+00:00"
   },
-  "patient_code": "P-Y94PR",
+  "patient_code": "P-TPYJB",
   "simulated": true,
-  "created_at": "2026-12-27T14:22:36.627290+00:00",
-  "updated_at": "2026-12-27T14:22:40.574518+00:00",
+  "created_at": "2026-12-27T17:32:43.186094+00:00",
+  "updated_at": "2026-12-27T17:32:47.123413+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -973,11 +1110,11 @@ Comes back (200):
 
 ```json
 {
-  "id": "dnkCrawYTqmp",
+  "id": "fZ7ZMjx7t9lg",
   "status": "open",
   "hospital_answer": {
     "state": "waiting",
-    "asked_at": "2026-12-27T14:22:36.091391+00:00",
+    "asked_at": "2026-12-27T17:30:53.392624+00:00",
     "answered_at": null,
     "reason": null,
     "limits": null,
@@ -985,10 +1122,10 @@ Comes back (200):
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-FXUXD",
+  "patient_code": "P-47YX2",
   "simulated": true,
-  "created_at": "2026-12-27T14:22:36.091391+00:00",
-  "updated_at": "2026-12-27T14:22:36.112391+00:00",
+  "created_at": "2026-12-27T17:30:53.392624+00:00",
+  "updated_at": "2026-12-27T17:30:53.414559+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -1052,22 +1189,22 @@ Comes back (200):
 
 ```json
 {
-  "id": "mmCO_7U7_dhp",
+  "id": "VqT0ERbzQ88l",
   "status": "open",
   "hospital_answer": {
     "state": "accepted_with_limits",
-    "asked_at": "2026-12-27T14:22:41.256965+00:00",
-    "answered_at": "2026-12-27T14:22:41.569502+00:00",
+    "asked_at": "2026-12-27T17:32:47.798264+00:00",
+    "answered_at": "2026-12-27T17:32:48.112345+00:00",
     "reason": null,
     "limits": "SIMULATED: ICU bed free in 30 minutes",
     "cannot_provide": [],
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-Y94PR",
+  "patient_code": "P-TPYJB",
   "simulated": true,
-  "created_at": "2026-12-27T14:22:36.627290+00:00",
-  "updated_at": "2026-12-27T14:22:42.148715+00:00",
+  "created_at": "2026-12-27T17:32:43.186094+00:00",
+  "updated_at": "2026-12-27T17:32:48.783589+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -1121,23 +1258,23 @@ Comes back (200):
 
 ```json
 {
-  "id": "1IcJl6VyqXsd",
+  "id": "yFHHuAKaS47r",
   "status": "closed",
   "hospital_answer": {
     "state": "accepted",
-    "asked_at": "2026-12-27T14:22:57.181261+00:00",
-    "answered_at": "2026-12-27T14:22:57.192449+00:00",
+    "asked_at": "2026-12-27T17:31:14.287505+00:00",
+    "answered_at": "2026-12-27T17:31:14.297899+00:00",
     "reason": null,
     "limits": null,
     "cannot_provide": [],
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-GH4A2",
+  "patient_code": "P-TEX4P",
   "simulated": true,
-  "created_at": "2026-12-27T14:22:57.181261+00:00",
-  "updated_at": "2026-12-27T14:23:04.246566+00:00",
-  "closed_at": "2026-12-27T14:23:04.246566+00:00",
+  "created_at": "2026-12-27T17:31:14.286504+00:00",
+  "updated_at": "2026-12-27T17:31:21.350441+00:00",
+  "closed_at": "2026-12-27T17:31:21.350441+00:00",
   "cancel_reason": null,
   "priority": "urgent",
   "needs": [
@@ -1199,21 +1336,21 @@ Comes back (200):
 
 ```json
 {
-  "id": "mmCO_7U7_dhp",
+  "id": "VqT0ERbzQ88l",
   "status": "open",
   "hospital_answer": {
     "state": "waiting",
-    "asked_at": "2026-12-27T14:22:36.627290+00:00",
+    "asked_at": "2026-12-27T17:32:43.186094+00:00",
     "answered_at": null,
     "limits": null,
     "cannot_provide": [],
     "reminders": 1,
-    "reminded_at": "2026-12-27T14:22:39.969308+00:00"
+    "reminded_at": "2026-12-27T17:32:46.714682+00:00"
   },
-  "patient_code": "P-Y94PR",
+  "patient_code": "P-TPYJB",
   "simulated": true,
-  "created_at": "2026-12-27T14:22:36.627290+00:00",
-  "updated_at": "2026-12-27T14:22:40.920419+00:00",
+  "created_at": "2026-12-27T17:32:43.186094+00:00",
+  "updated_at": "2026-12-27T17:32:47.567365+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -1283,21 +1420,21 @@ Comes back (200):
 
 ```json
 {
-  "id": "mmCO_7U7_dhp",
+  "id": "VqT0ERbzQ88l",
   "status": "open",
   "hospital_answer": {
     "state": "accepted_with_limits",
-    "asked_at": "2026-12-27T14:22:41.256965+00:00",
-    "answered_at": "2026-12-27T14:22:41.569502+00:00",
+    "asked_at": "2026-12-27T17:32:47.798264+00:00",
+    "answered_at": "2026-12-27T17:32:48.112345+00:00",
     "limits": "SIMULATED: ICU bed free in 30 minutes",
     "cannot_provide": [],
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-Y94PR",
+  "patient_code": "P-TPYJB",
   "simulated": true,
-  "created_at": "2026-12-27T14:22:36.627290+00:00",
-  "updated_at": "2026-12-27T14:22:41.583469+00:00",
+  "created_at": "2026-12-27T17:32:43.186094+00:00",
+  "updated_at": "2026-12-27T17:32:48.125769+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -1348,21 +1485,21 @@ Comes back (200):
 
 ```json
 {
-  "id": "mmCO_7U7_dhp",
+  "id": "VqT0ERbzQ88l",
   "status": "open",
   "hospital_answer": {
     "state": "accepted_with_limits",
-    "asked_at": "2026-12-27T14:22:41.256965+00:00",
-    "answered_at": "2026-12-27T14:22:41.569502+00:00",
+    "asked_at": "2026-12-27T17:32:47.798264+00:00",
+    "answered_at": "2026-12-27T17:32:48.112345+00:00",
     "limits": "SIMULATED: ICU bed free in 30 minutes",
     "cannot_provide": [],
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-Y94PR",
+  "patient_code": "P-TPYJB",
   "simulated": true,
-  "created_at": "2026-12-27T14:22:36.627290+00:00",
-  "updated_at": "2026-12-27T14:22:41.835926+00:00",
+  "created_at": "2026-12-27T17:32:43.186094+00:00",
+  "updated_at": "2026-12-27T17:32:48.473084+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -1442,11 +1579,11 @@ Comes back (200):
 
 ```json
 {
-  "case_id": "mmCO_7U7_dhp",
+  "case_id": "VqT0ERbzQ88l",
   "position": {
     "lat": 28.593,
     "lon": 77.23,
-    "at": "2026-12-27T14:22:41.824410+00:00",
+    "at": "2026-12-27T17:32:48.462273+00:00",
     "age_s": 0,
     "stale": false,
     "simulated": false
@@ -1457,8 +1594,8 @@ Comes back (200):
     "minutes_low": 7.5,
     "minutes_high": 13.0,
     "distance_m": 3249,
-    "arrive_at": "2026-12-27T14:32:20.430163+00:00",
-    "calculated_at": "2026-12-27T14:22:40.362471+00:00",
+    "arrive_at": "2026-12-27T17:42:26.985645+00:00",
+    "calculated_at": "2026-12-27T17:32:46.917953+00:00",
     "method": "road_map",
     "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
     "speed_sources": {
@@ -1466,7 +1603,7 @@ Comes back (200):
     },
     "live_bus_age_min": null,
     "bus_data_until": "2026-12-23T16:00:00+00:00",
-    "bus_data_age_h": 94.4,
+    "bus_data_age_h": 97.5,
     "to": "pickup",
     "live_position": true
   },
@@ -1506,22 +1643,22 @@ Comes back (200):
 
 ```json
 {
-  "id": "mmCO_7U7_dhp",
+  "id": "VqT0ERbzQ88l",
   "status": "open",
   "hospital_answer": {
     "state": "accepted_with_limits",
-    "asked_at": "2026-12-27T14:22:41.256965+00:00",
-    "answered_at": "2026-12-27T14:22:41.569502+00:00",
+    "asked_at": "2026-12-27T17:32:47.798264+00:00",
+    "answered_at": "2026-12-27T17:32:48.112345+00:00",
     "reason": null,
     "limits": "SIMULATED: ICU bed free in 30 minutes",
     "cannot_provide": [],
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-Y94PR",
+  "patient_code": "P-TPYJB",
   "simulated": true,
-  "created_at": "2026-12-27T14:22:36.627290+00:00",
-  "updated_at": "2026-12-27T14:22:44.381331+00:00",
+  "created_at": "2026-12-27T17:32:43.186094+00:00",
+  "updated_at": "2026-12-27T17:32:50.099447+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -1575,22 +1712,22 @@ Comes back (200):
 
 ```json
 {
-  "id": "mmCO_7U7_dhp",
+  "id": "VqT0ERbzQ88l",
   "status": "open",
   "hospital_answer": {
     "state": "accepted_with_limits",
-    "asked_at": "2026-12-27T14:22:41.256965+00:00",
-    "answered_at": "2026-12-27T14:22:41.569502+00:00",
+    "asked_at": "2026-12-27T17:32:47.798264+00:00",
+    "answered_at": "2026-12-27T17:32:48.112345+00:00",
     "reason": null,
     "limits": "SIMULATED: ICU bed free in 30 minutes",
     "cannot_provide": [],
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-Y94PR",
+  "patient_code": "P-TPYJB",
   "simulated": true,
-  "created_at": "2026-12-27T14:22:36.627290+00:00",
-  "updated_at": "2026-12-27T14:22:44.834452+00:00",
+  "created_at": "2026-12-27T17:32:43.186094+00:00",
+  "updated_at": "2026-12-27T17:32:50.342990+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -1636,23 +1773,23 @@ Comes back (200):
 
 ```json
 {
-  "id": "mmCO_7U7_dhp",
+  "id": "VqT0ERbzQ88l",
   "status": "closed",
   "hospital_answer": {
     "state": "accepted_with_limits",
-    "asked_at": "2026-12-27T14:22:41.256965+00:00",
-    "answered_at": "2026-12-27T14:22:41.569502+00:00",
+    "asked_at": "2026-12-27T17:32:47.798264+00:00",
+    "answered_at": "2026-12-27T17:32:48.112345+00:00",
     "reason": null,
     "limits": "SIMULATED: ICU bed free in 30 minutes",
     "cannot_provide": [],
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-Y94PR",
+  "patient_code": "P-TPYJB",
   "simulated": true,
-  "created_at": "2026-12-27T14:22:36.627290+00:00",
-  "updated_at": "2026-12-27T14:23:12.241692+00:00",
-  "closed_at": "2026-12-27T14:23:12.241692+00:00",
+  "created_at": "2026-12-27T17:32:43.186094+00:00",
+  "updated_at": "2026-12-27T17:33:17.759592+00:00",
+  "closed_at": "2026-12-27T17:33:17.759592+00:00",
   "cancel_reason": null,
   "priority": "critical",
   "needs": [
@@ -1713,22 +1850,22 @@ Comes back (200):
 
 ```json
 {
-  "id": "Z-8nsxkitJa3",
+  "id": "Q4qy-akFN5t-",
   "status": "waiting_for_confirmation",
   "hospital_answer": {
     "state": "accepted",
-    "asked_at": "2026-12-27T14:22:36.425143+00:00",
-    "answered_at": "2026-12-27T14:22:36.434241+00:00",
+    "asked_at": "2026-12-27T17:30:53.727738+00:00",
+    "answered_at": "2026-12-27T17:30:53.738769+00:00",
     "reason": null,
     "limits": null,
     "cannot_provide": [],
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-8NBC5",
+  "patient_code": "P-8JVJX",
   "simulated": true,
-  "created_at": "2026-12-27T14:22:36.425143+00:00",
-  "updated_at": "2026-12-27T14:22:36.851273+00:00",
+  "created_at": "2026-12-27T17:30:53.727738+00:00",
+  "updated_at": "2026-12-27T17:30:54.157177+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "urgent",
@@ -1782,48 +1919,48 @@ Comes back (200):
 
 ```json
 {
-  "case_id": "mmCO_7U7_dhp",
-  "patient_code": "P-Y94PR",
+  "case_id": "VqT0ERbzQ88l",
+  "patient_code": "P-TPYJB",
   "simulated": true,
   "steps": [
     {
       "step": "referral_sent",
-      "at": "2026-12-27T14:22:36.627290+00:00",
+      "at": "2026-12-27T17:32:43.186094+00:00",
       "attempt": 1
     },
     {
       "step": "hospital_asked",
-      "at": "2026-12-27T14:22:36.627290+00:00",
+      "at": "2026-12-27T17:32:43.186094+00:00",
       "attempt": 1
     },
     {
       "step": "ambulance_assigned",
-      "at": "2026-12-27T14:22:40.574518+00:00",
+      "at": "2026-12-27T17:32:47.123413+00:00",
       "attempt": 1
     },
     {
       "step": "accepted",
-      "at": "2026-12-27T14:22:40.920419+00:00",
+      "at": "2026-12-27T17:32:47.567365+00:00",
       "attempt": 1
     },
     {
       "step": "hospital_declined",
-      "at": "2026-12-27T14:22:40.936415+00:00",
+      "at": "2026-12-27T17:32:47.581686+00:00",
       "attempt": 1
     },
     {
       "step": "hospital_asked",
-      "at": "2026-12-27T14:22:41.256965+00:00",
+      "at": "2026-12-27T17:32:47.798264+00:00",
       "attempt": 2
     },
     {
       "step": "hospital_accepted",
-      "at": "2026-12-27T14:22:41.569502+00:00",
+      "at": "2026-12-27T17:32:48.112345+00:00",
       "attempt": 2
     },
     {
       "step": "started",
-      "at": "2026-12-27T14:22:41.799851+00:00",
+      "at": "2026-12-27T17:32:48.441077+00:00",
       "attempt": 1
     },
   ... (shortened; the whole answer is in examples/)
@@ -1841,42 +1978,42 @@ Comes back (200):
 {
   "entries": [
     {
-      "at": "2026-12-27T14:22:36.627290+00:00",
+      "at": "2026-12-27T17:32:43.186094+00:00",
       "actor": "sender",
       "role": "sending_hospital",
       "action": "referral_sent",
       "reason": ""
     },
     {
-      "at": "2026-12-27T14:22:39.969308+00:00",
+      "at": "2026-12-27T17:32:46.714682+00:00",
       "actor": "system",
       "role": "system",
       "action": "hospital_reminded",
       "reason": ""
     },
     {
-      "at": "2026-12-27T14:22:40.574518+00:00",
+      "at": "2026-12-27T17:32:47.123413+00:00",
       "actor": "dispatcher",
       "role": "ambulance_service",
       "action": "ambulance_assigned",
       "reason": "AMB-01"
     },
     {
-      "at": "2026-12-27T14:22:40.920419+00:00",
+      "at": "2026-12-27T17:32:47.567365+00:00",
       "actor": "driver",
       "role": "driver",
       "action": "accepted",
       "reason": ""
     },
     {
-      "at": "2026-12-27T14:22:40.936415+00:00",
+      "at": "2026-12-27T17:32:47.581686+00:00",
       "actor": "receiver",
       "role": "receiving_hospital",
       "action": "hospital_declined",
       "reason": "SIMULATED: cath lab is being repaired"
     },
     {
-      "at": "2026-12-27T14:22:41.256965+00:00",
+      "at": "2026-12-27T17:32:47.798264+00:00",
       "actor": "sender",
       "role": "sending_hospital",
       "action": "hospital_changed",
@@ -1906,10 +2043,10 @@ Comes back (200):
       "driving_to_patient": 0.01,
       "loading_patient": 0.0,
       "leaving": 0.01,
-      "travel_to_hospital": 0.49,
+      "travel_to_hospital": 0.47,
       "handover": 0.0,
       "hospital_confirms": 0.0,
-      "total": 0.59
+      "total": 0.58
     },
     "slowest": "travel_to_hospital"
   },
@@ -1935,7 +2072,7 @@ Comes back (200):
 {
   "alerts": [
     {
-      "id": "A-pV-GvnmeU5E",
+      "id": "A-AnwxeyuWcVA",
       "ambulance": "AMB-01",
       "state": "informed",
       "route_area": {
@@ -1954,7 +2091,7 @@ Comes back (200):
         },
         "note": "our estimate of the route; the driver follows Google Maps and may take another"
       },
-      "informed_at": "2026-12-27T14:22:42.280068+00:00",
+      "informed_at": "2026-12-27T17:32:48.911676+00:00",
       "acknowledged_at": null,
       "clearing_at": null,
       "ended_at": null,
@@ -1968,7 +2105,7 @@ Comes back (200):
       "position": {
         "lat": 28.593,
         "lon": 77.23,
-        "at": "2026-12-27T14:22:41.824410+00:00",
+        "at": "2026-12-27T17:32:48.462273+00:00",
         "age_s": 1,
         "stale": false,
         "simulated": false
@@ -1990,7 +2127,7 @@ Comes back (200):
 
 ```json
 {
-  "id": "A-pV-GvnmeU5E",
+  "id": "A-AnwxeyuWcVA",
   "ambulance": "AMB-01",
   "state": "informed",
   "route_area": {
@@ -2009,7 +2146,7 @@ Comes back (200):
     },
     "note": "our estimate of the route; the driver follows Google Maps and may take another"
   },
-  "informed_at": "2026-12-27T14:22:42.280068+00:00",
+  "informed_at": "2026-12-27T17:32:48.911676+00:00",
   "acknowledged_at": null,
   "clearing_at": null,
   "ended_at": null,
@@ -2023,7 +2160,7 @@ Comes back (200):
   "position": {
     "lat": 28.593,
     "lon": 77.23,
-    "at": "2026-12-27T14:22:41.824410+00:00",
+    "at": "2026-12-27T17:32:48.462273+00:00",
     "age_s": 1,
     "stale": false,
     "simulated": false
@@ -2059,7 +2196,7 @@ Comes back (200):
 
 ```json
 {
-  "id": "A-pV-GvnmeU5E",
+  "id": "A-AnwxeyuWcVA",
   "ambulance": "AMB-01",
   "state": "acknowledged",
   "route_area": {
@@ -2078,8 +2215,8 @@ Comes back (200):
     },
     "note": "our estimate of the route; the driver follows Google Maps and may take another"
   },
-  "informed_at": "2026-12-27T14:22:42.280068+00:00",
-  "acknowledged_at": "2026-12-27T14:22:42.504166+00:00",
+  "informed_at": "2026-12-27T17:32:48.911676+00:00",
+  "acknowledged_at": "2026-12-27T17:32:49.029701+00:00",
   "clearing_at": null,
   "ended_at": null,
   "public_approval": {
@@ -2092,7 +2229,7 @@ Comes back (200):
   "position": {
     "lat": 28.593,
     "lon": 77.23,
-    "at": "2026-12-27T14:22:41.824410+00:00",
+    "at": "2026-12-27T17:32:48.462273+00:00",
     "age_s": 1,
     "stale": false,
     "simulated": false
@@ -2132,7 +2269,7 @@ Comes back (200):
     {
       "id": 4,
       "type": "job_assigned",
-      "at": "2026-12-27T14:22:40.574518+00:00",
+      "at": "2026-12-27T17:32:47.123413+00:00",
       "urgent": true,
       "text": {
         "en": "New job. Pick up from Demo North Clinic (fictional).",
@@ -2142,12 +2279,12 @@ Comes back (200):
         "priority": "critical"
       },
       "simulated": true,
-      "case_id": "mmCO_7U7_dhp"
+      "case_id": "VqT0ERbzQ88l"
     },
     {
       "id": 8,
       "type": "step_done",
-      "at": "2026-12-27T14:22:40.920419+00:00",
+      "at": "2026-12-27T17:32:47.567365+00:00",
       "urgent": false,
       "text": {
         "en": "The driver accepted the job.",
@@ -2157,12 +2294,12 @@ Comes back (200):
         "step": "accepted"
       },
       "simulated": true,
-      "case_id": "mmCO_7U7_dhp"
+      "case_id": "VqT0ERbzQ88l"
     },
     {
       "id": 9,
       "type": "hospital_declined",
-      "at": "2026-12-27T14:22:40.936415+00:00",
+      "at": "2026-12-27T17:32:47.581686+00:00",
       "urgent": true,
       "text": {
         "en": "Demo South Hospital (fictional) cannot take the patient. Another hospital is being chosen.",
@@ -2170,7 +2307,7 @@ Comes back (200):
       },
       "data": {},
       "simulated": true,
-      "case_id": "mmCO_7U7_dhp"
+      "case_id": "VqT0ERbzQ88l"
     },
   ... (shortened; the whole answer is in examples/)
 ```
@@ -2195,7 +2332,7 @@ Comes back (200):
 
 ```json
 {
-  "case_id": "mmCO_7U7_dhp",
+  "case_id": "VqT0ERbzQ88l",
   "running": true,
   "speed": 6.0,
   "auto_steps": false,

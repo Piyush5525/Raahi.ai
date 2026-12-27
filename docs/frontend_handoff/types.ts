@@ -341,6 +341,19 @@ export interface NoteOut {
   model: string | null;
 }
 
+export interface NoteReading {
+  id: string | null; // ask with this; null when the AI is not there
+  ai: "reading" | "ready" | "loading" | "off";
+  message: string;
+  seconds: number; // since the reading began
+  limit_s: number;
+  fields: Record<string, AiField> | null; // only fields that no person has touched
+  not_filled: Record<string, AiField>; // what the AI found for fields that a person has touched. Show it beside them, never fill it in
+  staff_must_choose: string[];
+  staff_must_confirm: boolean;
+  model: string | null;
+}
+
 export interface Option {
   id: string;
   label: Text;
@@ -419,6 +432,11 @@ export interface Readiness {
   missing: string[];
   missing_text: Text[];
   entry_gate: string;
+}
+
+export interface ReadingIn {
+  text: string; // Do not type the patient's name, phone number or address.
+  typed?: ("reason" | "needs" | "other_need" | "ambulance_type" | "age_group" | "contact_person" | "note")[]; // fields that a person has already touched, also if they emptied them
 }
 
 export interface ReasonIn {

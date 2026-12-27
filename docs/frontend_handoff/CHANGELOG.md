@@ -2,6 +2,21 @@
 
 No endpoint, event or field is renamed or removed without a line here. New ones are listed too.
 
+## 1.5.0 (27 December 2026)
+
+No endpoint, event or field was renamed or removed. Screens made for 1.4.x keep working.
+
+**New: staff fill in the form while the AI reads**
+
+- `POST /api/referrals/note-readings` answers at once with `ai: "reading"` and an `id`. `GET /api/referrals/note-readings/{reading_id}` tells how far it is.
+- Send the fields that staff have touched as `typed`. The AI's values for them are never in `fields`, but apart, in `not_filled`: show them, never fill them in.
+- `POST /api/referrals/from-note` stays as it was. Use the new way for the form, because a reading takes about 10 seconds.
+- How to do it on the screen: "While the AI reads" in SCREENS.md.
+
+**Changed**
+
+- Platelets, plasma, FFP, PRBC, packed cells and blood units in a note are now `blood` in `needs`, not `other`. Blood pressure, blood test, blood sugar and blood report are not.
+
 ## 1.4.1 (27 December 2026)
 
 No endpoint, event or field changed. **No new copy is needed.**

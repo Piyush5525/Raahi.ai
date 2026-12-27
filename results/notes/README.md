@@ -49,7 +49,7 @@ The 30 notes were not used for improving. With the new rules their saved answers
 
 - 30 checked notes: none by the agreed list (ventilator, oxygen, ICU bed, blood, ambulance type). But N07 lost **NICU**, an intensive care bed for a
   newborn, which is as serious. It was marked "please check".
-- F04, "Please arrange platelets": **blood was missed**; platelets were put under "other need". Marked "please check". **Still open.**
+- F04, "Please arrange platelets": **blood was missed**; platelets were put under "other need". Marked "please check". Mended later: see "Blood words" below.
 - F05, "Our ventilator is out of order, so shift him": the model **missed the ventilator**. The new safety net put it back.
 - P26, "एएलएस एम्बुलेंस" (practice): the type was left empty by our own check. Marked "please check". Mended.
 - While improving, longer instructions made the model miss a ventilator (P02) and oxygen (P40). They were thrown away.
@@ -64,6 +64,27 @@ The agreed list can only be missed 19 times in the 30 notes. None missed in 19 s
 3. "Reason" is "sure" only if no other part of the note could belong to it. एएलएस, बीएलएस and "paediatrician" are known now.
 
 The model and its instructions are the same as before.
+
+## Blood words: 15 new notes (27 December 2026, handoff 1.5.0)
+
+Platelets, plasma, FFP, PRBC, packed cells and blood units now count as blood, in English, Hindi and Hinglish spellings. Blood pressure, test, sugar and
+report do not. The 15 notes and answers (`ml/data/blood_notes.jsonl`, **not checked by a person**) were committed before the rule was written (`174e6ae`),
+the rule before the run (`0ce3f78`). One run, nothing changed after it. The scores of the 30 and 20 notes above are of the reader before this change and were not made again.
+
+| 15 notes | AI with the new rule | keywords |
+|---|---|---|
+| blood found where it is needed | **9 of 9** | 3 of 9 |
+| blood filled in where it is not needed | **0 of 6** | 5 of 6 |
+| all fields right | 89 of 90 | 69 of 90 |
+| dangerous mistakes | 0 | 6 |
+
+By language: English 29 of 30, Hindi 30 of 30, Hinglish 30 of 30. The one mistake: B01, half of the reason, marked "please check".
+"Sure" was right 28 times of 28. Middle time 7.5 s, slowest 10.9 s.
+
+**Read this with care.** The model answered "blood" for all 15 notes, also for blood pressure and blood tests, so the word rule does the sorting, not the AI.
+With the old rules the same answers miss blood in 6 of 9 and add it in 5 of 6. The notes are short and plain, by the same writer as the rule, and use the
+spellings that the rule was made for. Another spelling can still be missed. Known: "platelets are normal" is filled in as blood, on purpose (one too many is safer). So is "blood in urine" or
+"khoon ki ulti" (vomiting blood) if the model asks for blood there, which it often does. Not tested in these 15 notes.
 
 ## Speed and memory
 

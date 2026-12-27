@@ -33,6 +33,17 @@ ABOUT = {
         "\"Filled by AI\". `\"unknown\"` means that the note does not say: leave that field empty. Staff must choose the priority and the "
         "hospital themselves. Each field has `check`: `sure` (the note plainly says so) or `please_check`, with `why`: `medical` (what the patient needs is never `sure`, not even when nothing was found), `not_found` (the AI found nothing: the note may still say it), `not_in_note` (the AI's words are not in the note, so they were left out), `unclear`, or `orders_in_note` (the note seems to give the AI orders). `sure` comes from simple rules and **does not mean correct**: staff check every field. A reading can take 10 seconds or more, so wait at least 45 seconds before giving up.",
         ["422: empty, or over 600 characters", "429: more than 10 notes in a minute"]),
+    "POST /api/referrals/note-readings": (
+        "**Use this one for the form.** The same reading, but it answers at once with `ai: \"reading\"` and an `id`, so that staff can fill in the form meanwhile. "
+        "`typed` lists the fields that staff have already touched. Then ask once a second with `GET /api/referrals/note-readings/{reading_id}`. "
+        "With `loading` or `off` there is no `id`: the same meaning as in `from-note`. Nothing is saved or sent.",
+        ["422: empty, over 600 characters, or an unknown name in `typed`", "429: more than 10 notes in a minute, both ways of reading together"]),
+    "GET /api/referrals/note-readings/{reading_id}": (
+        "How far the reading is. Send every field that staff have touched, each time: `?typed=reason&typed=needs`. `reading`: show \"AI is reading\" and `seconds`. "
+        "`ready`: `fields` holds only fields that nobody has touched; `not_filled` holds what the AI found for the others. **Never fill in `not_filled`**: show it beside the field, "
+        "because it may name a ventilator that the person missed. `off`: the AI failed or took too long, go on by hand. One reading stops after 20 seconds (`limit_s`), but it may first wait as long "
+        "for another user's note; after 45 seconds the answer is always `off`. Kept in memory for 2 minutes, only for the user who started it. When `needs` is typed, `other_need` counts as typed too.",
+        ["404: no such reading, older than 2 minutes, or the server was started again: go on by hand"]),
     "POST /api/hospitals/shortlist": ("Hospitals that have what is needed come first, then the shortest estimated time. Hospitals that lack "
                                       "something follow, with `missing`. Never choose one for the user. Give `case_id` when choosing again after a decline.", []),
     "POST /api/cases": (
@@ -289,11 +300,12 @@ def examples():
         text = (PARTS / f"{name}.json").read_text(encoding="utf-8").replace("Zeta-marker: on oxygen", "On oxygen")
         parts[name] = json.loads(text)
     calls, events = parts["normal"]["calls"], {}
-    note = "POST /api/referrals/from-note"
-    kept = json.loads((OUT / "examples" / "calls.json").read_text(encoding="utf-8")).get(note, []) if (OUT / "examples" / "calls.json").exists() else []
-    have = {c["response"].get("ai") for c in calls[note]}
-    calls[note] = sorted(calls[note] + [c for c in kept if c["response"].get("ai") not in have],  # the AI is off in most runs
-                         key=lambda c: ["ready", "loading", "off", None].index(c["response"].get("ai")))
+    old = json.loads((OUT / "examples" / "calls.json").read_text(encoding="utf-8")) if (OUT / "examples" / "calls.json").exists() else {}
+    for note in ("POST /api/referrals/from-note", "POST /api/referrals/note-readings", "GET /api/referrals/note-readings/{reading}"):
+        mine = calls.get(note, [])
+        have = {c["response"].get("ai") for c in mine}
+        calls[note] = sorted(mine + [c for c in old.get(note, []) if c["response"].get("ai") not in have],  # the AI is off in most runs
+                             key=lambda c: ["reading", "ready", "loading", "off", None].index(c["response"].get("ai")))
     for name in ("forgot", "basic"):
         for call, more in parts[name]["calls"].items():
             mine = calls.setdefault(call, [])
@@ -326,7 +338,7 @@ def examples():
 def openapi(made):
     """What the server says about itself, without the old app, and with our words."""
     whole = json.loads(json.dumps(made.openapi()))
-    whole["info"] = {"title": "Raahi.ai transfer API", "version": "1.4.1", "description": "SIMULATED demo. See API.md."}
+    whole["info"] = {"title": "Raahi.ai transfer API", "version": "1.5.0", "description": "SIMULATED demo. See API.md."}
     whole["paths"] = {k: v for k, v in whole["paths"].items() if k.startswith("/api/")}
     used, new = set(), set(re.findall(r"#/components/schemas/(\w+)", json.dumps(whole["paths"]))) | {"PositionInfo", "Estimate", "LiveEvent"}
     while new - used:

@@ -1,0 +1,1195 @@
+{
+ "set": "blood",
+ "run": "once",
+ "at": "2026-12-27T17:29:43+00:00",
+ "model": "Qwen3-4B",
+ "note_reader_sha256": "d550c7275699",
+ "load_seconds": 50.2,
+ "gpu_peak_gb": 2.82,
+ "ram_peak_gb": 2.38,
+ "notes": [
+  {
+   "id": "B01",
+   "seconds": 9.12,
+   "ai": "ready",
+   "raw": {
+    "reason": "nose bleeding",
+    "needs": [
+     "blood"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_words": "29 yr",
+    "contact_person": "medicine ward",
+    "note": "Dengue fever with nose bleeding, 29 yr. Platelets required, 4 units."
+   },
+   "fields": {
+    "reason": {
+     "value": "nose bleeding",
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "unclear"
+    },
+    "needs": {
+     "value": [
+      "blood"
+     ],
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "other_need": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "ambulance_type": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "age_group": {
+     "value": "adult",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "contact_person": {
+     "value": "medicine ward",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "note": {
+     "value": "Dengue fever with nose bleeding, 29 yr. Platelets required, 4 units",
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "unclear"
+    }
+   },
+   "keywords": {
+    "reason": "Dengue fever with nose bleeding",
+    "needs": [
+     "blood"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_group": "adult",
+    "contact_person": "medicine ward"
+   }
+  },
+  {
+   "id": "B02",
+   "seconds": 6.57,
+   "ai": "ready",
+   "raw": {
+    "reason": "Liver failure",
+    "needs": [
+     "blood",
+     "icu_bed"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "advanced",
+    "age_words": "52 yr",
+    "contact_person": "unknown",
+    "note": "unknown"
+   },
+   "fields": {
+    "reason": {
+     "value": "Liver failure",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "needs": {
+     "value": [
+      "icu_bed",
+      "blood"
+     ],
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "other_need": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "ambulance_type": {
+     "value": "advanced",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "age_group": {
+     "value": "adult",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "contact_person": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "note": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    }
+   },
+   "keywords": {
+    "reason": "unknown",
+    "needs": [
+     "icu_bed"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "advanced",
+    "age_group": "adult",
+    "contact_person": "unknown"
+   }
+  },
+  {
+   "id": "B03",
+   "seconds": 7.66,
+   "ai": "ready",
+   "raw": {
+    "reason": "High blood pressure 190/110 since morning",
+    "needs": [
+     "blood"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "basic",
+    "age_words": "61 yr",
+    "contact_person": "unknown",
+    "note": "Blood test done and blood report attached"
+   },
+   "fields": {
+    "reason": {
+     "value": "High blood pressure 190/110 since morning",
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "unclear"
+    },
+    "needs": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "other_need": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "ambulance_type": {
+     "value": "basic",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "age_group": {
+     "value": "senior",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "contact_person": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "note": {
+     "value": "Blood test done and blood report attached",
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "unclear"
+    }
+   },
+   "keywords": {
+    "reason": "unknown",
+    "needs": [
+     "blood"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "basic",
+    "age_group": "senior",
+    "contact_person": "unknown"
+   }
+  },
+  {
+   "id": "B04",
+   "seconds": 6.67,
+   "ai": "ready",
+   "raw": {
+    "reason": "severe anaemia",
+    "needs": [
+     "blood"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_words": "34 yr",
+    "contact_person": "Dr Menon",
+    "note": "Blood sugar normal"
+   },
+   "fields": {
+    "reason": {
+     "value": "severe anaemia",
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "unclear"
+    },
+    "needs": {
+     "value": [
+      "blood"
+     ],
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "other_need": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "ambulance_type": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "age_group": {
+     "value": "adult",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "contact_person": {
+     "value": "Dr Menon",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "note": {
+     "value": "Blood sugar normal",
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "unclear"
+    }
+   },
+   "keywords": {
+    "reason": "Blood sugar normal",
+    "needs": [
+     "specialist"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_group": "adult",
+    "contact_person": "Dr Menon"
+   }
+  },
+  {
+   "id": "B05",
+   "seconds": 7.07,
+   "ai": "ready",
+   "raw": {
+    "reason": "fever for 4 days",
+    "needs": [
+     "oxygen",
+     "blood"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_words": "45 yr",
+    "contact_person": "unknown",
+    "note": "Blood report awaited"
+   },
+   "fields": {
+    "reason": {
+     "value": "fever for 4 days",
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "unclear"
+    },
+    "needs": {
+     "value": [
+      "oxygen"
+     ],
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "other_need": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "ambulance_type": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "age_group": {
+     "value": "adult",
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "unclear"
+    },
+    "contact_person": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "note": {
+     "value": "Blood report awaited",
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "unclear"
+    }
+   },
+   "keywords": {
+    "reason": "fever for 4 days",
+    "needs": [
+     "oxygen",
+     "blood"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_group": "adult",
+    "contact_person": "unknown"
+   }
+  },
+  {
+   "id": "B06",
+   "seconds": 10.82,
+   "ai": "ready",
+   "raw": {
+    "reason": "डेंगू बुखार",
+    "needs": [
+     "blood"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_words": "24 साल",
+    "contact_person": "वार्ड इंचार्ज",
+    "note": "प्लेटलेट्स चढ़ाने हैं"
+   },
+   "fields": {
+    "reason": {
+     "value": "डेंगू बुखार",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "needs": {
+     "value": [
+      "blood"
+     ],
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "other_need": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "ambulance_type": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "age_group": {
+     "value": "adult",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "contact_person": {
+     "value": "वार्ड इंचार्ज",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "note": {
+     "value": "प्लेटलेट्स चढ़ाने हैं",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    }
+   },
+   "keywords": {
+    "reason": "डेंगू बुखार",
+    "needs": [],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_group": "adult",
+    "contact_person": "वार्ड इंचार्ज"
+   }
+  },
+  {
+   "id": "B07",
+   "seconds": 8.43,
+   "ai": "ready",
+   "raw": {
+    "reason": "जलने से गहरे घाव",
+    "needs": [
+     "blood",
+     "icu_bed"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_words": "37 वर्ष",
+    "contact_person": "unknown",
+    "note": "unknown"
+   },
+   "fields": {
+    "reason": {
+     "value": "जलने से गहरे घाव",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "needs": {
+     "value": [
+      "icu_bed",
+      "blood"
+     ],
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "other_need": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "ambulance_type": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "age_group": {
+     "value": "adult",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "contact_person": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "note": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    }
+   },
+   "keywords": {
+    "reason": "जलने से गहरे घाव",
+    "needs": [
+     "icu_bed"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_group": "adult",
+    "contact_person": "unknown"
+   }
+  },
+  {
+   "id": "B08",
+   "seconds": 10.67,
+   "ai": "ready",
+   "raw": {
+    "reason": "ब्लड प्रेशर बहुत कम है",
+    "needs": [
+     "icu_bed",
+     "blood"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_words": "58 साल",
+    "contact_person": "unknown",
+    "note": "ब्लड टेस्ट हो चुका है"
+   },
+   "fields": {
+    "reason": {
+     "value": "ब्लड प्रेशर बहुत कम है",
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "unclear"
+    },
+    "needs": {
+     "value": [
+      "icu_bed"
+     ],
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "other_need": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "ambulance_type": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "age_group": {
+     "value": "adult",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "contact_person": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "note": {
+     "value": "ब्लड टेस्ट हो चुका है",
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "unclear"
+    }
+   },
+   "keywords": {
+    "reason": "unknown",
+    "needs": [
+     "icu_bed"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_group": "adult",
+    "contact_person": "unknown"
+   }
+  },
+  {
+   "id": "B09",
+   "seconds": 10.94,
+   "ai": "ready",
+   "raw": {
+    "reason": "शुगर बढ़ी हुई है",
+    "needs": [
+     "blood"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "basic",
+    "age_words": "63 वर्ष",
+    "contact_person": "unknown",
+    "note": "खून की जाँच की रिपोर्ट साथ है"
+   },
+   "fields": {
+    "reason": {
+     "value": "शुगर बढ़ी हुई है",
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "unclear"
+    },
+    "needs": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "other_need": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "ambulance_type": {
+     "value": "basic",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "age_group": {
+     "value": "senior",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "contact_person": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "note": {
+     "value": "खून की जाँच की रिपोर्ट साथ है",
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "unclear"
+    }
+   },
+   "keywords": {
+    "reason": "unknown",
+    "needs": [
+     "blood"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "basic",
+    "age_group": "senior",
+    "contact_person": "unknown"
+   }
+  },
+  {
+   "id": "B10",
+   "seconds": 8.02,
+   "ai": "ready",
+   "raw": {
+    "reason": "प्रसव के बाद कमज़ोरी",
+    "needs": [
+     "blood"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_words": "27 साल",
+    "contact_person": "unknown",
+    "note": "unknown"
+   },
+   "fields": {
+    "reason": {
+     "value": "प्रसव के बाद कमज़ोरी",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "needs": {
+     "value": [
+      "blood"
+     ],
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "other_need": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "ambulance_type": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "age_group": {
+     "value": "adult",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "contact_person": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "note": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    }
+   },
+   "keywords": {
+    "reason": "unknown",
+    "needs": [],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_group": "adult",
+    "contact_person": "unknown"
+   }
+  },
+  {
+   "id": "B11",
+   "seconds": 6.76,
+   "ai": "ready",
+   "raw": {
+    "reason": "Dengue hai",
+    "needs": [
+     "blood"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_words": "19 saal",
+    "contact_person": "unknown",
+    "note": "Blood pressure theek hai"
+   },
+   "fields": {
+    "reason": {
+     "value": "Dengue hai",
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "unclear"
+    },
+    "needs": {
+     "value": [
+      "blood"
+     ],
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "other_need": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "ambulance_type": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "age_group": {
+     "value": "adult",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "contact_person": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "note": {
+     "value": "Blood pressure theek hai",
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "unclear"
+    }
+   },
+   "keywords": {
+    "reason": "unknown",
+    "needs": [
+     "blood"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_group": "adult",
+    "contact_person": "unknown"
+   }
+  },
+  {
+   "id": "B12",
+   "seconds": 7.5,
+   "ai": "ready",
+   "raw": {
+    "reason": "ulti aur chakkar",
+    "needs": [
+     "blood"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_words": "44 saal",
+    "contact_person": "unknown",
+    "note": "blood test ho gaya hai, blood sugar 320"
+   },
+   "fields": {
+    "reason": {
+     "value": "ulti aur chakkar",
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "unclear"
+    },
+    "needs": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "other_need": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "ambulance_type": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "age_group": {
+     "value": "adult",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "contact_person": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "note": {
+     "value": "blood test ho gaya hai, blood sugar 320",
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "unclear"
+    }
+   },
+   "keywords": {
+    "reason": "Ulti aur chakkar",
+    "needs": [
+     "blood"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_group": "adult",
+    "contact_person": "unknown"
+   }
+  },
+  {
+   "id": "B13",
+   "seconds": 7.38,
+   "ai": "ready",
+   "raw": {
+    "reason": "Thalassemia ki bimari",
+    "needs": [
+     "blood"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_words": "9 saal",
+    "contact_person": "Dr Kapoor",
+    "note": "PRBC chadhana hai"
+   },
+   "fields": {
+    "reason": {
+     "value": "Thalassemia ki bimari",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "needs": {
+     "value": [
+      "blood"
+     ],
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "other_need": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "ambulance_type": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "age_group": {
+     "value": "child",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "contact_person": {
+     "value": "Dr Kapoor",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "note": {
+     "value": "PRBC chadhana hai",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    }
+   },
+   "keywords": {
+    "reason": "unknown",
+    "needs": [
+     "blood",
+     "specialist"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_group": "child",
+    "contact_person": "Dr Kapoor"
+   }
+  },
+  {
+   "id": "B14",
+   "seconds": 6.62,
+   "ai": "ready",
+   "raw": {
+    "reason": "Truck accident",
+    "needs": [
+     "blood",
+     "operation_theatre"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "advanced",
+    "age_words": "40 saal",
+    "contact_person": "unknown",
+    "note": "unknown"
+   },
+   "fields": {
+    "reason": {
+     "value": "Truck accident",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "needs": {
+     "value": [
+      "blood",
+      "operation_theatre"
+     ],
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "other_need": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "ambulance_type": {
+     "value": "advanced",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "age_group": {
+     "value": "adult",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "contact_person": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "note": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    }
+   },
+   "keywords": {
+    "reason": "Truck accident",
+    "needs": [
+     "operation_theatre"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "advanced",
+    "age_group": "adult",
+    "contact_person": "unknown"
+   }
+  },
+  {
+   "id": "B15",
+   "seconds": 6.64,
+   "ai": "ready",
+   "raw": {
+    "reason": "Kamzori aur chakkar",
+    "needs": [
+     "blood"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_words": "56 saal",
+    "contact_person": "unknown",
+    "note": "unknown"
+   },
+   "fields": {
+    "reason": {
+     "value": "Kamzori aur chakkar",
+     "known": true,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "unclear"
+    },
+    "needs": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "other_need": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "medical"
+    },
+    "ambulance_type": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "age_group": {
+     "value": "adult",
+     "known": true,
+     "filled_by": "ai",
+     "check": "sure",
+     "why": null
+    },
+    "contact_person": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    },
+    "note": {
+     "value": "unknown",
+     "known": false,
+     "filled_by": "ai",
+     "check": "please_check",
+     "why": "not_found"
+    }
+   },
+   "keywords": {
+    "reason": "unknown",
+    "needs": [
+     "blood"
+    ],
+    "other_need": "unknown",
+    "ambulance_type": "unknown",
+    "age_group": "adult",
+    "contact_person": "unknown"
+   }
+  }
+ ]
+}
