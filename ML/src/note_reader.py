@@ -66,6 +66,7 @@ EXAMPLES = [
 LETTER = r"[\w\u0900-\u0963]"  # \w alone leaves out the vowel signs of Hindi
 # Blood and what is made from it, in English, Hindi and Hinglish spellings. A test, a report or the pressure is not a need for blood.
 PRODUCT = (r"(?:\bpl[aei]{1,2}te?l[aei]{1,2}t\w*+|\bpla[sz]ma\b|\bf\W?f\W?p\b|\bp\W?r\W?b\W?c(?:'?s)?\b|\bpack(?:ed)?\s+(?:red\s+)?(?:blood\s+)?(?:cells?|rbcs?)\b|"
+           r"\bpcv\b(?=\s+(?:\d+\s+)?(?:units?|bags?|transfus))|(?<=unit )pcv\b|(?<=units )pcv\b|(?<=unit of )pcv\b|(?<=units of )pcv\b|"
            r"प्लेट[िे]?ल[ेै]ट[\w\u0900-\u0963]*+|प्ला(?:ज|\u095b|स)\u093c?्?मा|एफ\W?एफ\W?पी|पी\W?आर\W?बी\W?सी|पैक(?:्ड|्ट|ड|ेड)?\s+(?:रेड\s+)?(?:ब्लड\s+)?(?:सेल|आरबीसी))")
 BLOOD = r"(?:\bblood\b|\bkhoon\b|(?:ख|\u0959)\u093c?ून|ब्लड|रक्त(?!चाप))"
 NOT_BLOOD = (r"(?!(?:\s+|-)(?:(?:ki|ka|ke|की|का|के)\s+)?(?:pressure|sugar|glucose|tests?\b|report|sample|investigation|culture|count|jaa?n?ch|"
@@ -167,9 +168,9 @@ def spelt(low):
         word = found.group()
         if word in NOT_MEANT or word in SPELT:
             return word
-        fold = lambda w: w.replace("oo", "u")  # khoon, khun
-        return next((good for good, wrong in SPELT.items() if word[0] == good[0] and abs(len(word) - len(good)) <= wrong
-                     and (fold(word) == fold(good) or distance(word, good) <= wrong)), word)
+        fold = lambda w: w.replace("oo", "u").replace("ks", "x").replace("j", "g")  # khoon, khun; oxygen, oksijan
+        return next((good for good, wrong in SPELT.items() if word[0] == good[0] and abs(len(fold(word)) - len(good)) <= wrong
+                     and (fold(word) == fold(good) or min(distance(word, good), distance(fold(word), good)) <= wrong)), word)
     return re.sub(r"[a-z]{4,}", right, low)
 
 

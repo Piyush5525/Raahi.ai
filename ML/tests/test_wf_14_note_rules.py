@@ -310,3 +310,11 @@ def test_other_names_for_intensive_care(note, needs, other):
 def test_two_special_units_are_both_kept(raw, note, other):
     found = n.clean(raw, note)
     assert found["needs"] == ["other"] and found["other_need"] == other
+
+
+@pytest.mark.parametrize("note, needs", [
+    ("Need PCV 2 units stat", ["blood"]), ("2 units PCV", ["blood"]), ("1 unit of PCV", ["blood"]), ("PCV transfusion", ["blood"]), ("PCV 28 percent", "unknown"), ("PCV 2 units not needed", "unknown"),
+    ("oksijan chahiye", ["oxygen"]), ("oksigen chahiye", ["oxygen"]), ("oxijan aur ventilater dono chahiye", ["ventilator", "oxygen"]), ("oksijan nahi chahiye", "unknown")])
+def test_packed_cells_and_oxygen_as_it_sounds(note, needs):
+    """Found with made-up notes. PCV with a percentage is a test result, not a need."""
+    assert n.clean({}, note)["needs"] == needs
