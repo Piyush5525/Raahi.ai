@@ -73,7 +73,7 @@ NOT_BLOOD = (r"(?!(?:\s+|-)(?:(?:ki|ka|ke|की|का|के)\s+)?(?:pressure|
 TRANSFUSION = r"\btransfus\w*|ट्रांसफ्यू[जश]\u093c?न|ट्रान्सफ्यू[जश]\u093c?न"
 # words that must be in the note before a need is believed
 SAYS = {
-    "icu_bed": r"\bicu\b|\bi\W?c\W?u\b|intensive|(?<!एन)आ[ईइ]\W?सी\W?यू", "ventilator": r"ventil|\bvent\b|व[ेै](?:ं|न्)ट[िी]",
+    "icu_bed": r"\b[ms]?icu\b|\bi\W?c\W?u\b|intensive|critical care (?:bed|unit)|(?<!एन)आ[ईइ]\W?सी\W?यू", "ventilator": r"ventil|\bvent\b|व[ेै](?:ं|न्)ट[िी]",
     "oxygen": r"oxygen|\bo2\b|[ऑआ]क्स[िी]", "blood": rf"(?:{PRODUCT}|{BLOOD}){NOT_BLOOD}|{TRANSFUSION}",
     "specialist": r"specialist|surgeon|surgery|\w+ologist|\w+iatrician|\w+iatrist|physician|doctor|\bdr\b|विशेषज्ञ|सर्जन|डॉक्टर|डाक्टर",
     "cath_lab": r"\bcath\b|कैथ", "operation_theatre": r"\bot\b|\bo t\b|operat|theatre|surgery|ऑपरेशन|आपरेशन|सर्जरी|थिएटर",
@@ -106,7 +106,7 @@ NET = {
 # what may stand beside a blood product in "other need" without being a need of its own
 BESIDE = (r"\b(?:\d+|units?|bottles?|botal|bags?|of|and|aur|for|the|please|arrange|send|give|needs?|needed|requires?|required|transfusion|chahiye|chadhana|"
           r"hai|hain|ki|ka)\b|यूनिट|बोतल|और|चाहिए|चाहिये|चढ़ाना|चढ़ाने|हैं|है|की|का|\W")
-UNITS = (r"\b(?:nicu|picu|dialysis|(?:burns?|isolation|stroke|trauma) (?:unit|ward|centre|center))\b|एनआईसीयू|पीआईसीयू|डायलिसिस|"
+UNITS = (r"\b(?:nicu|picu|i?ccu|hdu|dialysis|(?:burns?|isolation|stroke|trauma) (?:unit|ward|centre|center))\b|एनआईसीयू|पीआईसीयू|सीसीयू|डायलिसिस|"
          r"(?:बर्न|आइसोलेशन|ट्रॉमा|स्ट्रोक) (?:यूनिट|वार्ड|सेंटर)")
 WORDS = rf"(?:\W+{LETTER}+)"
 WANTED = r"(?:needed|required|necessary|need|chahiye|chahie|chaiye|lagega|lagegi|चाहिए|चाहिये)"
@@ -253,9 +253,12 @@ def clean(raw, text):
     if "other" in needs and re.search(BLOOD + NOT_BLOOD, out["other_need"].lower()) and not re.search(SAYS["blood"], named["blood"]):  # "blood in urine" is no need
         if not any(re.sub(BESIDE, "", part) for part in re.split(r"[,;&/]", out["other_need"].lower()) if not re.search(BLOOD + NOT_BLOOD, part)):
             needs.remove("other")
-    unit = re.search(rf"(?:{UNITS})(?!\s+(?:nahi|nahin|not|नहीं))", low)
-    if "other" not in needs and unit and asked_for("unit", low, {"unit": re.escape(unit.group())}):
-        needs, out["other_need"] = [*needs, "other"], text[unit.start():unit.end()]
+    held = [out["other_need"]] if "other" in needs else []
+    for unit in re.finditer(rf"(?:{UNITS})(?!\s+(?:nahi|nahin|not|नहीं))", low):
+        if unit.group() not in ", ".join(held).lower() and asked_for("unit", low, {"unit": re.escape(unit.group())}):
+            held.append(text[unit.start():unit.end()])
+    if held:
+        needs, out["other_need"] = [n for n in needs if n != "other"] + ["other"], ", ".join(held)[:60]
     if "other" not in needs:
         out["other_need"] = UNKNOWN
     kind = raw.get("ambulance_type")

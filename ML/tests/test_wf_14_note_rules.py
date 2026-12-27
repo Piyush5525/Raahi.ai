@@ -292,3 +292,21 @@ def test_yes_to_one_and_no_to_another_never_loses_the_yes(wanted, other):
                     kept += [note] * (other in needs)
     assert not lost
     assert len(kept) < 0.05 * total  # such as "no need of ventilator and ICU chahiye", which can be read both ways
+
+
+@pytest.mark.parametrize("note, needs, other", [
+    ("Inferior wall MI, needs cath lab and CCU bed", ["cath_lab", "other"], "CCU"), ("CCU chahiye", ["other"], "CCU"), ("ICCU bed required", ["other"], "ICCU"), ("HDU bed needed", ["other"], "HDU"),
+    ("सीसीयू बेड चाहिए", ["other"], "सीसीयू"), ("MICU bed required", ["icu_bed"], "unknown"), ("needs SICU", ["icu_bed"], "unknown"), ("critical care bed needed", ["icu_bed"], "unknown"),
+    ("CCU nahi chahiye", "unknown", "unknown"), ("CCU not needed", "unknown", "unknown"), ("MICU not required", "unknown", "unknown"), ("critical, take care", "unknown", "unknown")])
+def test_other_names_for_intensive_care(note, needs, other):
+    """Found with a made-up note: a CCU bed was lost, by the model and by the words."""
+    found = n.clean({}, note)
+    assert (found["needs"], found["other_need"]) == (needs, other)
+
+
+@pytest.mark.parametrize("raw, note, other", [
+    ({}, "CCU bed and dialysis needed", "CCU, dialysis"), ({"needs": ["other"], "other_need": "dialysis"}, "Needs dialysis and CCU bed", "dialysis, CCU"),
+    ({"needs": ["other"], "other_need": "CCU bed"}, "CCU bed needed. CCU bed urgent", "CCU bed"), ({}, "CCU not needed, dialysis needed", "dialysis"), ({}, "NICU chahiye, NICU", "NICU")])
+def test_two_special_units_are_both_kept(raw, note, other):
+    found = n.clean(raw, note)
+    assert found["needs"] == ["other"] and found["other_need"] == other
