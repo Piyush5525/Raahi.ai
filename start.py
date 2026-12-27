@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-WEB = ROOT / "web"
+WEB, BACKEND = ROOT / "frontend" / "web", ROOT / "backend" / "src"
 
 
 def stale():
@@ -24,7 +24,7 @@ def stale():
 
 def run_apart(command):
     """Run a build step on a console of its own and show what it said."""
-    sys.path.insert(0, str(ROOT / "src"))
+    sys.path.insert(0, str(BACKEND))
     import isolate
 
     with isolate.children():
@@ -41,7 +41,7 @@ def main():
         if not (WEB / "node_modules").exists():
             run_apart([npm, "ci"])
         run_apart([npm, "run", "build"])
-    sys.path.insert(0, str(ROOT / "src"))
+    sys.path.insert(0, str(BACKEND))
     import api_run
 
     print("Loading the pilot map (a few seconds)...", flush=True)

@@ -1,0 +1,5486 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Raahi.ai transfer API",
+  "version": "1.5.1",
+  "description": "SIMULATED demo. See API.md."
+ },
+ "paths": {
+  "/api/login": {
+   "post": {
+    "summary": "Sign in.",
+    "operationId": "login_api_login_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoginIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LoginOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Sign in. Keep the `token` and send it with every other call. It lasts 12 hours.",
+    "parameters": []
+   }
+  },
+  "/api/me": {
+   "get": {
+    "summary": "Who is signed in, and which hospital or ambulance they belong to.",
+    "operationId": "me_api_me_get",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MeOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Who is signed in, and which hospital or ambulance they belong to.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/options": {
+   "get": {
+    "summary": "All choices for the forms and buttons, with English and Hindi labels.",
+    "operationId": "options_api_options_get",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OptionsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "All choices for the forms and buttons, with English and Hindi labels. Load it once after sign in. `sample_referrals` can fill the form in a demo.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/ai": {
+   "get": {
+    "summary": "Is the AI note helper on? `idle` means that it loads the first time it is used.",
+    "operationId": "ai_api_ai_get",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AiStatus"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Is the AI note helper on? `idle` means that it loads the first time it is used.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/referrals/from-note": {
+   "post": {
+    "summary": "Turn a typed note into form fields.",
+    "operationId": "from_note_api_referrals_from_note_post",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NoteIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NoteOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Turn a typed note into form fields. Nothing is saved or sent. **Always look at `ai`:** `ready` gives `fields`; `loading` means try again in 10 seconds (the first load takes about a minute); `off` means fill in the form by hand. Show every filled field as \"Filled by AI\". `\"unknown\"` means that the note does not say: leave that field empty. Staff must choose the priority and the hospital themselves. Each field has `check`: `sure` (the note plainly says so) or `please_check`, with `why`: `medical` (what the patient needs is never `sure`, not even when nothing was found), `not_found` (the AI found nothing: the note may still say it), `not_in_note` (the AI's words are not in the note, so they were left out), `unclear`, or `orders_in_note` (the note seems to give the AI orders). `sure` comes from simple rules and **does not mean correct**: staff check every field. A reading can take 10 seconds or more, so wait at least 45 seconds before giving up.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/referrals/note-readings": {
+   "post": {
+    "summary": "**Use this one for the form.** The same reading, but it answers at once with `ai: \"reading\"` and an `id`, so that staff can fill in the form meanwhile.",
+    "operationId": "start_reading_api_referrals_note_readings_post",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReadingIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NoteReading"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "**Use this one for the form.** The same reading, but it answers at once with `ai: \"reading\"` and an `id`, so that staff can fill in the form meanwhile. `typed` lists the fields that staff have already touched. Then ask once a second with `GET /api/referrals/note-readings/{reading_id}`. With `loading` or `off` there is no `id`: the same meaning as in `from-note`. Nothing is saved or sent.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/referrals/note-readings/{reading_id}": {
+   "get": {
+    "summary": "How far the reading is.",
+    "operationId": "look_at_reading_api_referrals_note_readings__reading_id__get",
+    "parameters": [
+     {
+      "name": "reading_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Reading Id"
+      }
+     },
+     {
+      "name": "typed",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "enum": [
+         "reason",
+         "needs",
+         "other_need",
+         "ambulance_type",
+         "age_group",
+         "contact_person",
+         "note"
+        ],
+        "type": "string"
+       },
+       "maxItems": 20,
+       "default": [],
+       "title": "Typed"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NoteReading"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "How far the reading is. Send every field that staff have touched, each time: `?typed=reason&typed=needs`. `reading`: show \"AI is reading\" and `seconds`. `ready`: `fields` holds only fields that nobody has touched; `not_filled` holds what the AI found for the others. **Never fill in `not_filled`**: show it beside the field, because it may name a ventilator that the person missed. `off`: the AI failed or took too long, go on by hand. One reading stops after 20 seconds (`limit_s`), but it may first wait as long for another user's note; after 45 seconds the answer is always `off`. Kept in memory for 2 minutes, only for the user who started it. When `needs` is typed, `other_need` counts as typed too.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/hospitals/shortlist": {
+   "post": {
+    "summary": "Hospitals that have what is needed come first, then the shortest estimated time.",
+    "operationId": "shortlist_api_hospitals_shortlist_post",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShortlistIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShortlistOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Hospitals that have what is needed come first, then the shortest estimated time. Hospitals that lack something follow, with `missing`. Never choose one for the user. Give `case_id` when choosing again after a decline.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases": {
+   "post": {
+    "summary": "Send the referral.",
+    "operationId": "create_api_cases_post",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReferralIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Send the referral. The hospital and the ambulance service are told at the same moment. The server makes the `patient_code`: show it, so that staff can write it on the patient's file. Make a `request_id` when the form opens (for example `crypto.randomUUID()`), so that a double tap cannot send two. Put the names of AI-filled fields in `ai_filled`.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   },
+   "get": {
+    "summary": "Your cases, newest first.",
+    "operationId": "cases_api_cases_get",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "open",
+          "waiting_for_confirmation",
+          "closed",
+          "closed_unconfirmed",
+          "cancelled"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CasesOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Your cases, newest first. `?status=open`, `closed` or `cancelled`.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}": {
+   "get": {
+    "summary": "One case, with only what your role may see.",
+    "operationId": "case_api_cases__case_id__get",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "One case, with only what your role may see. Fields you may not see are missing. `next_action` says what this user should do now. See the `case_for_*.json` examples.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}/answer": {
+   "post": {
+    "summary": "Accept, accept with limits (needs `limits`) or decline (needs `reason`).",
+    "operationId": "answer_api_cases__case_id__answer_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AnswerIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Accept, accept with limits (needs `limits`) or decline (needs `reason`). After a decline the hospital no longer sees the case.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}/hospital": {
+   "post": {
+    "summary": "Choose another hospital.",
+    "operationId": "change_hospital_api_cases__case_id__hospital_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HospitalIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Choose another hospital. The driver, the ambulance service and both hospitals are told at once. `reason` is needed only if the present hospital has not declined.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}/cancel": {
+   "post": {
+    "summary": "Cancel the transfer, with a reason.",
+    "operationId": "cancel_api_cases__case_id__cancel_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReasonIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Cancel the transfer, with a reason. The ambulance is free again. Also possible after the hospital said that the patient has not arrived, to end that case by hand.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/ambulances": {
+   "get": {
+    "summary": "All ambulances, free or busy.",
+    "operationId": "fleet_api_ambulances_get",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FleetOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "All ambulances, free or busy.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}/ambulances": {
+   "get": {
+    "summary": "Free ambulances for this case: right type first, then nearest.",
+    "operationId": "free_api_cases__case_id__ambulances_get",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FreeOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Free ambulances for this case: right type first, then nearest. `warnings` says what does not fit. Of more than 3 of one type, those farther away have a rougher estimate (`method`: `straight_line`).",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}/assign": {
+   "post": {
+    "summary": "Give the job to an ambulance.",
+    "operationId": "assign_api_cases__case_id__assign_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AssignIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Give the job to an ambulance. To replace one, call it again with another `ambulance_id` and a `reason`: the steps start again for the new driver. **Basic ambulance for an advanced case** (`right_type: false`): allowed, but ask the user to confirm with a short reason and send it as `basic_reason`. Both hospitals are told which equipment is missing.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}/help/seen": {
+   "post": {
+    "summary": "Tell the driver that the call for help was seen.",
+    "operationId": "help_seen_api_cases__case_id__help_seen_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Tell the driver that the call for help was seen.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}/free-ambulance": {
+   "post": {
+    "summary": "The hospital has confirmed the patient, but the driver has not tapped \"Handover done\".",
+    "operationId": "free_ambulance_api_cases__case_id__free_ambulance_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReasonIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "The hospital has confirmed the patient, but the driver has not tapped \"Handover done\". 10 minutes after the hospital's tap (`driver_late_s` in `/api/options`) the ambulance service may free the ambulance, with a short reason. Call the crew first: the server never frees it by itself, because they may still be busy. It closes the case. Who did it and why is saved in `release`. A second tap is safe.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}/steps": {
+   "post": {
+    "summary": "The driver's main button.",
+    "operationId": "step_api_cases__case_id__steps_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StepIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "The driver's main button. Send `next_step` from the case. Order: accepted, started, reached_patient, patient_on_board, on_the_way, reached_hospital, handover_done. A second tap is safe: it gives `\"repeated\": true`. After `handover_done` the trip is over: the ambulance is free, the location track is deleted, and the case is `waiting_for_confirmation` until the hospital taps \"Patient received\".",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}/equipment-check": {
+   "post": {
+    "summary": "What is on board.",
+    "operationId": "equipment_api_cases__case_id__equipment_check_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EquipmentIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "What is on board. Use `equipment_needed` from the case. It only warns: never block the Start button.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}/help": {
+   "post": {
+    "summary": "One tap: \"Need help\".",
+    "operationId": "ask_help_api_cases__case_id__help_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HelpIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "One tap: \"Need help\". Send `{}` or a kind.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}/navigation": {
+   "get": {
+    "summary": "A normal Google Maps link: open it with `window.open(url)`.",
+    "operationId": "navigation_api_cases__case_id__navigation_get",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NavigationOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "A normal Google Maps link: open it with `window.open(url)`. It leads to the patient first, and to the hospital after \"reached_patient\". Ask again after `hospital_changed`.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}/position": {
+   "post": {
+    "summary": "Where the ambulance is.",
+    "operationId": "position_api_cases__case_id__position_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PositionIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PositionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Where the ambulance is. Send it every 3 to 5 seconds between \"accepted\" and \"reached_hospital\". **Always send `age_s`**, the seconds since the phone measured it: `(Date.now() - position.timestamp) / 1000`. Without it an old position would be shown as new. `seq` must rise for the whole trip, also after the page is loaded again: use `position.timestamp`, never a counter that starts at 1. `ignored` in the answer says that this position was not used: `older` than the last one, or a `jump` that no vehicle can make (believed as soon as a second one agrees). Nothing to do then. After a time without a connection send only the newest position.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}/checklist/{item_id}": {
+   "post": {
+    "summary": "Change one item.",
+    "operationId": "checklist_api_cases__case_id__checklist__item_id__post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     },
+     {
+      "name": "item_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Item Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChecklistIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Change one item. `item_id` is the `id` in `checklist`.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}/gate": {
+   "post": {
+    "summary": "Say which gate to use.",
+    "operationId": "gate_api_cases__case_id__gate_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GateIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Say which gate to use. This also marks `entry_gate` as ready.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}/received": {
+   "post": {
+    "summary": "The hospital's tap: \"Patient received\".",
+    "operationId": "received_api_cases__case_id__received_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "The hospital's tap: \"Patient received\". Send no body. It closes the case. It also works a little early, once the driver has tapped \"Reached hospital\"; the location track is deleted at once, and the case closes at the driver's tap (or see `free-ambulance`). After the case closed by itself, it still works: the case stays `closed_unconfirmed`, and `confirmation.state` becomes `confirmed_late`.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}/not-arrived": {
+   "post": {
+    "summary": "The hospital says that the patient is not there, though the driver tapped \"Handover done\".",
+    "operationId": "not_arrived_api_cases__case_id__not_arrived_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NotArrivedIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "The hospital says that the patient is not there, though the driver tapped \"Handover done\". The case stays open (or opens again), and the ambulance service and the sending hospital are alerted at once. It then waits until the hospital taps \"Patient received\" or the sender cancels it. `note` is optional: `{}` is enough.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}/timeline": {
+   "get": {
+    "summary": "Every saved step, the minutes of each part, and the slowest part.",
+    "operationId": "timeline_api_cases__case_id__timeline_get",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TimelineOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Every saved step, the minutes of each part, and the slowest part. `handover` holds both taps: show both times. The patient transfer (`total_minutes`) ends at the first of the two; the wait for the other tap is shown apart, as `hospital_confirms` or `driver_finishes`. Never show \"time saved\": we have no real numbers from before.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}/audit": {
+   "get": {
+    "summary": "Who did what and when.",
+    "operationId": "audit_api_cases__case_id__audit_get",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuditOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Who did what and when. The sending hospital sees everything; others see what their own side did.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/times": {
+   "get": {
+    "summary": "Average minutes over your finished cases.",
+    "operationId": "times_api_times_get",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AveragesOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Average minutes over your finished cases. SIMULATED and real cases are kept apart.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/alerts": {
+   "get": {
+    "summary": "Emergencies for the traffic police.",
+    "operationId": "alerts_api_alerts_get",
+    "parameters": [
+     {
+      "name": "open_only",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": true,
+       "title": "Open Only"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AlertsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Emergencies for the traffic police. `?open_only=false` also gives the finished ones. No patient details.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/alerts/{alert_id}": {
+   "get": {
+    "summary": "One emergency, with the ambulance's position and arrival estimate.",
+    "operationId": "alert_api_alerts__alert_id__get",
+    "parameters": [
+     {
+      "name": "alert_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Alert Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AlertOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "One emergency, with the ambulance's position and arrival estimate.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/alerts/{alert_id}/action": {
+   "post": {
+    "summary": "`acknowledge`; `clearing` (\"we are clearing the way\"); `approve_public`; `pause_public`; `resume_public`; `stop_public`.",
+    "operationId": "alert_action_api_alerts__alert_id__action_post",
+    "parameters": [
+     {
+      "name": "alert_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Alert Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AlertIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AlertOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "`acknowledge`; `clearing` (\"we are clearing the way\"); `approve_public`; `pause_public`; `resume_public`; `stop_public`. **One approval covers the whole trip.** The server then warns one small area ahead of the ambulance's real position and moves the same alert on as it drives. It waits while the ambulance stands still or its direction is unclear, and never warns the same place twice in one trip, so after approving or resuming it can take a while until an area starts. `public_approval.state` is `not_approved`, `approved`, `paused`, `stopped`, or `needs_approval`: the destination changed, so ask again. `public` lists the alerts, the newest last; at most one is `active`, and there may be none for a while. Its `text` is what the phone preview shows and speaks. **Always label it SIMULATED.**",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/events": {
+   "get": {
+    "summary": "Events you missed, oldest first, at most 200: ask again with the last `id` until the list is empty.",
+    "operationId": "events_api_events_get",
+    "parameters": [
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 9007199254740992,
+       "minimum": 0,
+       "default": 0,
+       "title": "After"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EventsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "Events you missed, oldest first, at most 200: ask again with the last `id` until the list is empty. `after` is the last `id` you have. Moves of a public alert (`public_alert_moved`) are deleted when its emergency ends.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/demo/cases/{case_id}/drive": {
+   "post": {
+    "summary": "**Demo only.** Moves a SIMULATED ambulance by itself.",
+    "operationId": "drive_api_demo_cases__case_id__drive_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SimulateIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SimulateOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "**Demo only.** Moves a SIMULATED ambulance by itself. `speed` 1 to 30 times normal. With `auto_steps: true` it also taps the driver's buttons, so the whole journey plays without a driver screen. It stops if the server restarts.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "AiField": {
+    "properties": {
+     "value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "items": {
+         "type": "string",
+         "enum": [
+          "icu_bed",
+          "ventilator",
+          "oxygen",
+          "blood",
+          "specialist",
+          "cath_lab",
+          "operation_theatre",
+          "other"
+         ]
+        },
+        "type": "array"
+       }
+      ],
+      "title": "Value"
+     },
+     "known": {
+      "type": "boolean",
+      "title": "Known"
+     },
+     "filled_by": {
+      "type": "string",
+      "const": "ai",
+      "title": "Filled By"
+     },
+     "check": {
+      "type": "string",
+      "enum": [
+       "sure",
+       "please_check"
+      ],
+      "title": "Check",
+      "description": "sure: the note plainly says so, by simple rules. It does not mean correct: staff still confirm"
+     },
+     "why": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "medical",
+         "not_found",
+         "not_in_note",
+         "unclear",
+         "orders_in_note"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Why",
+      "description": "why it must be checked; null when sure"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "value",
+     "known",
+     "filled_by",
+     "check",
+     "why"
+    ],
+    "title": "AiField"
+   },
+   "AiStatus": {
+    "properties": {
+     "state": {
+      "type": "string",
+      "enum": [
+       "idle",
+       "loading",
+       "ready",
+       "off"
+      ],
+      "title": "State"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "failed",
+         "low_memory"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "state",
+     "reason",
+     "message"
+    ],
+    "title": "AiStatus"
+   },
+   "AlertIn": {
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "acknowledge",
+       "clearing",
+       "approve_public",
+       "pause_public",
+       "resume_public",
+       "stop_public"
+      ],
+      "title": "Action"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "action"
+    ],
+    "title": "AlertIn"
+   },
+   "AlertOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "ambulance": {
+      "type": "string",
+      "title": "Ambulance"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "informed",
+       "acknowledged",
+       "clearing"
+      ],
+      "title": "State"
+     },
+     "route_area": {
+      "$ref": "#/components/schemas/RouteArea"
+     },
+     "informed_at": {
+      "type": "string",
+      "title": "Informed At"
+     },
+     "acknowledged_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Acknowledged At"
+     },
+     "clearing_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Clearing At"
+     },
+     "ended_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ended At"
+     },
+     "public_approval": {
+      "$ref": "#/components/schemas/PublicApproval"
+     },
+     "public": {
+      "items": {
+       "$ref": "#/components/schemas/PublicAlert"
+      },
+      "type": "array",
+      "title": "Public",
+      "description": "the newest last; at most one is active, and its area moves with the ambulance"
+     },
+     "simulated": {
+      "type": "boolean",
+      "title": "Simulated"
+     },
+     "position": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PositionInfo"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "eta": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Estimate"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "ambulance",
+     "state",
+     "route_area",
+     "informed_at",
+     "acknowledged_at",
+     "clearing_at",
+     "ended_at",
+     "public_approval",
+     "public",
+     "simulated",
+     "position",
+     "eta"
+    ],
+    "title": "AlertOut",
+    "description": "What the authority sees: nothing about the patient."
+   },
+   "AlertsOut": {
+    "properties": {
+     "alerts": {
+      "items": {
+       "$ref": "#/components/schemas/AlertOut"
+      },
+      "type": "array",
+      "title": "Alerts"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "alerts"
+    ],
+    "title": "AlertsOut"
+   },
+   "AnswerIn": {
+    "properties": {
+     "answer": {
+      "type": "string",
+      "enum": [
+       "accepted",
+       "accepted_with_limits",
+       "declined"
+      ],
+      "title": "Answer"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason",
+      "description": "Do not type the patient's name, phone number or address."
+     },
+     "limits": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Limits",
+      "description": "Do not type the patient's name, phone number or address."
+     },
+     "cannot_provide": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "icu_bed",
+        "ventilator",
+        "oxygen",
+        "blood",
+        "specialist",
+        "cath_lab",
+        "operation_theatre",
+        "other"
+       ]
+      },
+      "type": "array",
+      "title": "Cannot Provide",
+      "default": []
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "answer"
+    ],
+    "title": "AnswerIn"
+   },
+   "Area": {
+    "properties": {
+     "lat": {
+      "type": "number",
+      "title": "Lat"
+     },
+     "lon": {
+      "type": "number",
+      "title": "Lon"
+     },
+     "radius_m": {
+      "type": "integer",
+      "title": "Radius M"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "lat",
+     "lon",
+     "radius_m"
+    ],
+    "title": "Area"
+   },
+   "AssignIn": {
+    "properties": {
+     "ambulance_id": {
+      "type": "string",
+      "maxLength": 32,
+      "title": "Ambulance Id"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason",
+      "description": "needed only to replace an ambulance. Do not type the patient's name, phone number or address."
+     },
+     "basic_reason": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Basic Reason",
+      "description": "needed only to give a basic ambulance to a case that asked for an advanced one. Do not type the patient's name, phone number or address."
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "ambulance_id"
+    ],
+    "title": "AssignIn"
+   },
+   "AuditOut": {
+    "properties": {
+     "entries": {
+      "items": {
+       "$ref": "#/components/schemas/AuditRow"
+      },
+      "type": "array",
+      "title": "Entries"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "entries"
+    ],
+    "title": "AuditOut"
+   },
+   "AuditRow": {
+    "properties": {
+     "at": {
+      "type": "string",
+      "title": "At"
+     },
+     "actor": {
+      "type": "string",
+      "title": "Actor"
+     },
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "action": {
+      "type": "string",
+      "title": "Action"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "at",
+     "actor",
+     "role",
+     "action",
+     "reason"
+    ],
+    "title": "AuditRow"
+   },
+   "Averages": {
+    "properties": {
+     "cases": {
+      "type": "integer",
+      "title": "Cases"
+     },
+     "average_minutes": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object",
+      "title": "Average Minutes"
+     },
+     "slowest": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Slowest"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "cases",
+     "average_minutes",
+     "slowest"
+    ],
+    "title": "Averages"
+   },
+   "AveragesOut": {
+    "properties": {
+     "simulated": {
+      "$ref": "#/components/schemas/Averages"
+     },
+     "real": {
+      "$ref": "#/components/schemas/Averages"
+     },
+     "time_saved": {
+      "type": "null",
+      "title": "Time Saved"
+     },
+     "time_saved_note": {
+      "type": "string",
+      "title": "Time Saved Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "simulated",
+     "real",
+     "time_saved",
+     "time_saved_note"
+    ],
+    "title": "AveragesOut"
+   },
+   "BasicForAdvanced": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     },
+     "missing_equipment": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "stretcher",
+        "oxygen",
+        "ventilator",
+        "monitor",
+        "blood_box"
+       ]
+      },
+      "type": "array",
+      "title": "Missing Equipment"
+     },
+     "confirmed_by": {
+      "type": "string",
+      "title": "Confirmed By"
+     },
+     "at": {
+      "type": "string",
+      "title": "At"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "reason",
+     "missing_equipment",
+     "confirmed_by",
+     "at"
+    ],
+    "title": "BasicForAdvanced"
+   },
+   "CaseAmbulance": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "basic",
+       "advanced"
+      ],
+      "title": "Type"
+     },
+     "driver_name": {
+      "type": "string",
+      "title": "Driver Name"
+     },
+     "equipment": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "stretcher",
+        "oxygen",
+        "ventilator",
+        "monitor",
+        "blood_box"
+       ]
+      },
+      "type": "array",
+      "title": "Equipment"
+     },
+     "assigned_at": {
+      "type": "string",
+      "title": "Assigned At"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "type",
+     "driver_name",
+     "equipment",
+     "assigned_at"
+    ],
+    "title": "CaseAmbulance"
+   },
+   "CaseOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "open",
+       "waiting_for_confirmation",
+       "closed",
+       "closed_unconfirmed",
+       "cancelled"
+      ],
+      "title": "Status"
+     },
+     "hospital_answer": {
+      "$ref": "#/components/schemas/HospitalAnswer"
+     },
+     "patient_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Patient Code"
+     },
+     "simulated": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Simulated"
+     },
+     "created_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created At"
+     },
+     "updated_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Updated At"
+     },
+     "closed_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Closed At"
+     },
+     "cancel_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancel Reason"
+     },
+     "priority": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "critical",
+         "urgent",
+         "stable"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Priority"
+     },
+     "needs": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "enum": [
+          "icu_bed",
+          "ventilator",
+          "oxygen",
+          "blood",
+          "specialist",
+          "cath_lab",
+          "operation_theatre",
+          "other"
+         ]
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Needs"
+     },
+     "other_need": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Other Need"
+     },
+     "ambulance_type": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "basic",
+         "advanced"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ambulance Type"
+     },
+     "sending_hospital": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Hospital"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "receiving_hospital": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Hospital"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "referral": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Referral"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "hospitals only"
+     },
+     "declined": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/DeclinedBy"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Declined",
+      "description": "sending hospital and ambulance service only"
+     },
+     "ambulance": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CaseAmbulance"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "driver_step": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "accepted",
+         "started",
+         "reached_patient",
+         "patient_on_board",
+         "on_the_way",
+         "reached_hospital",
+         "handover_done"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Driver Step"
+     },
+     "next_step": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "accepted",
+         "started",
+         "reached_patient",
+         "patient_on_board",
+         "on_the_way",
+         "reached_hospital",
+         "handover_done"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Step",
+      "description": "driver only"
+     },
+     "next_action": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Action",
+      "description": "the one thing this user should do now"
+     },
+     "equipment_needed": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/Option"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Equipment Needed",
+      "description": "driver only"
+     },
+     "equipment_check": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EquipmentCheck"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "help": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/HelpCall"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "confirmation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Confirmation"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "basic_for_advanced": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/BasicForAdvanced"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "not for the driver"
+     },
+     "release": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Release"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null unless the driver is late with \"Handover done\""
+     },
+     "checklist": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/CheckItem"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Checklist"
+     },
+     "readiness": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Readiness"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "position": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PositionInfo"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "eta": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Estimate"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "warnings": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Warnings",
+      "description": "only in the reply to assign"
+     },
+     "repeated": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Repeated",
+      "description": "only in the reply to a step: it had been done already"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "status",
+     "hospital_answer"
+    ],
+    "title": "CaseOut",
+    "description": "Fields a role may not see are left out, not null."
+   },
+   "CasesOut": {
+    "properties": {
+     "cases": {
+      "items": {
+       "$ref": "#/components/schemas/CaseOut"
+      },
+      "type": "array",
+      "title": "Cases"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "cases"
+    ],
+    "title": "CasesOut"
+   },
+   "CheckItem": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "label": {
+      "$ref": "#/components/schemas/Text"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "not_started",
+       "arranging",
+       "ready"
+      ],
+      "title": "Status"
+     },
+     "who": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Who"
+     },
+     "updated_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Updated At"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "label",
+     "status",
+     "who",
+     "updated_at"
+    ],
+    "title": "CheckItem"
+   },
+   "ChecklistIn": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "not_started",
+       "arranging",
+       "ready"
+      ],
+      "title": "Status"
+     },
+     "who": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 80,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Who",
+      "description": "hospital staff or team. Do not type the patient's name, phone number or address."
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "status"
+    ],
+    "title": "ChecklistIn"
+   },
+   "Confirmation": {
+    "properties": {
+     "state": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "waiting",
+         "confirmed",
+         "confirmed_late",
+         "not_confirmed",
+         "not_arrived"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "State",
+      "description": "null before the driver's tap"
+     },
+     "driver_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Driver At",
+      "description": "Handover done"
+     },
+     "hospital_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hospital At",
+      "description": "Patient received"
+     },
+     "reminders": {
+      "type": "integer",
+      "title": "Reminders"
+     },
+     "reminded_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reminded At"
+     },
+     "not_arrived_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Not Arrived At"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "state",
+     "driver_at",
+     "hospital_at",
+     "reminders",
+     "reminded_at",
+     "not_arrived_at",
+     "note"
+    ],
+    "title": "Confirmation",
+    "description": "The two taps of a handover."
+   },
+   "DeclinedBy": {
+    "properties": {
+     "hospital": {
+      "$ref": "#/components/schemas/Hospital"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     },
+     "at": {
+      "type": "string",
+      "title": "At"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "hospital",
+     "reason",
+     "at"
+    ],
+    "title": "DeclinedBy"
+   },
+   "Direction": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "title": "Key"
+     },
+     "text": {
+      "$ref": "#/components/schemas/Text"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "key",
+     "text"
+    ],
+    "title": "Direction"
+   },
+   "EquipmentCheck": {
+    "properties": {
+     "items": {
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "type": "object",
+      "title": "Items"
+     },
+     "missing": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Missing"
+     },
+     "at": {
+      "type": "string",
+      "title": "At"
+     },
+     "blocks": {
+      "type": "boolean",
+      "const": false,
+      "title": "Blocks"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "items",
+     "missing",
+     "at",
+     "blocks"
+    ],
+    "title": "EquipmentCheck"
+   },
+   "EquipmentIn": {
+    "properties": {
+     "items": {
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "propertyNames": {
+       "enum": [
+        "stretcher",
+        "oxygen",
+        "ventilator",
+        "monitor",
+        "blood_box"
+       ]
+      },
+      "type": "object",
+      "title": "Items"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "items"
+    ],
+    "title": "EquipmentIn"
+   },
+   "Estimate": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "minutes": {
+      "type": "number",
+      "title": "Minutes"
+     },
+     "minutes_low": {
+      "type": "number",
+      "title": "Minutes Low"
+     },
+     "minutes_high": {
+      "type": "number",
+      "title": "Minutes High"
+     },
+     "distance_m": {
+      "type": "integer",
+      "title": "Distance M"
+     },
+     "arrive_at": {
+      "type": "string",
+      "title": "Arrive At"
+     },
+     "calculated_at": {
+      "type": "string",
+      "title": "Calculated At"
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "road_map",
+       "straight_line"
+      ],
+      "title": "Method"
+     },
+     "how": {
+      "type": "string",
+      "title": "How"
+     },
+     "speed_sources": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object",
+      "title": "Speed Sources"
+     },
+     "live_bus_age_min": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Live Bus Age Min"
+     },
+     "bus_data_until": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bus Data Until"
+     },
+     "bus_data_age_h": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bus Data Age H"
+     },
+     "to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "pickup",
+         "receiving_hospital"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "To"
+     },
+     "live_position": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Live Position",
+      "description": "only for a case or emergency. false: worked out from an old position, or from none. Say so"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "label",
+     "minutes",
+     "minutes_low",
+     "minutes_high",
+     "distance_m",
+     "arrive_at",
+     "calculated_at",
+     "method",
+     "how",
+     "speed_sources",
+     "live_bus_age_min",
+     "bus_data_until",
+     "bus_data_age_h"
+    ],
+    "title": "Estimate"
+   },
+   "EventsOut": {
+    "properties": {
+     "events": {
+      "items": {
+       "$ref": "#/components/schemas/LiveEvent"
+      },
+      "type": "array",
+      "title": "Events"
+     },
+     "last_id": {
+      "type": "integer",
+      "title": "Last Id"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "events",
+     "last_id"
+    ],
+    "title": "EventsOut"
+   },
+   "FleetAmbulance": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "basic",
+       "advanced"
+      ],
+      "title": "Type"
+     },
+     "equipment": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "stretcher",
+        "oxygen",
+        "ventilator",
+        "monitor",
+        "blood_box"
+       ]
+      },
+      "type": "array",
+      "title": "Equipment"
+     },
+     "driver_name": {
+      "type": "string",
+      "title": "Driver Name"
+     },
+     "lat": {
+      "type": "number",
+      "title": "Lat"
+     },
+     "lon": {
+      "type": "number",
+      "title": "Lon"
+     },
+     "free": {
+      "type": "boolean",
+      "title": "Free"
+     },
+     "case_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Case Id"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "type",
+     "equipment",
+     "driver_name",
+     "lat",
+     "lon",
+     "free",
+     "case_id"
+    ],
+    "title": "FleetAmbulance"
+   },
+   "FleetOut": {
+    "properties": {
+     "ambulances": {
+      "items": {
+       "$ref": "#/components/schemas/FleetAmbulance"
+      },
+      "type": "array",
+      "title": "Ambulances"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "ambulances"
+    ],
+    "title": "FleetOut"
+   },
+   "FreeAmbulance": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "basic",
+       "advanced"
+      ],
+      "title": "Type"
+     },
+     "equipment": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "stretcher",
+        "oxygen",
+        "ventilator",
+        "monitor",
+        "blood_box"
+       ]
+      },
+      "type": "array",
+      "title": "Equipment"
+     },
+     "driver_name": {
+      "type": "string",
+      "title": "Driver Name"
+     },
+     "lat": {
+      "type": "number",
+      "title": "Lat"
+     },
+     "lon": {
+      "type": "number",
+      "title": "Lon"
+     },
+     "free": {
+      "type": "boolean",
+      "title": "Free"
+     },
+     "case_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Case Id"
+     },
+     "right_type": {
+      "type": "boolean",
+      "title": "Right Type"
+     },
+     "missing_equipment": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "stretcher",
+        "oxygen",
+        "ventilator",
+        "monitor",
+        "blood_box"
+       ]
+      },
+      "type": "array",
+      "title": "Missing Equipment"
+     },
+     "warnings": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Warnings"
+     },
+     "estimate": {
+      "$ref": "#/components/schemas/Estimate"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "type",
+     "equipment",
+     "driver_name",
+     "lat",
+     "lon",
+     "free",
+     "case_id",
+     "right_type",
+     "missing_equipment",
+     "warnings",
+     "estimate"
+    ],
+    "title": "FreeAmbulance"
+   },
+   "FreeOut": {
+    "properties": {
+     "ambulances": {
+      "items": {
+       "$ref": "#/components/schemas/FreeAmbulance"
+      },
+      "type": "array",
+      "title": "Ambulances"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "ambulances"
+    ],
+    "title": "FreeOut"
+   },
+   "GateIn": {
+    "properties": {
+     "gate": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Gate",
+      "description": "Do not type the patient's name, phone number or address."
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "gate"
+    ],
+    "title": "GateIn"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "HandoverTimes": {
+    "properties": {
+     "driver_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Driver At"
+     },
+     "hospital_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hospital At"
+     },
+     "state": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "State"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "driver_at",
+     "hospital_at",
+     "state"
+    ],
+    "title": "HandoverTimes"
+   },
+   "HelpCall": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "at": {
+      "type": "string",
+      "title": "At"
+     },
+     "seen_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seen At"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "kind",
+     "at",
+     "seen_at"
+    ],
+    "title": "HelpCall"
+   },
+   "HelpIn": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "breakdown",
+       "medical",
+       "blocked",
+       "other"
+      ],
+      "title": "Kind",
+      "default": "other"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "HelpIn"
+   },
+   "Hospital": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "lat": {
+      "type": "number",
+      "title": "Lat"
+     },
+     "lon": {
+      "type": "number",
+      "title": "Lon"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "lat",
+     "lon"
+    ],
+    "title": "Hospital"
+   },
+   "HospitalAnswer": {
+    "properties": {
+     "state": {
+      "type": "string",
+      "enum": [
+       "waiting",
+       "accepted",
+       "accepted_with_limits",
+       "declined"
+      ],
+      "title": "State"
+     },
+     "asked_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Asked At"
+     },
+     "answered_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Answered At"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "limits": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Limits"
+     },
+     "cannot_provide": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "icu_bed",
+        "ventilator",
+        "oxygen",
+        "blood",
+        "specialist",
+        "cath_lab",
+        "operation_theatre",
+        "other"
+       ]
+      },
+      "type": "array",
+      "title": "Cannot Provide",
+      "default": []
+     },
+     "reminders": {
+      "type": "integer",
+      "title": "Reminders",
+      "default": 0
+     },
+     "reminded_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reminded At"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "state"
+    ],
+    "title": "HospitalAnswer"
+   },
+   "HospitalIn": {
+    "properties": {
+     "receiving_hospital": {
+      "type": "string",
+      "maxLength": 64,
+      "title": "Receiving Hospital"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason",
+      "description": "Do not type the patient's name, phone number or address."
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "receiving_hospital"
+    ],
+    "title": "HospitalIn"
+   },
+   "LiveEvent": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "type": {
+      "type": "string",
+      "title": "Type"
+     },
+     "at": {
+      "type": "string",
+      "title": "At"
+     },
+     "urgent": {
+      "type": "boolean",
+      "title": "Urgent"
+     },
+     "text": {
+      "$ref": "#/components/schemas/Text"
+     },
+     "data": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Data"
+     },
+     "simulated": {
+      "type": "boolean",
+      "title": "Simulated"
+     },
+     "case_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Case Id"
+     },
+     "missed": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Missed",
+      "description": "only live, and only true: it happened while you were not connected"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "type",
+     "at",
+     "urgent",
+     "text",
+     "data",
+     "simulated"
+    ],
+    "title": "LiveEvent"
+   },
+   "LoginIn": {
+    "properties": {
+     "username": {
+      "type": "string",
+      "maxLength": 64,
+      "title": "Username"
+     },
+     "password": {
+      "type": "string",
+      "maxLength": 128,
+      "title": "Password"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "username",
+     "password"
+    ],
+    "title": "LoginIn"
+   },
+   "LoginOut": {
+    "properties": {
+     "token": {
+      "type": "string",
+      "title": "Token"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "sending_hospital",
+       "ambulance_service",
+       "driver",
+       "receiving_hospital",
+       "authority",
+       "operator"
+      ],
+      "title": "Role"
+     },
+     "username": {
+      "type": "string",
+      "title": "Username"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "token",
+     "role",
+     "username"
+    ],
+    "title": "LoginOut"
+   },
+   "MeOut": {
+    "properties": {
+     "username": {
+      "type": "string",
+      "title": "Username"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "sending_hospital",
+       "ambulance_service",
+       "driver",
+       "receiving_hospital",
+       "authority",
+       "operator"
+      ],
+      "title": "Role"
+     },
+     "hospital": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Hospital"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "ambulance": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ambulance"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "username",
+     "role",
+     "hospital",
+     "ambulance"
+    ],
+    "title": "MeOut"
+   },
+   "NavigationOut": {
+    "properties": {
+     "to": {
+      "type": "string",
+      "enum": [
+       "pickup",
+       "receiving_hospital"
+      ],
+      "title": "To"
+     },
+     "hospital": {
+      "$ref": "#/components/schemas/Hospital"
+     },
+     "entry_gate": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entry Gate"
+     },
+     "google_maps_url": {
+      "type": "string",
+      "title": "Google Maps Url"
+     },
+     "hospital_has_accepted": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hospital Has Accepted"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "to",
+     "hospital",
+     "entry_gate",
+     "google_maps_url",
+     "hospital_has_accepted"
+    ],
+    "title": "NavigationOut"
+   },
+   "NotArrivedIn": {
+    "properties": {
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note",
+      "description": "Do not type the patient's name, phone number or address."
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "NotArrivedIn"
+   },
+   "NoteIn": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "maxLength": 2000,
+      "title": "Text",
+      "description": "Do not type the patient's name, phone number or address."
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "NoteIn"
+   },
+   "NoteOut": {
+    "properties": {
+     "ai": {
+      "type": "string",
+      "enum": [
+       "ready",
+       "loading",
+       "off"
+      ],
+      "title": "Ai"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     },
+     "fields": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "$ref": "#/components/schemas/AiField"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fields"
+     },
+     "staff_must_choose": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Staff Must Choose"
+     },
+     "staff_must_confirm": {
+      "type": "boolean",
+      "title": "Staff Must Confirm"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "ai",
+     "message",
+     "fields",
+     "staff_must_choose",
+     "staff_must_confirm",
+     "model"
+    ],
+    "title": "NoteOut"
+   },
+   "NoteReading": {
+    "properties": {
+     "id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id",
+      "description": "ask with this; null when the AI is not there"
+     },
+     "ai": {
+      "type": "string",
+      "enum": [
+       "reading",
+       "ready",
+       "loading",
+       "off"
+      ],
+      "title": "Ai"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     },
+     "seconds": {
+      "type": "number",
+      "title": "Seconds",
+      "description": "since the reading began"
+     },
+     "limit_s": {
+      "type": "integer",
+      "title": "Limit S"
+     },
+     "fields": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "$ref": "#/components/schemas/AiField"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fields",
+      "description": "only fields that no person has touched"
+     },
+     "not_filled": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/AiField"
+      },
+      "type": "object",
+      "title": "Not Filled",
+      "description": "what the AI found for fields that a person has touched. Show it beside them, never fill it in"
+     },
+     "staff_must_choose": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Staff Must Choose"
+     },
+     "staff_must_confirm": {
+      "type": "boolean",
+      "title": "Staff Must Confirm"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "ai",
+     "message",
+     "seconds",
+     "limit_s",
+     "fields",
+     "not_filled",
+     "staff_must_choose",
+     "staff_must_confirm",
+     "model"
+    ],
+    "title": "NoteReading"
+   },
+   "Option": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "label": {
+      "$ref": "#/components/schemas/Text"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "label"
+    ],
+    "title": "Option"
+   },
+   "OptionsOut": {
+    "properties": {
+     "priorities": {
+      "items": {
+       "$ref": "#/components/schemas/Option"
+      },
+      "type": "array",
+      "title": "Priorities"
+     },
+     "needs": {
+      "items": {
+       "$ref": "#/components/schemas/Option"
+      },
+      "type": "array",
+      "title": "Needs"
+     },
+     "age_groups": {
+      "items": {
+       "$ref": "#/components/schemas/Option"
+      },
+      "type": "array",
+      "title": "Age Groups"
+     },
+     "ambulance_types": {
+      "items": {
+       "$ref": "#/components/schemas/Option"
+      },
+      "type": "array",
+      "title": "Ambulance Types"
+     },
+     "equipment": {
+      "items": {
+       "$ref": "#/components/schemas/Option"
+      },
+      "type": "array",
+      "title": "Equipment"
+     },
+     "help_kinds": {
+      "items": {
+       "$ref": "#/components/schemas/Option"
+      },
+      "type": "array",
+      "title": "Help Kinds"
+     },
+     "checklist_states": {
+      "items": {
+       "$ref": "#/components/schemas/Option"
+      },
+      "type": "array",
+      "title": "Checklist States"
+     },
+     "driver_steps": {
+      "items": {
+       "$ref": "#/components/schemas/Option"
+      },
+      "type": "array",
+      "title": "Driver Steps"
+     },
+     "city": {
+      "$ref": "#/components/schemas/Text"
+     },
+     "hospital_answer_s": {
+      "type": "integer",
+      "title": "Hospital Answer S"
+     },
+     "demo_mode": {
+      "type": "boolean",
+      "title": "Demo Mode"
+     },
+     "sample_referrals": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Sample Referrals"
+     },
+     "text_help": {
+      "items": {
+       "$ref": "#/components/schemas/TextHelp"
+      },
+      "type": "array",
+      "title": "Text Help",
+      "description": "show it beside every field that a person types in"
+     },
+     "confirm_remind_s": {
+      "type": "integer",
+      "title": "Confirm Remind S"
+     },
+     "confirm_close_s": {
+      "type": "integer",
+      "title": "Confirm Close S"
+     },
+     "driver_remind_s": {
+      "type": "integer",
+      "title": "Driver Remind S"
+     },
+     "driver_late_s": {
+      "type": "integer",
+      "title": "Driver Late S"
+     },
+     "hindi_checked": {
+      "type": "boolean",
+      "title": "Hindi Checked"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "priorities",
+     "needs",
+     "age_groups",
+     "ambulance_types",
+     "equipment",
+     "help_kinds",
+     "checklist_states",
+     "driver_steps",
+     "city",
+     "hospital_answer_s",
+     "demo_mode",
+     "sample_referrals",
+     "text_help",
+     "confirm_remind_s",
+     "confirm_close_s",
+     "driver_remind_s",
+     "driver_late_s",
+     "hindi_checked"
+    ],
+    "title": "OptionsOut"
+   },
+   "PositionIn": {
+    "properties": {
+     "lat": {
+      "type": "number",
+      "maximum": 90.0,
+      "minimum": -90.0,
+      "title": "Lat"
+     },
+     "lon": {
+      "type": "number",
+      "maximum": 180.0,
+      "minimum": -180.0,
+      "title": "Lon"
+     },
+     "seq": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 9007199254740992.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seq",
+      "description": "rising number, for example Date.now(); older ones are ignored"
+     },
+     "age_s": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 604800.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Age S",
+      "description": "seconds since the phone measured it: (Date.now() - position.timestamp) / 1000. Left out: just now"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "lat",
+     "lon"
+    ],
+    "title": "PositionIn"
+   },
+   "PositionInfo": {
+    "properties": {
+     "lat": {
+      "type": "number",
+      "title": "Lat"
+     },
+     "lon": {
+      "type": "number",
+      "title": "Lon"
+     },
+     "at": {
+      "type": "string",
+      "title": "At"
+     },
+     "age_s": {
+      "type": "integer",
+      "title": "Age S"
+     },
+     "stale": {
+      "type": "boolean",
+      "title": "Stale"
+     },
+     "simulated": {
+      "type": "boolean",
+      "title": "Simulated"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "lat",
+     "lon",
+     "at",
+     "age_s",
+     "stale",
+     "simulated"
+    ],
+    "title": "PositionInfo"
+   },
+   "PositionOut": {
+    "properties": {
+     "case_id": {
+      "type": "string",
+      "title": "Case Id"
+     },
+     "position": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PositionInfo"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "eta": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Estimate"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "ignored": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "older",
+         "jump"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ignored",
+      "description": "why the position just sent was not used: older than the last one, or a jump no vehicle can make"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "case_id",
+     "position",
+     "eta"
+    ],
+    "title": "PositionOut"
+   },
+   "PublicAlert": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "active",
+       "ended"
+      ],
+      "title": "State"
+     },
+     "simulated": {
+      "type": "boolean",
+      "title": "Simulated"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "road": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Road"
+     },
+     "area": {
+      "$ref": "#/components/schemas/Area"
+     },
+     "text": {
+      "$ref": "#/components/schemas/Text"
+     },
+     "approved_by": {
+      "type": "string",
+      "title": "Approved By"
+     },
+     "started_at": {
+      "type": "string",
+      "title": "Started At"
+     },
+     "moved_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Moved At",
+      "description": "when the area last moved on"
+     },
+     "moves": {
+      "type": "integer",
+      "title": "Moves",
+      "description": "how often this alert has moved on with the ambulance",
+      "default": 0
+     },
+     "ended_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ended At"
+     },
+     "end_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "End Reason"
+     },
+     "sent": {
+      "$ref": "#/components/schemas/Sent"
+     },
+     "nearest_m": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nearest M"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "state",
+     "simulated",
+     "label",
+     "road",
+     "area",
+     "text",
+     "approved_by",
+     "started_at",
+     "ended_at",
+     "end_reason",
+     "sent"
+    ],
+    "title": "PublicAlert"
+   },
+   "PublicApproval": {
+    "properties": {
+     "state": {
+      "type": "string",
+      "enum": [
+       "not_approved",
+       "approved",
+       "paused",
+       "stopped",
+       "needs_approval"
+      ],
+      "title": "State"
+     },
+     "approved_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Approved At"
+     },
+     "approved_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Approved By"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "state",
+     "approved_at",
+     "approved_by"
+    ],
+    "title": "PublicApproval"
+   },
+   "Readiness": {
+    "properties": {
+     "ready": {
+      "type": "boolean",
+      "title": "Ready"
+     },
+     "missing": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Missing"
+     },
+     "missing_text": {
+      "items": {
+       "$ref": "#/components/schemas/Text"
+      },
+      "type": "array",
+      "title": "Missing Text"
+     },
+     "entry_gate": {
+      "type": "string",
+      "title": "Entry Gate"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "ready",
+     "missing",
+     "missing_text",
+     "entry_gate"
+    ],
+    "title": "Readiness"
+   },
+   "ReadingIn": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "maxLength": 2000,
+      "title": "Text",
+      "description": "Do not type the patient's name, phone number or address."
+     },
+     "typed": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "reason",
+        "needs",
+        "other_need",
+        "ambulance_type",
+        "age_group",
+        "contact_person",
+        "note"
+       ]
+      },
+      "type": "array",
+      "maxItems": 20,
+      "title": "Typed",
+      "description": "fields that a person has already touched, also if they emptied them",
+      "default": []
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "ReadingIn"
+   },
+   "ReasonIn": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Reason",
+      "description": "Do not type the patient's name, phone number or address."
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "title": "ReasonIn"
+   },
+   "Referral": {
+    "properties": {
+     "priority": {
+      "type": "string",
+      "enum": [
+       "critical",
+       "urgent",
+       "stable"
+      ],
+      "title": "Priority"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     },
+     "needs": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "icu_bed",
+        "ventilator",
+        "oxygen",
+        "blood",
+        "specialist",
+        "cath_lab",
+        "operation_theatre",
+        "other"
+       ]
+      },
+      "type": "array",
+      "title": "Needs"
+     },
+     "other_need": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Other Need"
+     },
+     "age_group": {
+      "type": "string",
+      "enum": [
+       "newborn",
+       "child",
+       "teen",
+       "adult",
+       "senior",
+       "unknown"
+      ],
+      "title": "Age Group"
+     },
+     "ambulance_type": {
+      "type": "string",
+      "enum": [
+       "basic",
+       "advanced"
+      ],
+      "title": "Ambulance Type"
+     },
+     "contact_person": {
+      "type": "string",
+      "title": "Contact Person"
+     },
+     "note": {
+      "type": "string",
+      "title": "Note"
+     },
+     "ai_filled": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Ai Filled"
+     },
+     "confirmed_by": {
+      "type": "string",
+      "title": "Confirmed By"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "priority",
+     "reason",
+     "needs",
+     "other_need",
+     "age_group",
+     "ambulance_type",
+     "contact_person",
+     "note",
+     "ai_filled",
+     "confirmed_by"
+    ],
+    "title": "Referral"
+   },
+   "ReferralIn": {
+    "properties": {
+     "priority": {
+      "type": "string",
+      "enum": [
+       "critical",
+       "urgent",
+       "stable"
+      ],
+      "title": "Priority"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Reason",
+      "description": "Do not type the patient's name, phone number or address."
+     },
+     "needs": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "icu_bed",
+        "ventilator",
+        "oxygen",
+        "blood",
+        "specialist",
+        "cath_lab",
+        "operation_theatre",
+        "other"
+       ]
+      },
+      "type": "array",
+      "maxItems": 8,
+      "title": "Needs"
+     },
+     "other_need": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 80,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Other Need",
+      "description": "Do not type the patient's name, phone number or address."
+     },
+     "age_group": {
+      "type": "string",
+      "enum": [
+       "newborn",
+       "child",
+       "teen",
+       "adult",
+       "senior",
+       "unknown"
+      ],
+      "title": "Age Group"
+     },
+     "ambulance_type": {
+      "type": "string",
+      "enum": [
+       "basic",
+       "advanced"
+      ],
+      "title": "Ambulance Type"
+     },
+     "receiving_hospital": {
+      "type": "string",
+      "maxLength": 64,
+      "title": "Receiving Hospital"
+     },
+     "contact_person": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Contact Person",
+      "description": "hospital staff or desk. Do not type the patient's name, phone number or address."
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 600
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note",
+      "description": "Do not type the patient's name, phone number or address."
+     },
+     "ai_filled": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "reason",
+        "needs",
+        "other_need",
+        "ambulance_type",
+        "age_group",
+        "contact_person",
+        "note"
+       ]
+      },
+      "type": "array",
+      "title": "Ai Filled",
+      "default": []
+     },
+     "staff_confirmed": {
+      "type": "boolean",
+      "title": "Staff Confirmed",
+      "description": "true once a member of staff has checked the form"
+     },
+     "request_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64,
+        "minLength": 8
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Request Id",
+      "description": "made by the screen; the same one never makes two cases"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "priority",
+     "reason",
+     "needs",
+     "age_group",
+     "ambulance_type",
+     "receiving_hospital",
+     "contact_person",
+     "staff_confirmed"
+    ],
+    "title": "ReferralIn"
+   },
+   "Release": {
+    "properties": {
+     "driver_reminded_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Driver Reminded At"
+     },
+     "service_told_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service Told At",
+      "description": "from now on the ambulance service may free the ambulance"
+     },
+     "freed_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Freed At"
+     },
+     "freed_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Freed By",
+      "description": "ambulance service and sending hospital only"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason",
+      "description": "ambulance service and sending hospital only"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "driver_reminded_at",
+     "service_told_at",
+     "freed_at"
+    ],
+    "title": "Release",
+    "description": "The hospital has confirmed the patient, but the driver has not tapped \"Handover done\"."
+   },
+   "RouteArea": {
+    "properties": {
+     "roads": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Roads"
+     },
+     "direction": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Direction"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "note": {
+      "type": "string",
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "roads",
+     "direction",
+     "note"
+    ],
+    "title": "RouteArea"
+   },
+   "Sent": {
+    "properties": {
+     "channel": {
+      "type": "string",
+      "title": "Channel"
+     },
+     "simulated": {
+      "type": "boolean",
+      "title": "Simulated"
+     },
+     "people_reached": {
+      "type": "integer",
+      "title": "People Reached"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "channel",
+     "simulated",
+     "people_reached"
+    ],
+    "title": "Sent"
+   },
+   "ShortlistHospital": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "lat": {
+      "type": "number",
+      "title": "Lat"
+     },
+     "lon": {
+      "type": "number",
+      "title": "Lon"
+     },
+     "matches": {
+      "type": "boolean",
+      "title": "Matches"
+     },
+     "missing": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "icu_bed",
+        "ventilator",
+        "oxygen",
+        "blood",
+        "specialist",
+        "cath_lab",
+        "operation_theatre",
+        "other"
+       ]
+      },
+      "type": "array",
+      "title": "Missing"
+     },
+     "missing_text": {
+      "items": {
+       "$ref": "#/components/schemas/Text"
+      },
+      "type": "array",
+      "title": "Missing Text"
+     },
+     "ask_hospital": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Ask Hospital"
+     },
+     "status": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Status"
+     },
+     "status_note": {
+      "type": "string",
+      "title": "Status Note"
+     },
+     "estimate": {
+      "$ref": "#/components/schemas/Estimate"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "lat",
+     "lon",
+     "matches",
+     "missing",
+     "missing_text",
+     "ask_hospital",
+     "status",
+     "status_note",
+     "estimate"
+    ],
+    "title": "ShortlistHospital"
+   },
+   "ShortlistIn": {
+    "properties": {
+     "needs": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "icu_bed",
+        "ventilator",
+        "oxygen",
+        "blood",
+        "specialist",
+        "cath_lab",
+        "operation_theatre",
+        "other"
+       ]
+      },
+      "type": "array",
+      "maxItems": 8,
+      "title": "Needs"
+     },
+     "case_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Case Id",
+      "description": "leaves out hospitals that declined this case"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "needs"
+    ],
+    "title": "ShortlistIn"
+   },
+   "ShortlistOut": {
+    "properties": {
+     "hospitals": {
+      "items": {
+       "$ref": "#/components/schemas/ShortlistHospital"
+      },
+      "type": "array",
+      "title": "Hospitals"
+     },
+     "how": {
+      "type": "string",
+      "title": "How"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "hospitals",
+     "how"
+    ],
+    "title": "ShortlistOut"
+   },
+   "SimulateIn": {
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "start",
+       "stop"
+      ],
+      "title": "Action"
+     },
+     "speed": {
+      "type": "number",
+      "maximum": 30.0,
+      "minimum": 1.0,
+      "title": "Speed",
+      "default": 8
+     },
+     "auto_steps": {
+      "type": "boolean",
+      "title": "Auto Steps",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "action"
+    ],
+    "title": "SimulateIn"
+   },
+   "SimulateOut": {
+    "properties": {
+     "case_id": {
+      "type": "string",
+      "title": "Case Id"
+     },
+     "running": {
+      "type": "boolean",
+      "title": "Running"
+     },
+     "speed": {
+      "type": "number",
+      "title": "Speed"
+     },
+     "auto_steps": {
+      "type": "boolean",
+      "title": "Auto Steps"
+     },
+     "simulated": {
+      "type": "boolean",
+      "title": "Simulated"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "case_id",
+     "running",
+     "speed",
+     "auto_steps",
+     "simulated"
+    ],
+    "title": "SimulateOut"
+   },
+   "StepIn": {
+    "properties": {
+     "step": {
+      "type": "string",
+      "enum": [
+       "accepted",
+       "started",
+       "reached_patient",
+       "patient_on_board",
+       "on_the_way",
+       "reached_hospital",
+       "handover_done"
+      ],
+      "title": "Step"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "step"
+    ],
+    "title": "StepIn"
+   },
+   "Text": {
+    "properties": {
+     "en": {
+      "type": "string",
+      "title": "En"
+     },
+     "hi": {
+      "type": "string",
+      "title": "Hi"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "en",
+     "hi"
+    ],
+    "title": "Text"
+   },
+   "TextHelp": {
+    "properties": {
+     "form": {
+      "type": "string",
+      "title": "Form"
+     },
+     "field": {
+      "type": "string",
+      "title": "Field"
+     },
+     "text": {
+      "$ref": "#/components/schemas/Text"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "form",
+     "field",
+     "text"
+    ],
+    "title": "TextHelp"
+   },
+   "TimelineOut": {
+    "properties": {
+     "case_id": {
+      "type": "string",
+      "title": "Case Id"
+     },
+     "patient_code": {
+      "type": "string",
+      "title": "Patient Code"
+     },
+     "simulated": {
+      "type": "boolean",
+      "title": "Simulated"
+     },
+     "steps": {
+      "items": {
+       "$ref": "#/components/schemas/TimelineStep"
+      },
+      "type": "array",
+      "title": "Steps"
+     },
+     "minutes": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object",
+      "title": "Minutes"
+     },
+     "total_minutes": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total Minutes"
+     },
+     "slowest": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Slowest"
+     },
+     "handover": {
+      "$ref": "#/components/schemas/HandoverTimes"
+     },
+     "note": {
+      "type": "string",
+      "title": "Note"
+     },
+     "time_saved": {
+      "type": "null",
+      "title": "Time Saved"
+     },
+     "time_saved_note": {
+      "type": "string",
+      "title": "Time Saved Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "case_id",
+     "patient_code",
+     "simulated",
+     "steps",
+     "minutes",
+     "total_minutes",
+     "slowest",
+     "handover",
+     "note",
+     "time_saved",
+     "time_saved_note"
+    ],
+    "title": "TimelineOut"
+   },
+   "TimelineStep": {
+    "properties": {
+     "step": {
+      "type": "string",
+      "title": "Step"
+     },
+     "at": {
+      "type": "string",
+      "title": "At"
+     },
+     "attempt": {
+      "type": "integer",
+      "title": "Attempt"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "step",
+     "at",
+     "attempt"
+    ],
+    "title": "TimelineStep"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   }
+  },
+  "securitySchemes": {
+   "token": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  }
+ }
+}

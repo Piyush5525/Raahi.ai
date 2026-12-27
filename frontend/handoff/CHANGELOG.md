@@ -1,0 +1,127 @@
+# Changes to the API
+
+No endpoint, event or field is renamed or removed without a line here. New ones are listed too.
+
+## 1.5.1 (28 December 2026)
+
+Folders were moved. No endpoint, event or field changed.
+
+- These pages are now in `frontend/handoff` (before: docs, frontend_handoff). The backend is in `backend`, the settings file is `backend\.env`.
+- Start it with `.\.venv\Scripts\python.exe backend\src\api_run.py`. If you take the new copy, move your own `.env` into `backend` and make the road map again (SETUP.md).
+
+## 1.5.0 (27 December 2026)
+
+No endpoint, event or field was renamed or removed. Screens made for 1.4.x keep working.
+
+**New: staff fill in the form while the AI reads**
+
+- `POST /api/referrals/note-readings` answers at once with `ai: "reading"` and an `id`. `GET /api/referrals/note-readings/{reading_id}` tells how far it is.
+- Send the fields that staff have touched as `typed`. The AI's values for them are never in `fields`, but apart, in `not_filled`: show them, never fill them in.
+- `POST /api/referrals/from-note` stays as it was. Use the new way for the form, because a reading takes about 10 seconds.
+- How to do it on the screen: "While the AI reads" in SCREENS.md.
+
+**Changed**
+
+- Platelets, plasma, FFP, PRBC, packed cells and blood units in a note are now `blood` in `needs`, not `other`. Blood pressure, blood test, blood sugar and blood report are not.
+
+## 1.4.1 (27 December 2026)
+
+No endpoint, event or field changed. **No new copy is needed.**
+
+- `POST /api/referrals/from-note`: a ventilator, oxygen, ICU bed, blood, OT, cath lab or special unit that the note names is now filled in even if
+  the AI missed it. So `needs` can hold one too many: make it easy to take one away. It is always `please_check`.
+- `reason` is `please_check` more often.
+
+## 1.4.0 (27 December 2026)
+
+No endpoint or field was renamed or removed. Screens made for 1.3.0 keep working.
+
+**New: the driver forgets "Handover done"**
+
+- The hospital has confirmed, but the driver has not tapped: after 5 minutes the driver gets `driver_handover_reminder`, after 10
+  minutes the ambulance service gets `ambulance_still_busy`, and its `next_action` becomes `free_ambulance`.
+- Endpoint `POST /api/cases/{case_id}/free-ambulance` with `{"reason": "..."}`, ambulance service only. The ambulance is never freed by itself.
+- Event `ambulance_freed`. Case field `release` (null in most cases): when the driver was reminded, when the service was told,
+  when it was freed; `freed_by` and `reason` only for the ambulance service and the sending hospital.
+- Such a case is `closed`, but `confirmation.driver_at` stays null. Show "not tapped" there.
+- `/api/options`: `driver_remind_s`, `driver_late_s`.
+
+**New: which AI fields to look at**
+
+- Every field in the answer of `POST /api/referrals/from-note` has `check` (`sure` or `please_check`) and `why`. `needs` and
+  `other_need` are always `please_check`. `sure` does not mean correct: all fields still need a person.
+
+**Changed**
+
+- When the hospital confirms before the driver taps, the patient transfer ends at the hospital's tap: `handover` and `total_minutes`
+  stop there, and the wait for the driver is `minutes.driver_finishes`. The location track is deleted at that tap.
+- `cancel` gives 409 once the hospital has confirmed the patient. Hide the Cancel button then (`confirmation.hospital_at`).
+- `next_action` of the receiving hospital is null once it has confirmed.
+
+## 1.3.0 (27 December 2026)
+
+After full backend testing. No endpoint or field was renamed or removed.
+
+**Changed: check these if you started with 1.2.0**
+
+- Position: **send `age_s`** (seconds since the phone measured it). Without it the server must believe that the position is new.
+  `seq` is now remembered when the server restarts: use `position.timestamp`, never a counter that starts at 1 again.
+- Live: events that happened while you were not connected have `missed: true`. Show them, with one sound at most for all together.
+- Live: the message `position` is repeated once a minute while the last position is old, with its age.
+- The server closes a live connection with code 1011 after an error of its own. Connect again.
+- Wrong fields (422): each entry has only `type`, `loc` and `msg`. `input` and `ctx` are gone, because they repeated what was typed.
+- `sample_referrals` in `/api/options` is empty for everybody except the sending hospital.
+- `reached_hospital` gives 409 while the hospital has declined and no new one is chosen. `next_action` is `wait_for_hospital` then.
+- `emergency_started` no longer says that there is a critical patient, only "emergency" and the direction.
+- `public_alert_moved` events are deleted when the emergency ends, because together they tell the route.
+- The same answer or equipment check sent twice makes no second event.
+- After a change of hospital, only the new one hears `basic_ambulance_assigned`.
+
+**New**
+
+- Position answer: `ignored` = `older`, `jump` or null. `eta.live_position`: false when the estimate does not come from a live position.
+- `closed_unconfirmed` never comes without at least one reminder before it, also if the server was off.
+
+## 1.2.0 (27 December 2026)
+
+No endpoint or field was renamed or removed.
+
+**Changed: check these if you started with 1.1.0**
+
+- A public alert no longer ends and starts again every few hundred metres. One alert follows the ambulance's real position:
+  its `area`, `road` and `text` change while its `id` stays the same. Listen to the new event `public_alert_moved` and
+  move the circle; do not play the sound again.
+- After `approve_public` or `resume_public` no area starts until the ambulance drives, its direction is clear and the road
+  ahead has not been warned yet in this trip. Show "approved, waiting" when there is no `active` alert.
+- `end_reason` has new texts. Show it as it is; do not compare it in code.
+- Login: after 20 wrong passwords from one device within a minute, 429 for everybody on it. 5 for one user name, as before.
+
+**New**
+
+- Event `public_alert_moved`. Fields `moved_at` and `moves` on a public alert.
+- `backend/src/api_run.py --same-wifi`: a phone in the same Wi-Fi can reach the backend. Off unless you ask for it. How to test GPS on a phone: [SETUP.md](SETUP.md#on-a-real-phone).
+
+## 1.1.0 (27 December 2026)
+
+**Changed: check these if you started with 1.0.0**
+
+- `handover_done` no longer closes the case. The case becomes `waiting_for_confirmation`; the hospital closes it with
+  `POST /api/cases/{case_id}/received`. `case_closed` now comes after both taps.
+- `status` of a case has two new values: `waiting_for_confirmation` and `closed_unconfirmed`. `?status=open` gives neither.
+- `POST .../assign` refuses a basic ambulance for an advanced case (422, `detail.needs_field`) until `basic_reason` is sent.
+- `approve_public` covers the whole trip and may come before the ambulance leaves. Areas start and end by themselves, so
+  `public_alert_started` and `public_alert_ended` come several times. The answer to `approve_public` may have an empty `public`.
+
+**New**
+
+- Endpoints: `POST /api/cases/{case_id}/received`, `POST /api/cases/{case_id}/not-arrived`.
+- Alert actions: `pause_public`, `resume_public`. Field `public_approval` on an alert.
+- Case fields: `confirmation`, `basic_for_advanced`. `next_action` values: `confirm_received`, `check_not_arrived`.
+- Timeline: `handover` with both times, and the part `hospital_confirms` (never counted as the slowest, nor in the total).
+- `/api/options`: `text_help`, `confirm_remind_s`, `confirm_close_s`.
+- Events: `handover_reminder`, `patient_received`, `patient_not_arrived`, `case_closed_unconfirmed`,
+  `basic_ambulance_assigned`, `public_alerts_changed`, `public_approval_needed`.
+
+## 1.0.0 (27 December 2026)
+
+First version. All endpoints in [API.md](API.md) and all events in [EVENTS.md](EVENTS.md).

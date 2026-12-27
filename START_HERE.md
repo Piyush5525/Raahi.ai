@@ -3,11 +3,11 @@
 **New: patient transfers (backend only, no screens yet).** To see one whole SIMULATED transfer run by itself, about a minute:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\run_workflow.py
+.\.venv\Scripts\python.exe backend\scripts\run_workflow.py
 ```
 
-To run the backend for the new screens, use `src\api_run.py`. The person building the screens starts with
-[docs/frontend_handoff/README.md](docs/frontend_handoff/README.md). Everything below is about the **old** routing demo.
+To run the backend for the new screens, use `backend\src\api_run.py`. The person building the screens starts with
+[frontend/handoff/README.md](frontend/handoff/README.md). Everything below is about the **old** routing demo.
 
 This is a practice system. The ambulance is **SIMULATED**. Times are guesses, not tested on real ambulances.
 Do not use it for a real patient.
@@ -32,7 +32,7 @@ To stop it, press **Ctrl+C** in that window.
 
 ## 3. Passwords
 
-They are in the file named `.env` in this folder. Open it in Notepad.
+They are in the file named `.env` in the folder `backend`. Open it in Notepad.
 
 - Driver: the line `RAAHI_DEMO_PASSWORD_DRIVER=`
 - Operator: the line `RAAHI_DEMO_PASSWORD_OPERATOR=`
@@ -56,7 +56,7 @@ On the **operator** screen:
 3. Press **Closed**. Choose the road, then the direction. Type a reason and press the red button.
 4. Look at the driver screen. It takes another way and says so.
 
-The full 3 minute show is in [docs/demo_script.md](docs/demo_script.md).
+The full 3 minute show is in [other/docs/demo_script.md](other/docs/demo_script.md).
 
 ## If something is wrong
 

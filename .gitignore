@@ -1,30 +1,36 @@
+# this computer only
 .venv/
-data/
-models/
-*.pt
+.env
 __pycache__/
 .pytest_cache/
 
-# Annotated media is large and can be regenerated
-results/detect/
-results/annotated/
+# recordings, databases, datasets, models: large or private
+/data/
+/backend/data/
+/ML/data/*/
+/ML/models/
+*.pt
+
+# made again by the build
+/frontend/web/node_modules/
+/frontend/web/dist/
+/frontend/web/dist-test/
+
+# annotated media is large and can be made again
 runs/
-results/videos/
-results/clip_previews/
-results/tracks/
-results/crossings/
-results/rejoins/
-results/lost_crossings/
-results/missed/
-results/truck_check/
-results/*_partial.*
-results/access/*.mp4
-results/zone_previews/
-results/accident_previews/
-.env
-results/operator_view_demo.html
-results/eta/previews/
-web/node_modules/
-web/dist/
-web/dist-test/
-!ml/data/
+/ML/results/detect/
+/ML/results/annotated/
+/ML/results/videos/
+/ML/results/clip_previews/
+/ML/results/tracks/
+/ML/results/crossings/
+/ML/results/rejoins/
+/ML/results/lost_crossings/
+/ML/results/missed/
+/ML/results/truck_check/
+/ML/results/*_partial.*
+/ML/results/access/*.mp4
+/ML/results/zone_previews/
+/ML/results/accident_previews/
+/backend/results/operator_view_demo.html
+/backend/results/eta/previews/
