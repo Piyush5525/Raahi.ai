@@ -53,7 +53,7 @@ def test_half_a_reason_is_not_sure():
 def test_new_notes_are_not_copies_of_the_checked_ones_and_say_that_nobody_checked_them():
     words = lambda t: set(re.findall(r"[^\s.,।]+", t.lower()))
     seen = [json.loads(line)["text"] for line in (DATA / "referral_notes.jsonl").read_text(encoding="utf-8").splitlines()]
-    for name, many in (("practice", 40), ("final", 20)):
+    for name, many in (("practice", 40), ("final", 20), ("blood", 15)):
         rows = [json.loads(line) for line in (DATA / f"{name}_notes.jsonl").read_text(encoding="utf-8").splitlines()]
         assert len(rows) == many and {r["checked_by"] for r in rows} == {"not checked by a person"}
         for r in rows:
@@ -61,3 +61,37 @@ def test_new_notes_are_not_copies_of_the_checked_ones_and_say_that_nobody_checke
                 a, b = words(r["text"]), words(old)
                 assert len(a & b) / len(a | b) < 0.6, (r["text"], old)
         seen += [r["text"] for r in rows]
+
+
+BLOOD = ["Platelets needed", "arrange platelet", "Plasma required", "4 units FFP", "F.F.P. chahiye", "PRBC 2 units", "PRBCs to be given", "packed cells required", "packed red cells",
+         "2 blood units", "3 units of blood", "Needs blood", "Needs ICU and blood", "platelets chahiye", "platlets kam hain, chadhana hai", "pletlets chahiye", "plazma chahiye",
+         "packed cell lagega", "2 unit blood lagega", "khoon chahiye", "khoon ki 2 botal", "khoon ki zaroorat hai", "blood chadhana hai", "प्लेटलेट्स चाहिए", "प्लाज्मा चाहिए", "प्लाज़्मा चढ़ाना है",
+         "एफएफपी चाहिए", "पीआरबीसी चाहिए", "पैक्ड सेल चाहिए", "ब्लड चाहिए", "दो यूनिट ब्लड", "ब्लड यूनिट चाहिए", "खून की दो यूनिट चाहिए", "ख़ून चाहिए", "रक्त चाहिए",
+         "Blood pressure low, blood needed", "Blood test done. Platelets required", "ब्लड प्रेशर कम है, ब्लड चाहिए", "platelets not available here, please arrange"]
+NO_BLOOD = ["Blood pressure 90/60", "blood test done", "Blood tests needed", "blood sugar 320", "blood report attached", "Needs blood test", "needs blood pressure check", "blood ki report saath hai",
+            "blood ka test karwana hai", "khoon ki jaanch ho gayi", "khoon ka test", "platelet count 90,000", "plasma glucose 210", "ब्लड प्रेशर कम है", "ब्लड शुगर ज़्यादा है", "ब्लड टेस्ट चाहिए",
+            "ब्लड रिपोर्ट साथ है", "खून की जाँच चाहिए", "खून की जांच हुई", "खून की रिपोर्ट चाहिए", "रक्तचाप कम है", "रक्त शर्करा ज़्यादा", "Platelets not needed", "no platelets needed",
+            "Blood ki zaroorat nahi", "प्लेटलेट्स नहीं चाहिए", "plasma nahi chahiye", "BP low"]
+
+
+@pytest.mark.parametrize("note", BLOOD)
+def test_blood_words_are_blood_with_or_without_the_model(note):
+    for raw in ({}, {"needs": ["blood"]}):
+        found = n.clean(raw, note)
+        assert found["needs"] == ["blood"] or "icu_bed" in found["needs"] and "blood" in found["needs"]
+        assert n.marks(raw, found, note)["needs"] == ("please_check", "medical")
+
+
+@pytest.mark.parametrize("note", NO_BLOOD)
+def test_what_only_sounds_like_blood_is_not_filled_in_even_if_the_model_says_so(note):
+    for raw in ({}, {"needs": ["blood"]}):
+        assert n.clean(raw, note)["needs"] == "unknown"
+
+
+@pytest.mark.parametrize("note, other, needs, left", [
+    ("Please arrange platelets", "platelets", ["blood"], "unknown"), ("4 units of plasma chahiye", "4 units of plasma", ["blood"], "unknown"),
+    ("Platelets and dialysis needed", "Platelets and dialysis", ["blood", "other"], "Platelets and dialysis"), ("CT scan and FFP", "CT scan", ["blood", "other"], "CT scan"),
+    ("Blood test needed", "Blood test", ["other"], "Blood test")])
+def test_platelets_are_blood_and_not_another_need(note, other, needs, left):
+    found = n.clean({"needs": ["other"], "other_need": other}, note)
+    assert (found["needs"], found["other_need"]) == (needs, left)
