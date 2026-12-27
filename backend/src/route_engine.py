@@ -6,6 +6,7 @@ route exists, that is what is said. Times are estimates from bus speeds and assu
 for ambulances.
 """
 import heapq
+import itertools
 import math
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -229,6 +230,8 @@ class Engine:
         self.believed = frozenset()  # unconfirmed reports whose delay counts in this search
         self.slow = set()  # edges clearly slower than normal now
         self.roundabouts = set()  # edges that are part of a roundabout
+        self._timed = [], {}  # (one Speed per edge, seconds per usable edge at those speeds): working all out again is half the time of a route
+        self._calm = None, None  # (normal speeds, node -> [(next node, seconds)]) for `looking`
         self.set_gates(())
 
     # ---- delays -------------------------------------------------------------
@@ -255,20 +258,26 @@ class Engine:
             yield
             return
         net, length = self.router.net, lambda i: self.router.net.edges[i].length
+        if self._calm[0] != self.normal:  # quick when nothing changed: the same objects
+            ways = {}
+            for i, e in enumerate(net.edges):
+                ways.setdefault(e.u, []).append((e.v, e.length / (self.normal[i].kmh / 3.6)))
+            self._calm = list(self.normal), ways
+        ways, count = self._calm[1], itertools.count()
         plain = lambda i: length(i) / (self.normal[i].kmh / 3.6)
         start, already = origin, 0.0
         if on is not None:
             start, already = net.edges[on[0]].v, plain(on[0]) * max(length(on[0]) - on[1], 0.0) / length(on[0])
-        best, queue = {start: already}, [(already, str(start), start)]
+        best, queue = {start: already}, [(already, 0, start)]
         while queue:
             d, _, node = heapq.heappop(queue)
             if d > best[node]:
                 continue
-            for i in net.out.get(node, ()):
-                new = d + plain(i)
-                if new < best.get(net.edges[i].v, math.inf):
-                    best[net.edges[i].v] = new
-                    heapq.heappush(queue, (new, str(net.edges[i].v), net.edges[i].v))
+            for there, seconds in ways.get(node, ()):
+                new = d + seconds
+                if new < best.get(there, math.inf):
+                    best[there] = new
+                    heapq.heappush(queue, (new, next(count), there))
         self.reach = {i: best[e.u] for i, e in enumerate(net.edges) if e.u in best}
         if on is not None:
             self.reach[on[0]] = 0.0
@@ -377,11 +386,21 @@ class Engine:
     def costs(self, state=None):
         """Seconds per usable edge under the current road status. Verified closures are simply absent."""
         state = self.board.state() if state is None else state
-        out = {}
-        for i in range(len(self.router.net.edges)):
-            status = state.get(i, (CLEAR,))[0]
-            if status != CLOSED and i not in self.router.unusable:
-                out[i] = self.edge_seconds(i, self.factor(i, status))
+        speeds, unusable, (known, seconds) = self.router.speeds, self.router.unusable, self._timed
+        if known != speeds:  # quick when nothing changed: the same objects. Else only the roads with another speed
+            fresh = len(known) != len(speeds)
+            for i, speed in enumerate(speeds):
+                if i not in unusable and (fresh or speed is not known[i]):
+                    seconds[i] = self.router.net.edges[i].length / (speed.kmh / 3.6)
+            self._timed = list(speeds), seconds
+        out = dict(seconds)
+        for i in {*state, *(self.live if self.reach is not None else ())}:  # closed, partly blocked, or live and perhaps far off
+            if i in out:
+                status = state.get(i, (CLEAR,))[0]
+                if status == CLOSED:
+                    del out[i]
+                else:
+                    out[i] = self.edge_seconds(i, self.factor(i, status))
         for d in self.delays.values():
             for i in d["edges"]:
                 if i in out:
@@ -416,8 +435,7 @@ class Engine:
         state = self.board.state()
         barred, avoid = self._closed_gates([n for n in (origin, goal) if n is not None])
         offset = on[1] if on else 0.0
-        costs = {i: c for i, c in self.costs(state).items()
-                 if not any(g.gate_id in barred for g in self.gates_on.get(i, ()))}
+        costs = self._without(self.costs(state), barred)
         starts = self._starts(origin, on, costs, state, barred)
         found = self.router.search(starts, goal, costs, use_heuristic) if starts else None
         if found is None:
@@ -430,7 +448,7 @@ class Engine:
             if not passes & shun or shun == tried:
                 continue
             tried = shun
-            free = {i: c for i, c in costs.items() if not any(g.gate_id in shun for g in self.gates_on.get(i, ()))}
+            free = self._without(costs, shun)
             free_starts = self._starts(origin, on, free, state, barred)
             other = self.router.search(free_starts, goal, free, use_heuristic) if free_starts else None
             if other and not shun & set(self.gates_ahead(other[1], offset)) \
@@ -441,6 +459,11 @@ class Engine:
         if alternatives:
             plan.alternatives = self._alternatives(starts, goal, costs, state, plan)
         return plan
+
+    def _without(self, costs, gates):
+        """The same without the roads that pass one of these gates."""
+        shut = {i for i, on in self.gates_on.items() if any(g.gate_id in gates for g in on)}
+        return {i: c for i, c in costs.items() if i not in shut}
 
     def _locked_in_the_way(self, goal, origin, on, state, barred):
         """The locked gates a route would have to pass, as few as possible; none if locks are not what stops it."""

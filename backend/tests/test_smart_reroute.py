@@ -3,6 +3,7 @@
 Expected results written before the code. The road A-B is 3000 m, B-C 500 m; every road is 36 km/h (10 m/s).
 """
 import math
+import random
 import sys
 from pathlib import Path
 
@@ -76,3 +77,23 @@ def test_a_closed_road_is_never_weighed():
     now = engine({"persist_s": 600, "near_s": 60})
     with now.looking(origin="A"):
         assert 1 not in now.costs({1: ("closed", None, "")})
+
+
+def test_the_quick_costs_are_always_the_costs_worked_out_road_by_road():
+    """The engine keeps the seconds of every road between two routes. They must never be old ones."""
+    rnd, now = random.Random(3), engine({"persist_s": 600, "near_s": 60})
+    speeds = [NORMAL, JAM, Speed(20, 15, 30, "a recent bus", 60)]
+    for turn in range(300):
+        if turn % 3 == 0:
+            now.router.speeds = [rnd.choice(speeds), rnd.choice(speeds)]  # a new list, as every bus refresh gives
+        elif turn % 3 == 1:
+            now.router.speeds[rnd.randrange(2)] = rnd.choice(speeds)  # and changed in place
+        now.normal = [rnd.choice(speeds[::2]), NORMAL]
+        now.live = {i for i in (0, 1) if rnd.random() < 0.5}
+        state = {i: (rnd.choice(["closed", "partial", "clear"]), None, "") for i in (0, 1) if rnd.random() < 0.4}
+        with now.looking(origin="A"):
+            assert now.reach[1] == pytest.approx(3000 / (now.normal[0].kmh / 3.6))
+            slow = {i: now.edge_seconds(i, now.factor(i, state.get(i, ("clear",))[0])) for i in (0, 1)
+                    if state.get(i, ("clear",))[0] != "closed"}
+            assert now.costs(state) == slow
+        assert now.costs({}) == {i: now.edge_seconds(i) for i in (0, 1)}
