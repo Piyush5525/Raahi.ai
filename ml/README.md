@@ -1,0 +1,19 @@
+# ML
+
+| part | where | state |
+|---|---|---|
+| Note to form | `src/note_reader.py`, one shared model in `src/report_reader.py` | works; accuracy **not measured** |
+| Arrival time | `src/arrival.py`, using the old routing engine | works; **not validated for ambulances** |
+| Hospital shortlist | `src/arrival.py` | plain rules, not AI |
+| Step delay prediction | [STEP_DELAY_PLAN.md](STEP_DELAY_PLAN.md) | not trained, no data |
+
+`data/referral_notes.jsonl`: 30 fictional notes (10 English, 10 Hindi, 10 Hinglish) with the answers a person would
+expect, for later testing. `checks` names the trap in a note, if any. Rules for the expected answers:
+
+- `reason`, `contact_person` and `other_need` are copied from the note. "unknown" means that the note does not say.
+- `needs` holds only what the note asks for, or the patient already has running (such as oxygen).
+- Priority and hospital have no expected answer: the AI must never give them.
+
+The notes and answers were written by the same AI assistant that wrote the reader. A person who knows referral notes
+should check them, the Hindi above all, before any accuracy is reported.
+Seven of these notes were tried while building, to see that it runs. That is not a test result.

@@ -1,5 +1,13 @@
 # Raahi.ai
 
+**The plan has changed (27 December 2026).** Raahi.ai now cuts the time of the whole patient transfer, from the referral at one
+hospital to the handover at the next. Google Maps does the navigation. The new backend is in `src/workflow*.py`; its rules are in
+`config/workflow.yaml`, the city in `config/pilot.yaml`, the fictional demo data in `config/demo_transfer.yaml`.
+Screens: [docs/frontend_handoff](docs/frontend_handoff/README.md). ML: [ml/README.md](ml/README.md). Try it with
+`scripts\run_workflow.py`. Full testing has not been done yet.
+
+The rest of this file describes the earlier routing demo, whose engine now only estimates arrival times.
+
 Traffic-aware ambulance routing for Delhi: a local demo for the 5 km around AIIMS. A SIMULATED ambulance follows a
 route, a report arrives, an operator verifies a closure, and the ambulance is rerouted on screen and by voice.
 **ETAs are estimates, not validated for ambulances.** Not for real use: see [known limits](docs/limits.md).

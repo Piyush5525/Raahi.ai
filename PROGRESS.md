@@ -263,3 +263,17 @@ End check (24 Dec, 21:20):
 - [x] 8 No TomTom key name in tracked code or docs.
 - [x] Unit 443; browser 47 + 11 + 33, three rounds, all passed. Demo script followed from a fresh start.
 - [ ] Open: the accident browser test fails when run alone (also on 310d610). Needs a decision before changing it.
+
+# Ambulance workflow: backend and ML (branch `ambulance-workflow`, from `master-build`)
+
+Resume from here. Screens are built by somebody else: do not touch `web/`.
+
+| part | status |
+|---|---|
+| Backend: referral to handover, live events, SIMULATED alerts, times, audit | works in `scripts/run_workflow.py` |
+| Note to form, arrival estimate, shortlist | work; accuracy not measured |
+| Step delay prediction | not trained, plan in `ml/STEP_DELAY_PLAN.md` |
+| Handoff in `docs/frontend_handoff/` | written; API.md, EVENTS.md, types and openapi.json come from `scripts/make_handoff.py` |
+| Full testing | **NOT DONE**: no unit tests for the new code, Hindi not checked by a person |
+
+After changing `src/workflow_api.py` or the events: `run_workflow.py --save-examples`, `make_handoff.py`, and a line in CHANGELOG.md.

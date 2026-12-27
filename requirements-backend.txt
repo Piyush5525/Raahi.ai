@@ -1,0 +1,15 @@
+# Only what the backend needs, without the AI model and the camera systems. Python 3.12.
+# With these the AI note helper answers "AI is off". For the AI: requirements.txt and the model (see README.md).
+fastapi==0.168.4
+uvicorn[standard]==0.58.0
+httpx==0.29.0
+numpy==2.5.5
+pandas==3.1.2
+pyarrow==27.0.0
+shapely==2.2.0
+networkx==3.7
+osmnx==2.2.0
+matplotlib==3.11.2
+PyYAML==6.0.5
+requests==2.34.2
+gtfs-realtime-bindings==3.0.0

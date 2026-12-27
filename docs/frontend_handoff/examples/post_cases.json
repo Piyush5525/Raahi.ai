@@ -1,0 +1,134 @@
+{
+ "id": "_Fp5L6E9SUM7",
+ "status": "open",
+ "hospital_answer": {
+  "state": "waiting",
+  "asked_at": "2026-12-27T08:24:17.210497+00:00",
+  "answered_at": null,
+  "reason": null,
+  "limits": null,
+  "cannot_provide": [],
+  "reminders": 0,
+  "reminded_at": null
+ },
+ "patient_code": "P-2ZPPR",
+ "simulated": true,
+ "created_at": "2026-12-27T08:24:17.210497+00:00",
+ "updated_at": "2026-12-27T08:24:17.210497+00:00",
+ "closed_at": null,
+ "cancel_reason": null,
+ "priority": "critical",
+ "needs": [
+  "icu_bed",
+  "cath_lab",
+  "oxygen"
+ ],
+ "other_need": null,
+ "ambulance_type": "advanced",
+ "sending_hospital": {
+  "id": "demo-north",
+  "name": "Demo North Clinic (fictional)",
+  "lat": 28.5995,
+  "lon": 77.219
+ },
+ "receiving_hospital": {
+  "id": "demo-south",
+  "name": "Demo South Hospital (fictional)",
+  "lat": 28.5355,
+  "lon": 77.209
+ },
+ "referral": {
+  "priority": "critical",
+  "reason": "Heart attack, needs angiography",
+  "needs": [
+   "icu_bed",
+   "cath_lab",
+   "oxygen"
+  ],
+  "other_need": null,
+  "age_group": "senior",
+  "ambulance_type": "advanced",
+  "contact_person": "Duty doctor, casualty desk",
+  "note": "On oxygen, 4 litres",
+  "ai_filled": [],
+  "confirmed_by": "sender"
+ },
+ "declined": [],
+ "ambulance": null,
+ "driver_step": null,
+ "next_action": null,
+ "equipment_check": null,
+ "help": null,
+ "checklist": [
+  {
+   "id": "icu_bed",
+   "label": {
+    "en": "ICU bed",
+    "hi": "आईसीयू बेड"
+   },
+   "status": "not_started",
+   "who": null,
+   "updated_at": null
+  },
+  {
+   "id": "cath_lab",
+   "label": {
+    "en": "Cath lab",
+    "hi": "कैथ लैब"
+   },
+   "status": "not_started",
+   "who": null,
+   "updated_at": null
+  },
+  {
+   "id": "oxygen",
+   "label": {
+    "en": "Oxygen",
+    "hi": "ऑक्सीजन"
+   },
+   "status": "not_started",
+   "who": null,
+   "updated_at": null
+  },
+  {
+   "id": "entry_gate",
+   "label": {
+    "en": "Entry gate",
+    "hi": "प्रवेश द्वार"
+   },
+   "status": "not_started",
+   "who": null,
+   "updated_at": null
+  }
+ ],
+ "readiness": {
+  "ready": false,
+  "missing": [
+   "icu_bed",
+   "cath_lab",
+   "oxygen",
+   "entry_gate"
+  ],
+  "missing_text": [
+   {
+    "en": "ICU bed",
+    "hi": "आईसीयू बेड"
+   },
+   {
+    "en": "Cath lab",
+    "hi": "कैथ लैब"
+   },
+   {
+    "en": "Oxygen",
+    "hi": "ऑक्सीजन"
+   },
+   {
+    "en": "Entry gate",
+    "hi": "प्रवेश द्वार"
+   }
+  ],
+  "entry_gate": "Gate 2, Emergency"
+ },
+ "position": null,
+ "eta": null
+}

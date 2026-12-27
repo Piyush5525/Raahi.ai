@@ -1,0 +1,25 @@
+{
+ "simulated": {
+  "cases": 1,
+  "average_minutes": {
+   "waiting_for_hospital": 0.01,
+   "waiting_for_ambulance": 0.06,
+   "driver_accepts": 0.01,
+   "getting_ready_to_go": 0.02,
+   "driving_to_patient": 0.01,
+   "loading_patient": 0.0,
+   "leaving": 0.01,
+   "travel_to_hospital": 0.6,
+   "handover": 0.01,
+   "total": 0.72
+  },
+  "slowest": "travel_to_hospital"
+ },
+ "real": {
+  "cases": 0,
+  "average_minutes": {},
+  "slowest": null
+ },
+ "time_saved": null,
+ "time_saved_note": "No time saved is claimed: there are no real 'before' numbers to compare with."
+}

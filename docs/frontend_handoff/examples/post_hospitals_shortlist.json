@@ -1,0 +1,168 @@
+{
+ "hospitals": [
+  {
+   "id": "demo-east",
+   "name": "Demo East Heart Centre (fictional)",
+   "lat": 28.57,
+   "lon": 77.24,
+   "matches": true,
+   "missing": [],
+   "missing_text": [],
+   "ask_hospital": [],
+   "status": {
+    "icu_bed": 2,
+    "ventilator": 1,
+    "oxygen": 8,
+    "specialist": 1,
+    "cath_lab": 1,
+    "blood": 1
+   },
+   "status_note": "SIMULATED demo data, not real beds",
+   "estimate": {
+    "label": "estimate, not validated for ambulances",
+    "minutes": 18.2,
+    "minutes_low": 14.2,
+    "minutes_high": 24.9,
+    "distance_m": 6094,
+    "arrive_at": "2026-12-27T08:42:31.682692+00:00",
+    "calculated_at": "2026-12-27T08:24:16.823710+00:00",
+    "method": "road_map",
+    "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
+    "speed_sources": {
+     "road_type_median": 1.0
+    },
+    "live_bus_age_min": null,
+    "bus_data_until": "2026-12-23T16:00:00+00:00",
+    "bus_data_age_h": 88.4
+   }
+  },
+  {
+   "id": "demo-south",
+   "name": "Demo South Hospital (fictional)",
+   "lat": 28.5355,
+   "lon": 77.209,
+   "matches": true,
+   "missing": [],
+   "missing_text": [],
+   "ask_hospital": [],
+   "status": {
+    "icu_bed": 3,
+    "ventilator": 2,
+    "oxygen": 12,
+    "blood": 1,
+    "specialist": 2,
+    "cath_lab": 1,
+    "operation_theatre": 2
+   },
+   "status_note": "SIMULATED demo data, not real beds",
+   "estimate": {
+    "label": "estimate, not validated for ambulances",
+    "minutes": 27.3,
+    "minutes_low": 20.3,
+    "minutes_high": 37.9,
+    "distance_m": 8483,
+    "arrive_at": "2026-12-27T08:51:32.863154+00:00",
+    "calculated_at": "2026-12-27T08:24:15.902383+00:00",
+    "method": "road_map",
+    "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
+    "speed_sources": {
+     "road_type_median": 1.0
+    },
+    "live_bus_age_min": null,
+    "bus_data_until": "2026-12-23T16:00:00+00:00",
+    "bus_data_age_h": 88.4
+   }
+  },
+  {
+   "id": "demo-southeast",
+   "name": "Demo Trauma Hospital (fictional)",
+   "lat": 28.543,
+   "lon": 77.235,
+   "matches": false,
+   "missing": [
+    "cath_lab"
+   ],
+   "missing_text": [
+    {
+     "en": "Cath lab",
+     "hi": "कैथ लैब"
+    }
+   ],
+   "ask_hospital": [],
+   "status": {
+    "icu_bed": 1,
+    "ventilator": 1,
+    "oxygen": 10,
+    "blood": 1,
+    "specialist": 1,
+    "operation_theatre": 1
+   },
+   "status_note": "SIMULATED demo data, not real beds",
+   "estimate": {
+    "label": "estimate, not validated for ambulances",
+    "minutes": 24.5,
+    "minutes_low": 19.8,
+    "minutes_high": 33.6,
+    "distance_m": 8569,
+    "arrive_at": "2026-12-27T08:48:46.156070+00:00",
+    "calculated_at": "2026-12-27T08:24:16.911500+00:00",
+    "method": "road_map",
+    "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
+    "speed_sources": {
+     "road_type_median": 1.0
+    },
+    "live_bus_age_min": null,
+    "bus_data_until": "2026-12-23T16:00:00+00:00",
+    "bus_data_age_h": 88.4
+   }
+  },
+  {
+   "id": "demo-southwest",
+   "name": "Demo Southwest Hospital (fictional)",
+   "lat": 28.545,
+   "lon": 77.185,
+   "matches": false,
+   "missing": [
+    "icu_bed",
+    "cath_lab"
+   ],
+   "missing_text": [
+    {
+     "en": "ICU bed",
+     "hi": "आईसीयू बेड"
+    },
+    {
+     "en": "Cath lab",
+     "hi": "कैथ लैब"
+    }
+   ],
+   "ask_hospital": [],
+   "status": {
+    "icu_bed": 0,
+    "ventilator": 0,
+    "oxygen": 6,
+    "blood": 1,
+    "operation_theatre": 1
+   },
+   "status_note": "SIMULATED demo data, not real beds",
+   "estimate": {
+    "label": "estimate, not validated for ambulances",
+    "minutes": 31.0,
+    "minutes_low": 23.0,
+    "minutes_high": 42.1,
+    "distance_m": 9826,
+    "arrive_at": "2026-12-27T08:55:14.541459+00:00",
+    "calculated_at": "2026-12-27T08:24:17.025962+00:00",
+    "method": "road_map",
+    "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
+    "speed_sources": {
+     "road_type_median": 1.0
+    },
+    "live_bus_age_min": null,
+    "bus_data_until": "2026-12-23T16:00:00+00:00",
+    "bus_data_age_h": 88.4
+   }
+  }
+ ],
+ "how": "Simple rules: hospitals with everything you need first, then the shortest estimated time. You choose."
+}

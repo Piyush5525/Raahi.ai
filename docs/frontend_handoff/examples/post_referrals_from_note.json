@@ -1,0 +1,50 @@
+{
+ "ai": "ready",
+ "message": "Filled by AI. Check every field before you send.",
+ "fields": {
+  "reason": {
+   "value": "chest pain since 2 hours",
+   "known": true,
+   "filled_by": "ai"
+  },
+  "needs": {
+   "value": [
+    "icu_bed",
+    "cath_lab"
+   ],
+   "known": true,
+   "filled_by": "ai"
+  },
+  "other_need": {
+   "value": "unknown",
+   "known": false,
+   "filled_by": "ai"
+  },
+  "ambulance_type": {
+   "value": "advanced",
+   "known": true,
+   "filled_by": "ai"
+  },
+  "age_group": {
+   "value": "senior",
+   "known": true,
+   "filled_by": "ai"
+  },
+  "contact_person": {
+   "value": "Dr Mehta, casualty desk",
+   "known": true,
+   "filled_by": "ai"
+  },
+  "note": {
+   "value": "unknown",
+   "known": false,
+   "filled_by": "ai"
+  }
+ },
+ "staff_must_choose": [
+  "priority",
+  "receiving_hospital"
+ ],
+ "staff_must_confirm": true,
+ "model": "Qwen3-4B"
+}

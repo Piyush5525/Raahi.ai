@@ -1,0 +1,323 @@
+{
+ "priorities": [
+  {
+   "id": "critical",
+   "label": {
+    "en": "Critical",
+    "hi": "अति गंभीर"
+   }
+  },
+  {
+   "id": "urgent",
+   "label": {
+    "en": "Urgent",
+    "hi": "तत्काल"
+   }
+  },
+  {
+   "id": "stable",
+   "label": {
+    "en": "Stable",
+    "hi": "स्थिर"
+   }
+  }
+ ],
+ "needs": [
+  {
+   "id": "icu_bed",
+   "label": {
+    "en": "ICU bed",
+    "hi": "आईसीयू बेड"
+   }
+  },
+  {
+   "id": "ventilator",
+   "label": {
+    "en": "Ventilator",
+    "hi": "वेंटिलेटर"
+   }
+  },
+  {
+   "id": "oxygen",
+   "label": {
+    "en": "Oxygen",
+    "hi": "ऑक्सीजन"
+   }
+  },
+  {
+   "id": "blood",
+   "label": {
+    "en": "Blood",
+    "hi": "खून"
+   }
+  },
+  {
+   "id": "specialist",
+   "label": {
+    "en": "Specialist doctor",
+    "hi": "विशेषज्ञ डॉक्टर"
+   }
+  },
+  {
+   "id": "cath_lab",
+   "label": {
+    "en": "Cath lab",
+    "hi": "कैथ लैब"
+   }
+  },
+  {
+   "id": "operation_theatre",
+   "label": {
+    "en": "Operation theatre",
+    "hi": "ऑपरेशन थिएटर"
+   }
+  },
+  {
+   "id": "other",
+   "label": {
+    "en": "Other",
+    "hi": "अन्य"
+   }
+  }
+ ],
+ "age_groups": [
+  {
+   "id": "newborn",
+   "label": {
+    "en": "Newborn (under 28 days)",
+    "hi": "नवजात (28 दिन से कम)"
+   }
+  },
+  {
+   "id": "child",
+   "label": {
+    "en": "Child (under 12)",
+    "hi": "बच्चा (12 से कम)"
+   }
+  },
+  {
+   "id": "teen",
+   "label": {
+    "en": "12 to 17",
+    "hi": "12 से 17"
+   }
+  },
+  {
+   "id": "adult",
+   "label": {
+    "en": "18 to 59",
+    "hi": "18 से 59"
+   }
+  },
+  {
+   "id": "senior",
+   "label": {
+    "en": "60 or older",
+    "hi": "60 या अधिक"
+   }
+  },
+  {
+   "id": "unknown",
+   "label": {
+    "en": "Not known",
+    "hi": "पता नहीं"
+   }
+  }
+ ],
+ "ambulance_types": [
+  {
+   "id": "basic",
+   "label": {
+    "en": "Basic life support",
+    "hi": "बेसिक लाइफ सपोर्ट"
+   }
+  },
+  {
+   "id": "advanced",
+   "label": {
+    "en": "Advanced life support",
+    "hi": "एडवांस्ड लाइफ सपोर्ट"
+   }
+  }
+ ],
+ "equipment": [
+  {
+   "id": "stretcher",
+   "label": {
+    "en": "Stretcher",
+    "hi": "स्ट्रेचर"
+   }
+  },
+  {
+   "id": "oxygen",
+   "label": {
+    "en": "Oxygen",
+    "hi": "ऑक्सीजन"
+   }
+  },
+  {
+   "id": "ventilator",
+   "label": {
+    "en": "Ventilator",
+    "hi": "वेंटिलेटर"
+   }
+  },
+  {
+   "id": "monitor",
+   "label": {
+    "en": "Heart monitor",
+    "hi": "हार्ट मॉनिटर"
+   }
+  },
+  {
+   "id": "blood_box",
+   "label": {
+    "en": "Cold box for blood",
+    "hi": "खून के लिए ठंडा डिब्बा"
+   }
+  }
+ ],
+ "help_kinds": [
+  {
+   "id": "breakdown",
+   "label": {
+    "en": "Vehicle breakdown",
+    "hi": "गाड़ी खराब"
+   }
+  },
+  {
+   "id": "medical",
+   "label": {
+    "en": "Medical help",
+    "hi": "चिकित्सा मदद"
+   }
+  },
+  {
+   "id": "blocked",
+   "label": {
+    "en": "Road blocked",
+    "hi": "रास्ता बंद"
+   }
+  },
+  {
+   "id": "other",
+   "label": {
+    "en": "Help needed",
+    "hi": "मदद चाहिए"
+   }
+  }
+ ],
+ "checklist_states": [
+  {
+   "id": "not_started",
+   "label": {
+    "en": "Not started",
+    "hi": "शुरू नहीं"
+   }
+  },
+  {
+   "id": "arranging",
+   "label": {
+    "en": "Arranging",
+    "hi": "इंतज़ाम हो रहा है"
+   }
+  },
+  {
+   "id": "ready",
+   "label": {
+    "en": "Ready",
+    "hi": "तैयार"
+   }
+  }
+ ],
+ "driver_steps": [
+  {
+   "id": "accepted",
+   "label": {
+    "en": "Accept",
+    "hi": "स्वीकार करें"
+   }
+  },
+  {
+   "id": "started",
+   "label": {
+    "en": "Start",
+    "hi": "शुरू करें"
+   }
+  },
+  {
+   "id": "reached_patient",
+   "label": {
+    "en": "Reached patient",
+    "hi": "मरीज़ के पास पहुँचे"
+   }
+  },
+  {
+   "id": "patient_on_board",
+   "label": {
+    "en": "Patient on board",
+    "hi": "मरीज़ गाड़ी में"
+   }
+  },
+  {
+   "id": "on_the_way",
+   "label": {
+    "en": "Leave for hospital",
+    "hi": "अस्पताल के लिए निकलें"
+   }
+  },
+  {
+   "id": "reached_hospital",
+   "label": {
+    "en": "Reached hospital",
+    "hi": "अस्पताल पहुँचे"
+   }
+  },
+  {
+   "id": "handover_done",
+   "label": {
+    "en": "Handover done",
+    "hi": "मरीज़ सौंप दिया"
+   }
+  }
+ ],
+ "city": {
+  "en": "Delhi",
+  "hi": "दिल्ली"
+ },
+ "hospital_answer_s": 3,
+ "demo_mode": true,
+ "sample_referrals": [
+  {
+   "priority": "critical",
+   "reason": "Heart attack, needs angiography",
+   "needs": [
+    "icu_bed",
+    "cath_lab",
+    "oxygen"
+   ],
+   "age_group": "senior",
+   "ambulance_type": "advanced"
+  },
+  {
+   "priority": "urgent",
+   "reason": "Leg fracture after a fall",
+   "needs": [
+    "operation_theatre",
+    "specialist"
+   ],
+   "age_group": "adult",
+   "ambulance_type": "basic"
+  },
+  {
+   "priority": "stable",
+   "reason": "Needs a specialist opinion",
+   "needs": [
+    "specialist"
+   ],
+   "age_group": "teen",
+   "ambulance_type": "basic"
+  }
+ ],
+ "hindi_checked": false
+}

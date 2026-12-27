@@ -1,0 +1,170 @@
+{
+ "id": "_Fp5L6E9SUM7",
+ "status": "open",
+ "hospital_answer": {
+  "state": "waiting",
+  "asked_at": "2026-12-27T08:24:17.210497+00:00",
+  "answered_at": null,
+  "limits": null,
+  "cannot_provide": [],
+  "reminders": 1,
+  "reminded_at": "2026-12-27T08:24:20.481636+00:00"
+ },
+ "patient_code": "P-2ZPPR",
+ "simulated": true,
+ "created_at": "2026-12-27T08:24:17.210497+00:00",
+ "updated_at": "2026-12-27T08:24:21.487794+00:00",
+ "closed_at": null,
+ "cancel_reason": null,
+ "priority": "critical",
+ "needs": [
+  "icu_bed",
+  "cath_lab",
+  "oxygen"
+ ],
+ "other_need": null,
+ "ambulance_type": "advanced",
+ "sending_hospital": {
+  "id": "demo-north",
+  "name": "Demo North Clinic (fictional)",
+  "lat": 28.5995,
+  "lon": 77.219
+ },
+ "receiving_hospital": {
+  "id": "demo-south",
+  "name": "Demo South Hospital (fictional)",
+  "lat": 28.5355,
+  "lon": 77.209
+ },
+ "ambulance": {
+  "id": "AMB-01",
+  "type": "advanced",
+  "driver_name": "Driver One (fictional)",
+  "equipment": [
+   "stretcher",
+   "oxygen",
+   "ventilator",
+   "monitor",
+   "blood_box"
+  ],
+  "assigned_at": "2026-12-27T08:24:21.041106+00:00"
+ },
+ "driver_step": "accepted",
+ "next_step": "started",
+ "next_action": "started",
+ "equipment_needed": [
+  {
+   "id": "stretcher",
+   "label": {
+    "en": "Stretcher",
+    "hi": "स्ट्रेचर"
+   }
+  },
+  {
+   "id": "oxygen",
+   "label": {
+    "en": "Oxygen",
+    "hi": "ऑक्सीजन"
+   }
+  },
+  {
+   "id": "monitor",
+   "label": {
+    "en": "Heart monitor",
+    "hi": "हार्ट मॉनिटर"
+   }
+  }
+ ],
+ "equipment_check": null,
+ "help": null,
+ "checklist": [
+  {
+   "id": "icu_bed",
+   "label": {
+    "en": "ICU bed",
+    "hi": "आईसीयू बेड"
+   },
+   "status": "not_started",
+   "who": null,
+   "updated_at": null
+  },
+  {
+   "id": "cath_lab",
+   "label": {
+    "en": "Cath lab",
+    "hi": "कैथ लैब"
+   },
+   "status": "not_started",
+   "who": null,
+   "updated_at": null
+  },
+  {
+   "id": "oxygen",
+   "label": {
+    "en": "Oxygen",
+    "hi": "ऑक्सीजन"
+   },
+   "status": "not_started",
+   "who": null,
+   "updated_at": null
+  },
+  {
+   "id": "entry_gate",
+   "label": {
+    "en": "Entry gate",
+    "hi": "प्रवेश द्वार"
+   },
+   "status": "not_started",
+   "who": null,
+   "updated_at": null
+  }
+ ],
+ "readiness": {
+  "ready": false,
+  "missing": [
+   "icu_bed",
+   "cath_lab",
+   "oxygen",
+   "entry_gate"
+  ],
+  "missing_text": [
+   {
+    "en": "ICU bed",
+    "hi": "आईसीयू बेड"
+   },
+   {
+    "en": "Cath lab",
+    "hi": "कैथ लैब"
+   },
+   {
+    "en": "Oxygen",
+    "hi": "ऑक्सीजन"
+   },
+   {
+    "en": "Entry gate",
+    "hi": "प्रवेश द्वार"
+   }
+  ],
+  "entry_gate": "Gate 2, Emergency"
+ },
+ "position": null,
+ "eta": {
+  "label": "estimate, not validated for ambulances",
+  "minutes": 9.7,
+  "minutes_low": 7.5,
+  "minutes_high": 13.0,
+  "distance_m": 3249,
+  "arrive_at": "2026-12-27T08:34:01.115309+00:00",
+  "calculated_at": "2026-12-27T08:24:21.047617+00:00",
+  "method": "road_map",
+  "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
+  "speed_sources": {
+   "road_type_median": 1.0
+  },
+  "live_bus_age_min": null,
+  "bus_data_until": "2026-12-23T16:00:00+00:00",
+  "bus_data_age_h": 88.4,
+  "to": "pickup"
+ },
+ "repeated": false
+}

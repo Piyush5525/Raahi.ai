@@ -1,0 +1,59 @@
+{
+ "ambulances": [
+  {
+   "id": "AMB-01",
+   "type": "advanced",
+   "equipment": [
+    "stretcher",
+    "oxygen",
+    "ventilator",
+    "monitor",
+    "blood_box"
+   ],
+   "driver_name": "Driver One (fictional)",
+   "lat": 28.59,
+   "lon": 77.238,
+   "free": true,
+   "case_id": null
+  },
+  {
+   "id": "AMB-02",
+   "type": "basic",
+   "equipment": [
+    "stretcher",
+    "oxygen"
+   ],
+   "driver_name": "Driver Two (fictional)",
+   "lat": 28.595,
+   "lon": 77.215,
+   "free": true,
+   "case_id": null
+  },
+  {
+   "id": "AMB-03",
+   "type": "advanced",
+   "equipment": [
+    "stretcher",
+    "oxygen",
+    "monitor"
+   ],
+   "driver_name": "Driver Three (fictional)",
+   "lat": 28.56,
+   "lon": 77.195,
+   "free": true,
+   "case_id": null
+  },
+  {
+   "id": "AMB-04",
+   "type": "basic",
+   "equipment": [
+    "stretcher"
+   ],
+   "driver_name": "Driver Four (fictional)",
+   "lat": 28.548,
+   "lon": 77.22,
+   "free": true,
+   "case_id": null
+  }
+ ]
+}

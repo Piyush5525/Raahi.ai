@@ -1,0 +1,169 @@
+{
+ "id": "_Fp5L6E9SUM7",
+ "status": "open",
+ "hospital_answer": {
+  "state": "accepted_with_limits",
+  "asked_at": "2026-12-27T08:24:22.298223+00:00",
+  "answered_at": "2026-12-27T08:24:22.605408+00:00",
+  "limits": "SIMULATED: ICU bed free in 30 minutes",
+  "cannot_provide": [],
+  "reminders": 0,
+  "reminded_at": null
+ },
+ "patient_code": "P-2ZPPR",
+ "simulated": true,
+ "created_at": "2026-12-27T08:24:17.210497+00:00",
+ "updated_at": "2026-12-27T08:24:24.861484+00:00",
+ "closed_at": null,
+ "cancel_reason": null,
+ "priority": "critical",
+ "needs": [
+  "icu_bed",
+  "cath_lab",
+  "oxygen"
+ ],
+ "other_need": null,
+ "ambulance_type": "advanced",
+ "sending_hospital": {
+  "id": "demo-north",
+  "name": "Demo North Clinic (fictional)",
+  "lat": 28.5995,
+  "lon": 77.219
+ },
+ "receiving_hospital": {
+  "id": "demo-east",
+  "name": "Demo East Heart Centre (fictional)",
+  "lat": 28.57,
+  "lon": 77.24
+ },
+ "ambulance": {
+  "id": "AMB-01",
+  "type": "advanced",
+  "driver_name": "Driver One (fictional)",
+  "equipment": [
+   "stretcher",
+   "oxygen",
+   "ventilator",
+   "monitor",
+   "blood_box"
+  ],
+  "assigned_at": "2026-12-27T08:24:21.041106+00:00"
+ },
+ "driver_step": "on_the_way",
+ "next_step": "reached_hospital",
+ "next_action": "reached_hospital",
+ "equipment_needed": [
+  {
+   "id": "stretcher",
+   "label": {
+    "en": "Stretcher",
+    "hi": "स्ट्रेचर"
+   }
+  },
+  {
+   "id": "oxygen",
+   "label": {
+    "en": "Oxygen",
+    "hi": "ऑक्सीजन"
+   }
+  },
+  {
+   "id": "monitor",
+   "label": {
+    "en": "Heart monitor",
+    "hi": "हार्ट मॉनिटर"
+   }
+  }
+ ],
+ "equipment_check": {
+  "items": {
+   "stretcher": true,
+   "oxygen": true,
+   "monitor": false
+  },
+  "missing": [
+   "monitor"
+  ],
+  "at": "2026-12-27T08:24:22.619213+00:00",
+  "blocks": false
+ },
+ "help": {
+  "kind": "blocked",
+  "at": "2026-12-27T08:24:22.970675+00:00",
+  "seen_at": "2026-12-27T08:24:23.284244+00:00"
+ },
+ "checklist": [
+  {
+   "id": "icu_bed",
+   "label": {
+    "en": "ICU bed",
+    "hi": "आईसीयू बेड"
+   },
+   "status": "ready",
+   "who": "ICU nurse in charge",
+   "updated_at": "2026-12-27T08:24:24.828182+00:00"
+  },
+  {
+   "id": "cath_lab",
+   "label": {
+    "en": "Cath lab",
+    "hi": "कैथ लैब"
+   },
+   "status": "ready",
+   "who": "ICU nurse in charge",
+   "updated_at": "2026-12-27T08:24:24.843084+00:00"
+  },
+  {
+   "id": "oxygen",
+   "label": {
+    "en": "Oxygen",
+    "hi": "ऑक्सीजन"
+   },
+   "status": "ready",
+   "who": "ICU nurse in charge",
+   "updated_at": "2026-12-27T08:24:24.852379+00:00"
+  },
+  {
+   "id": "entry_gate",
+   "label": {
+    "en": "Entry gate",
+    "hi": "प्रवेश द्वार"
+   },
+   "status": "ready",
+   "who": null,
+   "updated_at": "2026-12-27T08:24:24.861484+00:00"
+  }
+ ],
+ "readiness": {
+  "ready": true,
+  "missing": [],
+  "missing_text": [],
+  "entry_gate": "Gate 1, Ambulance bay"
+ },
+ "position": {
+  "lat": 28.5995,
+  "lon": 77.219,
+  "at": "2026-12-27T08:24:23.406921+00:00",
+  "age_s": 1,
+  "stale": false,
+  "simulated": false
+ },
+ "eta": {
+  "label": "estimate, not validated for ambulances",
+  "minutes": 18.2,
+  "minutes_low": 14.2,
+  "minutes_high": 24.9,
+  "distance_m": 6094,
+  "arrive_at": "2026-12-27T08:42:39.250590+00:00",
+  "calculated_at": "2026-12-27T08:24:24.391608+00:00",
+  "method": "road_map",
+  "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
+  "speed_sources": {
+   "road_type_median": 1.0
+  },
+  "live_bus_age_min": null,
+  "bus_data_until": "2026-12-23T16:00:00+00:00",
+  "bus_data_age_h": 88.4,
+  "to": "receiving_hospital"
+ }
+}

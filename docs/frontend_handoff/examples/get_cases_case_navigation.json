@@ -1,0 +1,12 @@
+{
+ "to": "pickup",
+ "hospital": {
+  "id": "demo-north",
+  "name": "Demo North Clinic (fictional)",
+  "lat": 28.5995,
+  "lon": 77.219
+ },
+ "entry_gate": null,
+ "google_maps_url": "https://www.google.com/maps/dir/?api=1&destination=28.5995%2C77.219&travelmode=driving&dir_action=navigate",
+ "hospital_has_accepted": null
+}

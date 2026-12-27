@@ -1,5 +1,14 @@
 # Start here
 
+**New: patient transfers (backend only, no screens yet).** To see one whole SIMULATED transfer run by itself, about a minute:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\run_workflow.py
+```
+
+To run the backend for the new screens, use `src\api_run.py`. The person building the screens starts with
+[docs/frontend_handoff/README.md](docs/frontend_handoff/README.md). Everything below is about the **old** routing demo.
+
 This is a practice system. The ambulance is **SIMULATED**. Times are guesses, not tested on real ambulances.
 Do not use it for a real patient.
 

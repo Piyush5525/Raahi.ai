@@ -191,3 +191,29 @@ Each is reversible. Newest at the bottom.
 85. (Found after a reboot) A power cut had left the recorder's status.json all zero bytes. That crashed the recorder's
     start and status commands, and start.py with them. An unreadable status file now counts as "not running". The data
     file itself was not edited; the recorder rewrites it when it starts. The recorded bus files were all readable.
+
+# Ambulance workflow, backend and ML (27 December 2026)
+
+86. New endpoints are under `/api`; the old ones stay as they were, so the old web folder still works. Nothing in `web/` was
+    changed. The old `authority` and `driver` users are reused; new ones have their own roles.
+87. The case closes when the driver taps "Handover done", as your step list says. The hospital has no handover button.
+    **FOR YOU TO CHECK:** an earlier plan had one tap from each side.
+88. The server makes the patient code. Texts that look like a phone or ID number, e-mail, "name is" or an address are refused.
+    A plain name with no such hint cannot be recognised: staff must be told.
+89. The ambulance service sees the needs but not the reason, note or age group. The driver sees no reason or note. The authority sees no
+    case number, patient code, hospital or need. It does see that the patient is critical, since that is why it is told.
+90. A hospital that declined no longer sees the case. The sender may also change hospital before a decline, with a reason. After the
+    ambulance has arrived neither is possible: cancel and send a new referral.
+91. An ambulance can be replaced with a reason; the driver's steps then start again and the old steps stay in the record.
+92. A basic ambulance may be given to a case that asked for an advanced one: it warns, it does not block an emergency.
+93. If the hospital has not answered yet, the driver may still leave for it. If it has declined, the driver cannot leave until
+    another is chosen.
+94. One approval makes one SIMULATED public alert: 300 m around a point about 900 m ahead on OUR estimated route. The driver follows
+    Google Maps and may go another way; the alert then ends by itself, and never lasts over 10 minutes. The next area needs a new approval.
+95. The hospitals in the demo are fictional names at ordinary points on the map, so that invented bed numbers are never shown
+    beside a real hospital's name.
+96. The AI model is now loaded the first time somebody needs it, once for both helpers. In the old driver screen, "Describe it" therefore
+    waits about a minute the first time.
+97. The age group comes from a rule reading the age in the note, not from the model. Anything the note does not carry becomes "unknown".
+98. Averages keep SIMULATED and real cases apart. No time saved is claimed.
+99. The old bus recorder says that its status file is damaged and that it is not running. It was left alone.

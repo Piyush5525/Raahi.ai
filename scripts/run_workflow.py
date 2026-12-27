@@ -50,7 +50,8 @@ class People:
 
     def record(self, user, method, path, body, code, answer):
         kept = self.calls.setdefault(f"{method} {path}", [])
-        if sum(c["status"] == code for c in kept) < (1 if code < 400 else 3) and not any(c["response"] == answer for c in kept):
+        kind = lambda c: (c["status"], c["response"].get("ai") if isinstance(c["response"], dict) else None)  # the note helper has three good answers
+        if sum(kind(c) == kind({"status": code, "response": answer}) for c in kept) < (1 if code < 400 else 3) and not any(c["response"] == answer for c in kept):
             kept.append({"user": user, "request": body, "status": code, "response": answer})
 
     def call(self, user, method, path, body=None, expect=200, query=None, **ids):
@@ -102,7 +103,7 @@ def workflow(p, database):
         call(user, "GET", "/api/me")
     call("sender", "GET", "/api/options")
     call("sender", "GET", "/api/ai")
-    if not any(c["response"].get("ai") == "ready" for c in p.calls.get("POST /api/referrals/from-note", [])):
+    if os.environ.get("RAAHI_AI") == "off":
         note = call("sender", "POST", "/api/referrals/from-note", {"text": NOTE})
         check("with the AI off, the note helper says so and the form still works", note["ai"] == "off" and note["fields"] is None, str(note))
     needs = ["icu_bed", "cath_lab", "oxygen"]
@@ -254,8 +255,11 @@ def save_examples(p):
     EXAMPLES.mkdir(parents=True, exist_ok=True)
     calls = json.loads((EXAMPLES / "calls.json").read_text(encoding="utf-8")) if (EXAMPLES / "calls.json").exists() else {}
     for name, kept in p.calls.items():
-        note = [c for c in calls.get(name, []) if c["response"].get("ai") == "ready"]  # from a run with --ai
-        calls[name] = kept + [c for c in note if not any(k["response"].get("ai") == "ready" for k in kept)]
+        if name.endswith("/from-note"):  # this run has the AI on or off: keep the other answers of an earlier run
+            have = {k["response"].get("ai") for k in kept}
+            kept = sorted(kept + [c for c in calls.get(name, []) if c["response"].get("ai") not in have],
+                          key=lambda c: ["ready", "loading", "off", None].index(c["response"].get("ai")))
+        calls[name] = kept
     dump = lambda file, what: (EXAMPLES / file).write_text(json.dumps(what, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     dump("calls.json", dict(sorted(calls.items())))
     events = {}

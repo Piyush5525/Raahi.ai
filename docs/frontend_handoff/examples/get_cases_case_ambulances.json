@@ -1,0 +1,150 @@
+{
+ "ambulances": [
+  {
+   "id": "AMB-01",
+   "type": "advanced",
+   "equipment": [
+    "stretcher",
+    "oxygen",
+    "ventilator",
+    "monitor",
+    "blood_box"
+   ],
+   "driver_name": "Driver One (fictional)",
+   "lat": 28.59,
+   "lon": 77.238,
+   "free": true,
+   "case_id": null,
+   "right_type": true,
+   "missing_equipment": [],
+   "warnings": [],
+   "estimate": {
+    "label": "estimate, not validated for ambulances",
+    "minutes": 9.7,
+    "minutes_low": 7.5,
+    "minutes_high": 13.0,
+    "distance_m": 3249,
+    "arrive_at": "2026-12-27T08:34:00.826735+00:00",
+    "calculated_at": "2026-12-27T08:24:20.759043+00:00",
+    "method": "road_map",
+    "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
+    "speed_sources": {
+     "road_type_median": 1.0
+    },
+    "live_bus_age_min": null,
+    "bus_data_until": "2026-12-23T16:00:00+00:00",
+    "bus_data_age_h": 88.4
+   }
+  },
+  {
+   "id": "AMB-03",
+   "type": "advanced",
+   "equipment": [
+    "stretcher",
+    "oxygen",
+    "monitor"
+   ],
+   "driver_name": "Driver Three (fictional)",
+   "lat": 28.56,
+   "lon": 77.195,
+   "free": true,
+   "case_id": null,
+   "right_type": true,
+   "missing_equipment": [],
+   "warnings": [],
+   "estimate": {
+    "label": "estimate, not validated for ambulances",
+    "minutes": 21.5,
+    "minutes_low": 16.0,
+    "minutes_high": 31.2,
+    "distance_m": 6598,
+    "arrive_at": "2026-12-27T08:45:48.170234+00:00",
+    "calculated_at": "2026-12-27T08:24:20.917753+00:00",
+    "method": "road_map",
+    "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
+    "speed_sources": {
+     "road_type_median": 1.0
+    },
+    "live_bus_age_min": null,
+    "bus_data_until": "2026-12-23T16:00:00+00:00",
+    "bus_data_age_h": 88.4
+   }
+  },
+  {
+   "id": "AMB-02",
+   "type": "basic",
+   "equipment": [
+    "stretcher",
+    "oxygen"
+   ],
+   "driver_name": "Driver Two (fictional)",
+   "lat": 28.595,
+   "lon": 77.215,
+   "free": true,
+   "case_id": null,
+   "right_type": false,
+   "missing_equipment": [
+    "monitor"
+   ],
+   "warnings": [
+    "advanced life support was asked for; this is a basic ambulance",
+    "does not carry: monitor"
+   ],
+   "estimate": {
+    "label": "estimate, not validated for ambulances",
+    "minutes": 5.0,
+    "minutes_low": 2.9,
+    "minutes_high": 7.4,
+    "distance_m": 1140,
+    "arrive_at": "2026-12-27T08:29:17.994457+00:00",
+    "calculated_at": "2026-12-27T08:24:20.843934+00:00",
+    "method": "road_map",
+    "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
+    "speed_sources": {
+     "road_type_median": 1.0
+    },
+    "live_bus_age_min": null,
+    "bus_data_until": "2026-12-23T16:00:00+00:00",
+    "bus_data_age_h": 88.4
+   }
+  },
+  {
+   "id": "AMB-04",
+   "type": "basic",
+   "equipment": [
+    "stretcher"
+   ],
+   "driver_name": "Driver Four (fictional)",
+   "lat": 28.548,
+   "lon": 77.22,
+   "free": true,
+   "case_id": null,
+   "right_type": false,
+   "missing_equipment": [
+    "oxygen",
+    "monitor"
+   ],
+   "warnings": [
+    "advanced life support was asked for; this is a basic ambulance",
+    "does not carry: oxygen, monitor"
+   ],
+   "estimate": {
+    "label": "estimate, not validated for ambulances",
+    "minutes": 24.1,
+    "minutes_low": 15.1,
+    "minutes_high": 40.1,
+    "distance_m": 8027,
+    "arrive_at": "2026-12-27T08:48:25.950342+00:00",
+    "calculated_at": "2026-12-27T08:24:21.029243+00:00",
+    "method": "straight_line",
+    "how": "Outside our road map: straight line times 1.4 at an assumed 20 km/h. Very rough.",
+    "speed_sources": {
+     "assumption": 1.0
+    },
+    "live_bus_age_min": null,
+    "bus_data_until": null,
+    "bus_data_age_h": null
+   }
+  }
+ ]
+}

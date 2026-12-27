@@ -1,0 +1,445 @@
+{
+ "events": [
+  {
+   "id": 4,
+   "type": "job_assigned",
+   "at": "2026-12-27T08:24:21.041106+00:00",
+   "urgent": true,
+   "text": {
+    "en": "New job. Pick up from Demo North Clinic (fictional).",
+    "hi": "नया काम। Demo North Clinic (fictional) से मरीज़ को लें।"
+   },
+   "data": {
+    "priority": "critical"
+   },
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 8,
+   "type": "step_done",
+   "at": "2026-12-27T08:24:21.487794+00:00",
+   "urgent": false,
+   "text": {
+    "en": "The driver accepted the job.",
+    "hi": "चालक ने काम स्वीकार किया।"
+   },
+   "data": {
+    "step": "accepted"
+   },
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 9,
+   "type": "hospital_declined",
+   "at": "2026-12-27T08:24:21.505786+00:00",
+   "urgent": true,
+   "text": {
+    "en": "Demo South Hospital (fictional) cannot take the patient. Another hospital is being chosen.",
+    "hi": "Demo South Hospital (fictional) मरीज़ को नहीं ले सकता। दूसरा अस्पताल चुना जा रहा है।"
+   },
+   "data": {},
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 10,
+   "type": "hospital_changed",
+   "at": "2026-12-27T08:24:22.298223+00:00",
+   "urgent": true,
+   "text": {
+    "en": "The hospital has changed. Go to Demo East Heart Centre (fictional).",
+    "hi": "अस्पताल बदल गया है। Demo East Heart Centre (fictional) जाएँ।"
+   },
+   "data": {
+    "hospital_id": "demo-east"
+   },
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 12,
+   "type": "hospital_accepted_with_limits",
+   "at": "2026-12-27T08:24:22.605408+00:00",
+   "urgent": false,
+   "text": {
+    "en": "Demo East Heart Centre (fictional) accepted with limits. Read them.",
+    "hi": "Demo East Heart Centre (fictional) ने सीमाओं के साथ स्वीकार किया। उन्हें पढ़ें।"
+   },
+   "data": {},
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 14,
+   "type": "step_done",
+   "at": "2026-12-27T08:24:22.935933+00:00",
+   "urgent": false,
+   "text": {
+    "en": "The ambulance started for the patient.",
+    "hi": "एम्बुलेंस मरीज़ के लिए निकली।"
+   },
+   "data": {
+    "step": "started"
+   },
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 16,
+   "type": "help_seen",
+   "at": "2026-12-27T08:24:23.284244+00:00",
+   "urgent": false,
+   "text": {
+    "en": "The ambulance service has seen your call for help.",
+    "hi": "एम्बुलेंस सेवा ने आपकी मदद की माँग देख ली है।"
+   },
+   "data": {},
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 17,
+   "type": "step_done",
+   "at": "2026-12-27T08:24:23.294336+00:00",
+   "urgent": false,
+   "text": {
+    "en": "The ambulance reached the patient.",
+    "hi": "एम्बुलेंस मरीज़ के पास पहुँची।"
+   },
+   "data": {
+    "step": "reached_patient"
+   },
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 19,
+   "type": "step_done",
+   "at": "2026-12-27T08:24:23.416481+00:00",
+   "urgent": false,
+   "text": {
+    "en": "The patient is on board.",
+    "hi": "मरीज़ एम्बुलेंस में है।"
+   },
+   "data": {
+    "step": "patient_on_board"
+   },
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 20,
+   "type": "authority_acknowledged",
+   "at": "2026-12-27T08:24:23.636596+00:00",
+   "urgent": false,
+   "text": {
+    "en": "Traffic police have seen the emergency.",
+    "hi": "ट्रैफ़िक पुलिस ने सूचना देख ली है।"
+   },
+   "data": {},
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 21,
+   "type": "authority_clearing",
+   "at": "2026-12-27T08:24:23.855773+00:00",
+   "urgent": false,
+   "text": {
+    "en": "Traffic police say they are clearing the way. Keep driving with care.",
+    "hi": "ट्रैफ़िक पुलिस रास्ता साफ़ करा रही है। सावधानी से चलाएँ।"
+   },
+   "data": {},
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 22,
+   "type": "step_done",
+   "at": "2026-12-27T08:24:24.172139+00:00",
+   "urgent": false,
+   "text": {
+    "en": "The ambulance left for the hospital.",
+    "hi": "एम्बुलेंस अस्पताल के लिए निकली।"
+   },
+   "data": {
+    "step": "on_the_way"
+   },
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 25,
+   "type": "public_alert_started",
+   "at": "2026-12-27T08:24:24.390596+00:00",
+   "urgent": false,
+   "text": {
+    "en": "SIMULATED public alert started on Max Mueller Marg.",
+    "hi": "Max Mueller Marg पर नकली (SIMULATED) सार्वजनिक सूचना शुरू।"
+   },
+   "data": {
+    "public_alert": {
+     "id": "PA-5O3eHYSZ",
+     "state": "active",
+     "simulated": true,
+     "label": "SIMULATED",
+     "road": "Max Mueller Marg",
+     "area": {
+      "lat": 28.59545,
+      "lon": 77.22343,
+      "radius_m": 300
+     },
+     "text": {
+      "en": "Ambulance coming on Max Mueller Marg. Please keep left and give way.",
+      "hi": "Max Mueller Marg पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+     },
+     "approved_by": "authority",
+     "started_at": "2026-12-27T08:24:24.390596+00:00",
+     "ended_at": null,
+     "end_reason": null,
+     "sent": {
+      "channel": "SIMULATED",
+      "simulated": true,
+      "people_reached": 0
+     }
+    }
+   },
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 26,
+   "type": "readiness_changed",
+   "at": "2026-12-27T08:24:24.517992+00:00",
+   "urgent": false,
+   "text": {
+    "en": "Demo East Heart Centre (fictional) is still arranging: ICU bed, Cath lab, Oxygen, Entry gate.",
+    "hi": "Demo East Heart Centre (fictional) में अभी तैयारी बाकी: आईसीयू बेड, कैथ लैब, ऑक्सीजन, प्रवेश द्वार।"
+   },
+   "data": {
+    "ready": false,
+    "missing": [
+     "icu_bed",
+     "cath_lab",
+     "oxygen",
+     "entry_gate"
+    ],
+    "missing_text": [
+     {
+      "en": "ICU bed",
+      "hi": "आईसीयू बेड"
+     },
+     {
+      "en": "Cath lab",
+      "hi": "कैथ लैब"
+     },
+     {
+      "en": "Oxygen",
+      "hi": "ऑक्सीजन"
+     },
+     {
+      "en": "Entry gate",
+      "hi": "प्रवेश द्वार"
+     }
+    ],
+    "entry_gate": "Gate 1, Ambulance bay"
+   },
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 27,
+   "type": "readiness_changed",
+   "at": "2026-12-27T08:24:24.828182+00:00",
+   "urgent": false,
+   "text": {
+    "en": "Demo East Heart Centre (fictional) is still arranging: Cath lab, Oxygen, Entry gate.",
+    "hi": "Demo East Heart Centre (fictional) में अभी तैयारी बाकी: कैथ लैब, ऑक्सीजन, प्रवेश द्वार।"
+   },
+   "data": {
+    "ready": false,
+    "missing": [
+     "cath_lab",
+     "oxygen",
+     "entry_gate"
+    ],
+    "missing_text": [
+     {
+      "en": "Cath lab",
+      "hi": "कैथ लैब"
+     },
+     {
+      "en": "Oxygen",
+      "hi": "ऑक्सीजन"
+     },
+     {
+      "en": "Entry gate",
+      "hi": "प्रवेश द्वार"
+     }
+    ],
+    "entry_gate": "Gate 1, Ambulance bay"
+   },
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 28,
+   "type": "readiness_changed",
+   "at": "2026-12-27T08:24:24.843084+00:00",
+   "urgent": false,
+   "text": {
+    "en": "Demo East Heart Centre (fictional) is still arranging: Oxygen, Entry gate.",
+    "hi": "Demo East Heart Centre (fictional) में अभी तैयारी बाकी: ऑक्सीजन, प्रवेश द्वार।"
+   },
+   "data": {
+    "ready": false,
+    "missing": [
+     "oxygen",
+     "entry_gate"
+    ],
+    "missing_text": [
+     {
+      "en": "Oxygen",
+      "hi": "ऑक्सीजन"
+     },
+     {
+      "en": "Entry gate",
+      "hi": "प्रवेश द्वार"
+     }
+    ],
+    "entry_gate": "Gate 1, Ambulance bay"
+   },
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 29,
+   "type": "readiness_changed",
+   "at": "2026-12-27T08:24:24.852379+00:00",
+   "urgent": false,
+   "text": {
+    "en": "Demo East Heart Centre (fictional) is still arranging: Entry gate.",
+    "hi": "Demo East Heart Centre (fictional) में अभी तैयारी बाकी: प्रवेश द्वार।"
+   },
+   "data": {
+    "ready": false,
+    "missing": [
+     "entry_gate"
+    ],
+    "missing_text": [
+     {
+      "en": "Entry gate",
+      "hi": "प्रवेश द्वार"
+     }
+    ],
+    "entry_gate": "Gate 1, Ambulance bay"
+   },
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 30,
+   "type": "hospital_ready",
+   "at": "2026-12-27T08:24:24.861484+00:00",
+   "urgent": false,
+   "text": {
+    "en": "Demo East Heart Centre (fictional) is ready. Use Gate 1, Ambulance bay.",
+    "hi": "Demo East Heart Centre (fictional) तैयार है। Gate 1, Ambulance bay से आएँ।"
+   },
+   "data": {
+    "ready": true,
+    "missing": [],
+    "missing_text": [],
+    "entry_gate": "Gate 1, Ambulance bay"
+   },
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 32,
+   "type": "public_alert_ended",
+   "at": "2026-12-27T08:24:32.532455+00:00",
+   "urgent": false,
+   "text": {
+    "en": "SIMULATED public alert ended on Max Mueller Marg.",
+    "hi": "Max Mueller Marg पर नकली (SIMULATED) सार्वजनिक सूचना समाप्त।"
+   },
+   "data": {
+    "public_alert": {
+     "id": "PA-5O3eHYSZ",
+     "state": "ended",
+     "simulated": true,
+     "label": "SIMULATED",
+     "road": "Max Mueller Marg",
+     "area": {
+      "lat": 28.59545,
+      "lon": 77.22343,
+      "radius_m": 300
+     },
+     "text": {
+      "en": "Ambulance coming on Max Mueller Marg. Please keep left and give way.",
+      "hi": "Max Mueller Marg पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+     },
+     "approved_by": "authority",
+     "started_at": "2026-12-27T08:24:24.390596+00:00",
+     "ended_at": "2026-12-27T08:24:32.532455+00:00",
+     "end_reason": "the ambulance has passed",
+     "sent": {
+      "channel": "SIMULATED",
+      "simulated": true,
+      "people_reached": 0
+     },
+     "nearest_m": 3
+    }
+   },
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 35,
+   "type": "step_done",
+   "at": "2026-12-27T08:25:00.129853+00:00",
+   "urgent": false,
+   "text": {
+    "en": "The ambulance reached the hospital.",
+    "hi": "एम्बुलेंस अस्पताल पहुँची।"
+   },
+   "data": {
+    "step": "reached_hospital"
+   },
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 38,
+   "type": "step_done",
+   "at": "2026-12-27T08:25:00.448203+00:00",
+   "urgent": false,
+   "text": {
+    "en": "Handover is done.",
+    "hi": "मरीज़ सौंप दिया गया।"
+   },
+   "data": {
+    "step": "handover_done"
+   },
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  },
+  {
+   "id": 39,
+   "type": "case_closed",
+   "at": "2026-12-27T08:25:00.448203+00:00",
+   "urgent": false,
+   "text": {
+    "en": "Transfer finished for patient P-2ZPPR.",
+    "hi": "मरीज़ P-2ZPPR का ट्रांसफ़र पूरा हुआ।"
+   },
+   "data": {},
+   "simulated": true,
+   "case_id": "_Fp5L6E9SUM7"
+  }
+ ],
+ "last_id": 39
+}

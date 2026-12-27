@@ -1,0 +1,52 @@
+{
+ "id": "A-xZ1oB5-P7VI",
+ "ambulance": "AMB-01",
+ "state": "informed",
+ "route_area": {
+  "roads": [
+   "Defence Colony Flyover",
+   "Lala Lajpat Rai Path",
+   "Lodhi Road",
+   "Feroze Gandhi Road"
+  ],
+  "direction": {
+   "key": "S",
+   "text": {
+    "en": "south",
+    "hi": "दक्षिण"
+   }
+  },
+  "note": "our estimate of the route; the driver follows Google Maps and may take another"
+ },
+ "informed_at": "2026-12-27T08:24:23.416481+00:00",
+ "acknowledged_at": null,
+ "clearing_at": null,
+ "ended_at": null,
+ "public": [],
+ "simulated": true,
+ "position": {
+  "lat": 28.5995,
+  "lon": 77.219,
+  "at": "2026-12-27T08:24:23.406921+00:00",
+  "age_s": 0,
+  "stale": false,
+  "simulated": false
+ },
+ "eta": {
+  "label": "estimate, not validated for ambulances",
+  "minutes": 13.8,
+  "minutes_low": 10.0,
+  "minutes_high": 19.6,
+  "distance_m": 4148,
+  "arrive_at": "2026-12-27T08:38:08.344845+00:00",
+  "calculated_at": "2026-12-27T08:24:23.299444+00:00",
+  "method": "road_map",
+  "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
+  "speed_sources": {
+   "road_type_median": 1.0
+  },
+  "live_bus_age_min": null,
+  "bus_data_until": "2026-12-23T16:00:00+00:00",
+  "bus_data_age_h": 88.4
+ }
+}

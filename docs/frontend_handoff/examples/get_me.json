@@ -1,0 +1,11 @@
+{
+ "username": "sender",
+ "role": "sending_hospital",
+ "hospital": {
+  "id": "demo-north",
+  "name": "Demo North Clinic (fictional)",
+  "lat": 28.5995,
+  "lon": 77.219
+ },
+ "ambulance": null
+}
