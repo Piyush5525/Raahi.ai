@@ -51,7 +51,7 @@ ABOUT = {
         "that staff can write it on the patient's file. Make a `request_id` when the form opens (for example `crypto.randomUUID()`), so that a "
         "double tap cannot send two. Put the names of AI-filled fields in `ai_filled`.",
         ["422: `staff_confirmed` is not true, a field is missing, or a text seems to hold a phone number, name, address or ID"]),
-    "GET /api/cases": ("Your cases, newest first. `?status=open`, `closed` or `cancelled`.", []),
+    "GET /api/cases": ("Your cases, newest first: every running case, and the newest 200 finished ones. `?status=open`, `closed` or `cancelled`.", []),
     "GET /api/cases/{case_id}": ("One case, with only what your role may see. Fields you may not see are missing. `next_action` says what this user "
                                  "should do now. See the `case_for_*.json` examples.", ["404: not your case (also after your hospital declined it)"]),
     "POST /api/cases/{case_id}/answer": ("Accept, accept with limits (needs `limits`) or decline (needs `reason`). After a decline the hospital no longer sees the case.",
@@ -338,7 +338,7 @@ def examples():
 def openapi(made):
     """What the server says about itself, without the old app, and with our words."""
     whole = json.loads(json.dumps(made.openapi()))
-    whole["info"] = {"title": "Raahi.ai transfer API", "version": "1.5.1", "description": "SIMULATED demo. See API.md."}
+    whole["info"] = {"title": "Raahi.ai transfer API", "version": "1.5.2", "description": "SIMULATED demo. See API.md."}
     whole["paths"] = {k: v for k, v in whole["paths"].items() if k.startswith("/api/")}
     used, new = set(), set(re.findall(r"#/components/schemas/(\w+)", json.dumps(whole["paths"]))) | {"PositionInfo", "Estimate", "LiveEvent"}
     while new - used:

@@ -29,7 +29,7 @@ Everywhere:
 | Finished: timeline, both handover times, slowest step | none | `GET /api/cases/{case_id}/timeline` |
 | Averages | none | `GET /api/times` |
 
-**While the AI reads** (about 10 seconds). The form stays open: never cover it or lock it.
+**While the AI reads** (mostly 3 to 5 seconds, at most 45). The form stays open: never cover it or lock it.
 
 1. "Fill" sends the note, with the fields that staff have already touched as `typed`. The answer `reading` comes at once.
 2. Show "AI is reading the note... 6 s" (`seconds`) beside the note. Ask again every second, with all touched fields in `typed`.
@@ -109,7 +109,7 @@ The driver does not wait for the hospital's confirmation. For the job list use `
 | Case, `answer_referral` | **Accept**; also: Accept with limits, Decline | `POST /api/cases/{case_id}/answer` |
 | Case, `get_ready`: checklist | next state of each item: Arranging, Ready | `POST .../checklist/{item_id}`, `POST .../gate` |
 | Ambulance on a map, arrival estimate | none | live `position`, `ambulance_left`, `ambulance_near`, `ambulance_arrived` |
-| Case, `confirm_received`, after the driver's "Handover done" | **Patient received**; also: Patient has not arrived | `POST .../received`; `POST .../not-arrived` |
+| Case, `confirm_received`, after the driver's "Handover done". Also before it, if the ambulance came before this hospital had answered | **Patient received**; also, only once `status` is `waiting_for_confirmation`: Patient has not arrived | `POST .../received`; `POST .../not-arrived` |
 | Case, `closed_unconfirmed` | small: Patient received (adds it to the record), Patient has not arrived | the same two |
 
 `basic_ambulance_assigned`: show the hospital which equipment the ambulance does not have (`basic_for_advanced` on the case).

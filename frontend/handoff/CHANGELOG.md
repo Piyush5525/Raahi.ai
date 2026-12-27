@@ -2,6 +2,24 @@
 
 No endpoint, event or field is renamed or removed without a line here. New ones are listed too.
 
+## 1.5.2 (28 December 2026)
+
+No endpoint, event or field was renamed, removed or added. Screens made for 1.5.x keep working.
+
+**Repaired**
+
+- `GET /api/cases`: a running case no longer drops off the list when 200 newer cases exist. The list now has every running case and the newest 200 finished ones.
+- `next_action` of the receiving hospital: if the ambulance arrives before the hospital has answered, it is now `confirm_received` (show **Patient received**).
+  Before it stayed `answer_referral`, though the server refuses an answer then. "Patient has not arrived" still gives 409 until the driver taps "Handover done".
+  The reminders to answer stop then too.
+- `GET /api/alerts` keeps its order (newest first) when an alert changes.
+- `estimate.how` says "No open way found on our road map" or "Very near" where it wrongly said "Outside our road map".
+
+**Better**
+
+- The AI reads a note in 3 to 5 seconds, not 10. It misses fewer needs, and "blood in urine" is no longer a need for blood.
+- With 20 cases at once the slowest answer is quicker.
+
 ## 1.5.1 (28 December 2026)
 
 Folders were moved. No endpoint, event or field changed.

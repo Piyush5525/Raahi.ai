@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Raahi.ai transfer API",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "SIMULATED demo. See API.md."
  },
  "paths": {
@@ -399,7 +399,7 @@
     ]
    },
    "get": {
-    "summary": "Your cases, newest first.",
+    "summary": "Your cases, newest first: every running case, and the newest 200 finished ones.",
     "operationId": "cases_api_cases_get",
     "parameters": [
      {
@@ -448,7 +448,7 @@
       }
      }
     },
-    "description": "Your cases, newest first. `?status=open`, `closed` or `cancelled`.",
+    "description": "Your cases, newest first: every running case, and the newest 200 finished ones. `?status=open`, `closed` or `cancelled`.",
     "security": [
      {
       "token": []

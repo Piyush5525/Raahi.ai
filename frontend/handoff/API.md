@@ -617,7 +617,7 @@ Example of an error (403), after sending `{"priority": "critical", "reason": "He
 
 **Who:** sending_hospital, ambulance_service, driver, receiving_hospital
 
-Your cases, newest first. `?status=open`, `closed` or `cancelled`.
+Your cases, newest first: every running case, and the newest 200 finished ones. `?status=open`, `closed` or `cancelled`.
 
 Comes back (200):
 

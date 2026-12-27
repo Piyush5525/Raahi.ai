@@ -292,6 +292,7 @@ Resume from here with "continue". Before: 1168 tests, slowest of 20 cases at onc
 | step | status |
 |---|---|
 | 1 starting point | done |
-| 2 find bugs, 4 loop | round 1 going on; new tests in `backend/tests/test_wf_16_full_test.py`, `ML/tests/test_wf_14_note_rules.py`, `test_wf_17_quick_reader.py` |
+| 2 find bugs, 4 loop | rounds 1 to 3 done (each found a High problem, all mended; decisions 148 to 157). Old ML parts give the same results. Stop after two clean rounds in a row or 8 rounds |
+| handoff | 1.5.2 written |
 | 3 AI notes | improved on `practice2_notes.jsonl` only. `final2_notes.jsonl` (20) is NOT run yet: run it once at the very end, change nothing after it |
 | 5 final check | open: all tests 3 times, 3 workflow runs, AI run, speed 4 runs, handoff, CHANGELOG, PROJECT_SUMMARY, secret check, push, fresh copy |

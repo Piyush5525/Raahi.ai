@@ -310,3 +310,18 @@ Four folders (28 December 2026):
 147. `.gitattributes` makes Git give every computer the same line ends (LF). A change of branch on 27 Dec 2026 had rewritten the files with Windows line ends. The bus speed tables
      carry a fingerprint of the code that made them, so the app refused its own tables and did not start on this laptop. The code and the tables were right and were not changed;
      only the line ends were put back. A test in `backend/tests/test_road_names.py` watches this. A fresh copy from GitHub was not affected, because it has no saved tables.
+
+Full test of backend and ML (28 December 2026, handoff 1.5.2):
+
+148. The list of cases always holds every running case. Only finished ones are limited, to the newest 200.
+149. If the ambulance arrives before the hospital has answered, the hospital is asked to confirm the patient, not to answer: an answer is refused by then. "Patient has not arrived" stays
+     possible only after the driver's "Handover done", as before.
+150. The seconds of each road are kept between two routes and only the changed ones are worked out again. A test compares them with the full calculation. Routes and times are the same.
+151. The AI guesses several words at once from the note itself and checks them together (prompt lookup). The answers are the same, word for word, on 29 notes and 40 road reports, in about a
+     third of the time. The model, its instructions and the 20 seconds did not change.
+152. If the 20 seconds end inside the last field (the free note), the other fields are kept. Any earlier cut still means: fill in the form by hand.
+153. Blood that the patient loses ("blood in urine", "khoon ki ulti") is no need, unless words close to it ask for blood. In doubt it stays.
+154. "Not" and "nahi" take away only the need they stand beside. Where a sentence can be read both ways ("no need of ventilator and ICU chahiye") both needs stay: one too many is safer.
+155. This replaces 121: only real orders to the AI are left out. "Do not forget the oxygen", "as per doctor's instructions" and "prompt transfer" tell about the patient and are used.
+156. After a cancelled or replaced trip the ambulance is still listed at its last known base, not where it really is: its track was deleted for privacy. The owner may decide otherwise.
+157. The old table `ML/results/size_comparison.md` was made before the counting rules changed on 23 December 2026 and cannot be made again exactly. It was left as it is.
