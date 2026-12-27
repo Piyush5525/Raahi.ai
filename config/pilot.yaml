@@ -15,3 +15,10 @@ recorder:
   backoff_max_s: 600             # retry delays double from poll_s up to this
   gap_after_s: 90                # longer than this between good polls is logged as a gap
   min_free_gb: 25                # stop below this
+
+# The city. Everything about the place itself is in this file: to move to another city, change this file and
+# fetch its map again (src/roads.py, then src/route_map.py fetch).
+city:
+  name: {en: "Delhi", hi: "दिल्ली"}
+  utc_offset_minutes: 330
+  max_position_km: 60      # an ambulance position further than this from the centre is refused as a mistake

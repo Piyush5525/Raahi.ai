@@ -1,0 +1,694 @@
+"""The web layer of the patient transfer workflow, all under /api. All rules are in workflow.py.
+
+After a change here run:  python scripts/make_handoff.py  (and note it in docs/frontend_handoff/CHANGELOG.md).
+"""
+import asyncio
+from typing import Annotated, Any, Literal
+
+from fastapi import Depends, Query, WebSocket, WebSocketDisconnect
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from api_service import Refused
+
+Priority = Literal["critical", "urgent", "stable"]
+Need = Literal["icu_bed", "ventilator", "oxygen", "blood", "specialist", "cath_lab", "operation_theatre", "other"]
+AgeGroup = Literal["newborn", "child", "teen", "adult", "senior", "unknown"]
+AmbulanceType = Literal["basic", "advanced"]
+Equipment = Literal["stretcher", "oxygen", "ventilator", "monitor", "blood_box"]
+Role = Literal["sending_hospital", "ambulance_service", "driver", "receiving_hospital", "authority", "operator"]
+Step = Literal["accepted", "started", "reached_patient", "patient_on_board", "on_the_way", "reached_hospital", "handover_done"]
+CheckState = Literal["not_started", "arranging", "ready"]
+CaseStatus = Literal["open", "closed", "cancelled"]
+Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+
+
+# ---- what is sent -------------------------------------------------------------
+
+class In(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # a misspelt field is an error, not silently lost
+
+
+class LoginIn(In):
+    username: str = Field(max_length=64)
+    password: str = Field(max_length=128)
+
+
+class NoteIn(In):
+    text: str = Field(max_length=2000)
+
+
+class ShortlistIn(In):
+    needs: list[Need] = Field(max_length=8)
+    case_id: str | None = Field(None, description="leaves out hospitals that declined this case")
+
+
+class ReferralIn(In):
+    priority: Priority
+    reason: Line
+    needs: list[Need] = Field(max_length=8)
+    other_need: Short | None = None
+    age_group: AgeGroup
+    ambulance_type: AmbulanceType
+    receiving_hospital: str = Field(max_length=64)
+    contact_person: Short
+    note: str | None = Field(None, max_length=600)
+    ai_filled: list[Literal["reason", "needs", "other_need", "ambulance_type", "age_group", "contact_person", "note"]] = []
+    staff_confirmed: bool = Field(description="true once a member of staff has checked the form")
+    request_id: str | None = Field(None, min_length=8, max_length=64, description="made by the screen; the same one never makes two cases")
+
+
+class AnswerIn(In):
+    answer: Literal["accepted", "accepted_with_limits", "declined"]
+    reason: str | None = Field(None, max_length=300)
+    limits: str | None = Field(None, max_length=300)
+    cannot_provide: list[Need] = []
+
+
+class HospitalIn(In):
+    receiving_hospital: str = Field(max_length=64)
+    reason: str | None = Field(None, max_length=300)
+
+
+class ReasonIn(In):
+    reason: Line
+
+
+class AssignIn(In):
+    ambulance_id: str = Field(max_length=32)
+    reason: str | None = Field(None, max_length=300, description="needed only to replace an ambulance")
+
+
+class StepIn(In):
+    step: Step
+
+
+class EquipmentIn(In):
+    items: dict[Equipment, bool]
+
+
+class HelpIn(In):
+    kind: Literal["breakdown", "medical", "blocked", "other"] = "other"
+
+
+class PositionIn(In):
+    lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    lon: float = Field(ge=-180, le=180, allow_inf_nan=False)
+    seq: int | None = Field(None, ge=0, description="rising number, for example Date.now(); older ones are ignored")
+
+
+class ChecklistIn(In):
+    status: CheckState
+    who: Short | None = None
+
+
+class GateIn(In):
+    gate: Short
+
+
+class AlertIn(In):
+    action: Literal["acknowledge", "clearing", "approve_public", "stop_public"]
+
+
+class SimulateIn(In):
+    action: Literal["start", "stop"]
+    speed: float = Field(8, ge=1, le=30)
+    auto_steps: bool = False
+
+
+# ---- what comes back ------------------------------------------------------------
+
+class Out(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # nothing may leave that is not written down here
+
+
+class Text(Out):
+    en: str
+    hi: str
+
+
+class Hospital(Out):
+    id: str
+    name: str
+    lat: float
+    lon: float
+
+
+class LoginOut(Out):
+    token: str
+    role: Role
+    username: str
+
+
+class MeOut(Out):
+    username: str
+    role: Role
+    hospital: Hospital | None
+    ambulance: str | None
+
+
+class Option(Out):
+    id: str
+    label: Text
+
+
+class OptionsOut(Out):
+    priorities: list[Option]
+    needs: list[Option]
+    age_groups: list[Option]
+    ambulance_types: list[Option]
+    equipment: list[Option]
+    help_kinds: list[Option]
+    checklist_states: list[Option]
+    driver_steps: list[Option]
+    city: Text
+    hospital_answer_s: int
+    demo_mode: bool
+    sample_referrals: list[dict[str, Any]]
+    hindi_checked: bool
+
+
+class AiStatus(Out):
+    state: Literal["idle", "loading", "ready", "off"]
+    reason: Literal["failed", "low_memory"] | None
+    message: str | None
+
+
+class AiField(Out):
+    value: str | list[Need]
+    known: bool
+    filled_by: Literal["ai"]
+
+
+class NoteOut(Out):
+    ai: Literal["ready", "loading", "off"]
+    message: str
+    fields: dict[str, AiField] | None
+    staff_must_choose: list[str]
+    staff_must_confirm: bool
+    model: str | None
+
+
+class Estimate(Out):
+    label: str
+    minutes: float
+    minutes_low: float
+    minutes_high: float
+    distance_m: int
+    arrive_at: str
+    calculated_at: str
+    method: Literal["road_map", "straight_line"]
+    how: str
+    speed_sources: dict[str, float]
+    live_bus_age_min: list[int] | None
+    bus_data_until: str | None
+    bus_data_age_h: float | None
+    to: Literal["pickup", "receiving_hospital"] | None = None
+
+
+class ShortlistHospital(Hospital):
+    matches: bool
+    missing: list[Need]
+    missing_text: list[Text]
+    ask_hospital: list[str]
+    status: dict[str, int]
+    status_note: str
+    estimate: Estimate
+
+
+class ShortlistOut(Out):
+    hospitals: list[ShortlistHospital]
+    how: str
+
+
+class Referral(Out):
+    priority: Priority
+    reason: str
+    needs: list[Need]
+    other_need: str | None
+    age_group: AgeGroup
+    ambulance_type: AmbulanceType
+    contact_person: str
+    note: str
+    ai_filled: list[str]
+    confirmed_by: str
+
+
+class HospitalAnswer(Out):
+    state: Literal["waiting", "accepted", "accepted_with_limits", "declined"]
+    asked_at: str | None = None
+    answered_at: str | None = None
+    reason: str | None = None
+    limits: str | None = None
+    cannot_provide: list[Need] = []
+    reminders: int = 0
+    reminded_at: str | None = None
+
+
+class DeclinedBy(Out):
+    hospital: Hospital
+    reason: str
+    at: str
+
+
+class CaseAmbulance(Out):
+    id: str
+    type: AmbulanceType
+    driver_name: str
+    equipment: list[Equipment]
+    assigned_at: str
+
+
+class CheckItem(Out):
+    id: str
+    label: Text
+    status: CheckState
+    who: str | None
+    updated_at: str | None
+
+
+class Readiness(Out):
+    ready: bool
+    missing: list[str]
+    missing_text: list[Text]
+    entry_gate: str
+
+
+class EquipmentCheck(Out):
+    items: dict[str, bool]
+    missing: list[str]
+    at: str
+    blocks: Literal[False]
+
+
+class HelpCall(Out):
+    kind: str
+    at: str
+    seen_at: str | None
+
+
+class PositionInfo(Out):
+    lat: float
+    lon: float
+    at: str
+    age_s: int
+    stale: bool
+    simulated: bool
+
+
+class CaseOut(Out):
+    """Fields a role may not see are left out, not null."""
+    id: str
+    status: CaseStatus
+    hospital_answer: HospitalAnswer
+    patient_code: str | None = None
+    simulated: bool | None = None
+    created_at: str | None = None
+    updated_at: str | None = None
+    closed_at: str | None = None
+    cancel_reason: str | None = None
+    priority: Priority | None = None
+    needs: list[Need] | None = None
+    other_need: str | None = None
+    ambulance_type: AmbulanceType | None = None
+    sending_hospital: Hospital | None = None
+    receiving_hospital: Hospital | None = None
+    referral: Referral | None = Field(None, description="hospitals only")
+    declined: list[DeclinedBy] | None = Field(None, description="sending hospital and ambulance service only")
+    ambulance: CaseAmbulance | None = None
+    driver_step: Step | None = None
+    next_step: Step | None = Field(None, description="driver only")
+    next_action: str | None = Field(None, description="the one thing this user should do now")
+    equipment_needed: list[Option] | None = Field(None, description="driver only")
+    equipment_check: EquipmentCheck | None = None
+    help: HelpCall | None = None
+    checklist: list[CheckItem] | None = None
+    readiness: Readiness | None = None
+    position: PositionInfo | None = None
+    eta: Estimate | None = None
+    warnings: list[str] | None = Field(None, description="only in the reply to assign")
+    repeated: bool | None = Field(None, description="only in the reply to a step: it had been done already")
+
+
+class CasesOut(Out):
+    cases: list[CaseOut]
+
+
+class FleetAmbulance(Out):
+    id: str
+    type: AmbulanceType
+    equipment: list[Equipment]
+    driver_name: str
+    lat: float
+    lon: float
+    free: bool
+    case_id: str | None
+
+
+class FleetOut(Out):
+    ambulances: list[FleetAmbulance]
+
+
+class FreeAmbulance(FleetAmbulance):
+    right_type: bool
+    missing_equipment: list[Equipment]
+    warnings: list[str]
+    estimate: Estimate
+
+
+class FreeOut(Out):
+    ambulances: list[FreeAmbulance]
+
+
+class NavigationOut(Out):
+    to: Literal["pickup", "receiving_hospital"]
+    hospital: Hospital
+    entry_gate: str | None
+    google_maps_url: str
+    hospital_has_accepted: bool | None
+
+
+class PositionOut(Out):
+    case_id: str
+    position: PositionInfo | None
+    eta: Estimate | None
+
+
+class TimelineStep(Out):
+    step: str
+    at: str
+    attempt: int
+
+
+class TimelineOut(Out):
+    case_id: str
+    patient_code: str
+    simulated: bool
+    steps: list[TimelineStep]
+    minutes: dict[str, float]
+    total_minutes: float | None
+    slowest: str | None
+    note: str
+    time_saved: None
+    time_saved_note: str
+
+
+class Averages(Out):
+    cases: int
+    average_minutes: dict[str, float]
+    slowest: str | None
+
+
+class AveragesOut(Out):
+    simulated: Averages
+    real: Averages
+    time_saved: None
+    time_saved_note: str
+
+
+class AuditRow(Out):
+    at: str
+    actor: str
+    role: str
+    action: str
+    reason: str
+
+
+class AuditOut(Out):
+    entries: list[AuditRow]
+
+
+class Direction(Out):
+    key: str
+    text: Text
+
+
+class RouteArea(Out):
+    roads: list[str]
+    direction: Direction | None
+    note: str
+
+
+class Area(Out):
+    lat: float
+    lon: float
+    radius_m: int
+
+
+class Sent(Out):
+    channel: str
+    simulated: bool
+    people_reached: int
+
+
+class PublicAlert(Out):
+    id: str
+    state: Literal["active", "ended"]
+    simulated: bool
+    label: str
+    road: str | None
+    area: Area
+    text: Text
+    approved_by: str
+    started_at: str
+    ended_at: str | None
+    end_reason: str | None
+    sent: Sent
+    nearest_m: int | None = None
+
+
+class AlertOut(Out):
+    """What the authority sees: nothing about the patient."""
+    id: str
+    ambulance: str
+    state: Literal["informed", "acknowledged", "clearing"]
+    route_area: RouteArea
+    informed_at: str
+    acknowledged_at: str | None
+    clearing_at: str | None
+    ended_at: str | None
+    public: list[PublicAlert]
+    simulated: bool
+    position: PositionInfo | None
+    eta: Estimate | None
+
+
+class AlertsOut(Out):
+    alerts: list[AlertOut]
+
+
+class LiveEvent(Out):
+    id: int
+    type: str
+    at: str
+    urgent: bool
+    text: Text
+    data: dict[str, Any]
+    simulated: bool
+    case_id: str | None = None
+
+
+class EventsOut(Out):
+    events: list[LiveEvent]
+    last_id: int
+
+
+class SimulateOut(Out):
+    case_id: str
+    running: bool
+    speed: float
+    auto_steps: bool
+    simulated: bool
+
+
+PING_S = 5
+
+
+def add(app, flow, user):
+    """Put the workflow's endpoints on the app. user: the dependency that turns a token into (name, role)."""
+    service = flow.service
+
+    def only(*roles):
+        def check(who=Depends(user)):
+            if who[1] not in roles:
+                raise Refused(403, f"only for: {', '.join(roles)}")
+            return who
+        check.roles = roles  # read by scripts/make_handoff.py
+        return Depends(check)
+
+    hospital, sender, ambulances, driver, receiver, authority = "receiving_hospital", only("sending_hospital"), only("ambulance_service"), \
+        only("driver"), only("receiving_hospital"), only("authority")
+    people = only("sending_hospital", "ambulance_service", "driver", hospital)
+    anyone = only("sending_hospital", "ambulance_service", "driver", hospital, "authority")
+
+    def path(method, where, reply, **more):
+        return getattr(app, method)("/api" + where, response_model=reply, response_model_exclude_unset=True, **more)
+
+    @path("post", "/login", LoginOut)
+    def login(body: LoginIn):
+        return service.login(body.username, body.password)
+
+    @path("get", "/me", MeOut)
+    def me(who=anyone):
+        return flow.me(*who)
+
+    @path("get", "/options", OptionsOut)
+    def options(who=anyone):
+        return flow.options()
+
+    @path("get", "/ai", AiStatus)
+    def ai(who=sender):
+        return flow.notes.status()
+
+    @path("post", "/referrals/from-note", NoteOut)
+    def from_note(body: NoteIn, who=sender):
+        return flow.notes.read(who[0], body.text)
+
+    @path("post", "/hospitals/shortlist", ShortlistOut)
+    def shortlist(body: ShortlistIn, who=sender):
+        return flow.shortlist(who[0], body.needs, body.case_id)
+
+    @path("post", "/cases", CaseOut, status_code=201)
+    def create(body: ReferralIn, who=sender):
+        return flow.create(*who, body.model_dump())
+
+    @path("get", "/cases", CasesOut)
+    def cases(status: CaseStatus | None = None, who=people):
+        return {"cases": flow.cases(*who, status)}
+
+    @path("get", "/cases/{case_id}", CaseOut)
+    def case(case_id: str, who=people):
+        with flow.lock:
+            return flow.view(flow._mine(*who, case_id), who[1])
+
+    @path("post", "/cases/{case_id}/answer", CaseOut)
+    def answer(case_id: str, body: AnswerIn, who=receiver):
+        return flow.answer(*who, case_id, body.model_dump())
+
+    @path("post", "/cases/{case_id}/hospital", CaseOut)
+    def change_hospital(case_id: str, body: HospitalIn, who=sender):
+        return flow.change_hospital(*who, case_id, body.receiving_hospital, body.reason)
+
+    @path("post", "/cases/{case_id}/cancel", CaseOut)
+    def cancel(case_id: str, body: ReasonIn, who=sender):
+        return flow.cancel(*who, case_id, body.reason)
+
+    @path("get", "/ambulances", FleetOut)
+    def fleet(who=ambulances):
+        return {"ambulances": flow.fleet()}
+
+    @path("get", "/cases/{case_id}/ambulances", FreeOut)
+    def free(case_id: str, who=ambulances):
+        return {"ambulances": flow.free_ambulances(*who, case_id)}
+
+    @path("post", "/cases/{case_id}/assign", CaseOut)
+    def assign(case_id: str, body: AssignIn, who=ambulances):
+        return flow.assign(*who, case_id, body.ambulance_id, body.reason)
+
+    @path("post", "/cases/{case_id}/help/seen", CaseOut)
+    def help_seen(case_id: str, who=ambulances):
+        return flow.help_seen(*who, case_id)
+
+    @path("post", "/cases/{case_id}/steps", CaseOut)
+    def step(case_id: str, body: StepIn, who=driver):
+        return flow.step(*who, case_id, body.step)
+
+    @path("post", "/cases/{case_id}/equipment-check", CaseOut)
+    def equipment(case_id: str, body: EquipmentIn, who=driver):
+        return flow.equipment_check(*who, case_id, body.items)
+
+    @path("post", "/cases/{case_id}/help", CaseOut)
+    def ask_help(case_id: str, body: HelpIn, who=driver):
+        return flow.ask_help(*who, case_id, body.kind)
+
+    @path("get", "/cases/{case_id}/navigation", NavigationOut)
+    def navigation(case_id: str, who=driver):
+        return flow.navigation(*who, case_id)
+
+    @path("post", "/cases/{case_id}/position", PositionOut)
+    def position(case_id: str, body: PositionIn, who=driver):
+        return flow.position(*who, case_id, body.lat, body.lon, body.seq)
+
+    @path("post", "/cases/{case_id}/checklist/{item_id}", CaseOut)
+    def checklist(case_id: str, item_id: str, body: ChecklistIn, who=receiver):
+        return flow.checklist(*who, case_id, item_id, body.status, body.who)
+
+    @path("post", "/cases/{case_id}/gate", CaseOut)
+    def gate(case_id: str, body: GateIn, who=receiver):
+        return flow.gate(*who, case_id, body.gate)
+
+    @path("get", "/cases/{case_id}/timeline", TimelineOut)
+    def timeline(case_id: str, who=people):
+        return flow.timeline(*who, case_id)
+
+    @path("get", "/cases/{case_id}/audit", AuditOut)
+    def audit(case_id: str, who=people):
+        return {"entries": flow.audit(*who, case_id)}
+
+    @path("get", "/times", AveragesOut)
+    def times(who=only("sending_hospital", "ambulance_service", hospital)):
+        return flow.averages(*who)
+
+    @path("get", "/alerts", AlertsOut)
+    def alerts(open_only: bool = True, who=authority):
+        return {"alerts": flow.alerts(open_only)}
+
+    @path("get", "/alerts/{alert_id}", AlertOut)
+    def alert(alert_id: str, who=authority):
+        return flow.alert(alert_id)
+
+    @path("post", "/alerts/{alert_id}/action", AlertOut)
+    def alert_action(alert_id: str, body: AlertIn, who=authority):
+        return flow.alert_action(*who, alert_id, body.action)
+
+    @path("get", "/events", EventsOut)
+    def events(after: int = Query(0, ge=0), who=anyone):
+        found = flow.store.events(flow.inbox(*who), after)
+        return {"events": found, "last_id": found[-1]["id"] if found else after}
+
+    @path("post", "/demo/cases/{case_id}/drive", SimulateOut)
+    def drive(case_id: str, body: SimulateIn, who=only("ambulance_service", "driver")):
+        return flow.simulate(*who, case_id, body.action, body.speed, body.auto_steps)
+
+    @app.websocket("/api/live")
+    async def live(socket: WebSocket):
+        await socket.accept()
+        clock = asyncio.get_running_loop().time
+        try:
+            # the token comes in the first message, not in the address, so it is not written to access logs
+            first = await asyncio.wait_for(socket.receive_json(), timeout=5)
+            token = str(first.get("token", ""))
+            who = await run_in_threadpool(service.who, token)
+            box = flow.inbox(*who)
+            if box is None:
+                raise Refused(403, "this user has no live updates here")
+            newest = await run_in_threadpool(flow.store.last_event, box)
+            seen = first.get("after")
+            seen = newest if seen is None else max(int(seen), 0)
+            await socket.send_json({"type": "hello", "last_id": newest})
+            sent, beat, looked = {}, clock(), 0.0
+            while True:
+                await run_in_threadpool(service.who, token)  # an expired login ends the stream
+                for event in await run_in_threadpool(flow.store.events, box, seen):
+                    seen = event["id"]
+                    await socket.send_json(event)
+                if clock() - looked >= 1:
+                    looked = clock()
+                    for moved in await run_in_threadpool(flow.moving, *who):
+                        key = moved.get("case_id") or moved.get("alert_id")
+                        mark = (moved["position"]["at"], moved["position"]["stale"])
+                        if sent.get(key) != mark:
+                            sent[key] = mark
+                            await socket.send_json(moved)
+                if clock() - beat > PING_S:  # lets the screen tell a quiet time from a dead connection
+                    beat = clock()
+                    await socket.send_json({"type": "ping"})
+                try:
+                    await asyncio.wait_for(socket.receive_text(), timeout=0.3)  # notices a closed connection
+                except TimeoutError:
+                    pass
+        except (Refused, TimeoutError, ValueError, TypeError, AttributeError, KeyError):
+            await socket.close(code=1008)
+        except WebSocketDisconnect:
+            pass

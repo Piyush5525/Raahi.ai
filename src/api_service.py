@@ -22,7 +22,7 @@ from route_engine import CLEAR, CLOSED, ETA_LABEL, NOT_SUPPORTED, PARTIAL, WARNI
 from route_map import HOSPITAL_NOTE, incident_state, segments_near
 from traffic import Traffic
 
-ROLES = ("driver", "operator", "authority")
+ROLES = ("driver", "operator", "authority", "sending_hospital", "receiving_hospital", "ambulance_service")
 DECIDERS = ("operator", "authority")
 ACTIONS = ("request_evidence", "open", "partial", "closed", "close", "uncertain", "reopen")
 SESSION_S = 12 * 3600
@@ -452,6 +452,8 @@ class Service:
     # ---- reports and decisions ------------------------------------------------
 
     def report(self, user, role, body):
+        if role not in SOURCE:
+            raise Refused(403, "this user does not report road problems")
         now = self.clock()
         with self.lock:
             times = [t for t in self.report_times.get(user, []) if (now - t).total_seconds() < 60]
@@ -484,7 +486,9 @@ class Service:
         return {"roads": list(dict.fromkeys(net.edges[i].name or UNNAMED for i in edges))}
 
     def reader_status(self):
-        return {"state": self.reader.state}
+        """Asked when a report form is opened, so this is when the model is first needed."""
+        state = self.reader.wake() if hasattr(self.reader, "wake") else self.reader.state
+        return {"state": "off" if state == "low_memory" else state}
 
     def read_report(self, user, role, text, lat, lon):
         """Fill a report form from typed text. Nothing is stored or sent: that takes `report`."""

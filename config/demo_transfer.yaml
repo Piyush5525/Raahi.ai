@@ -1,0 +1,33 @@
+# SIMULATED demo data. Every hospital, ambulance and person here is FICTIONAL. The positions are ordinary points on
+# the map, not real hospitals or depots. Bed and equipment status is invented: no real hospital is connected.
+hospitals:
+  - {id: demo-north, name: "Demo North Clinic (fictional)", lat: 28.5995, lon: 77.2190, gate: "Main gate", can: {oxygen: 4}}
+  - {id: demo-west, name: "Demo West Nursing Home (fictional)", lat: 28.5665, lon: 77.1790, gate: "Main gate", can: {oxygen: 2}}
+  - {id: demo-south, name: "Demo South Hospital (fictional)", lat: 28.5355, lon: 77.2090, gate: "Gate 2, Emergency",
+     can: {icu_bed: 3, ventilator: 2, oxygen: 12, blood: 1, specialist: 2, cath_lab: 1, operation_theatre: 2}}
+  - {id: demo-east, name: "Demo East Heart Centre (fictional)", lat: 28.5700, lon: 77.2400, gate: "Gate 1, Ambulance bay",
+     can: {icu_bed: 2, ventilator: 1, oxygen: 8, specialist: 1, cath_lab: 1, blood: 1}}
+  - {id: demo-southeast, name: "Demo Trauma Hospital (fictional)", lat: 28.5430, lon: 77.2350, gate: "Trauma gate",
+     can: {icu_bed: 1, ventilator: 1, oxygen: 10, blood: 1, specialist: 1, operation_theatre: 1}}
+  - {id: demo-southwest, name: "Demo Southwest Hospital (fictional)", lat: 28.5450, lon: 77.1850, gate: "Gate 3",
+     can: {icu_bed: 0, ventilator: 0, oxygen: 6, blood: 1, operation_theatre: 1}}
+ambulances:  # type: advanced (advanced life support) or basic (basic life support)
+  - {id: AMB-01, type: advanced, driver: driver, driver_name: "Driver One (fictional)", lat: 28.5900, lon: 77.2380,
+     equipment: [stretcher, oxygen, ventilator, monitor, blood_box]}
+  - {id: AMB-02, type: basic, driver: driver2, driver_name: "Driver Two (fictional)", lat: 28.5950, lon: 77.2150,
+     equipment: [stretcher, oxygen]}
+  - {id: AMB-03, type: advanced, driver: driver3, driver_name: "Driver Three (fictional)", lat: 28.5600, lon: 77.1950,
+     equipment: [stretcher, oxygen, monitor]}
+  - {id: AMB-04, type: basic, driver: driver4, driver_name: "Driver Four (fictional)", lat: 28.5480, lon: 77.2200,
+     equipment: [stretcher]}
+users:  # user name -> the hospital it belongs to. Passwords are made on this computer and kept in .env only
+  sender: demo-north
+  sender2: demo-west
+  receiver: demo-south
+  receiver2: demo-east
+  receiver3: demo-southeast
+  receiver4: demo-southwest
+patients:  # ready referrals to try the form with. Fictional; no names, on purpose
+  - {priority: critical, reason: "Heart attack, needs angiography", needs: [icu_bed, cath_lab, oxygen], age_group: senior, ambulance_type: advanced}
+  - {priority: urgent, reason: "Leg fracture after a fall", needs: [operation_theatre, specialist], age_group: adult, ambulance_type: basic}
+  - {priority: stable, reason: "Needs a specialist opinion", needs: [specialist], age_group: teen, ambulance_type: basic}

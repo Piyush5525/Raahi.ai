@@ -2,7 +2,7 @@
 
     python src/api_run.py            # http://127.0.0.1:8000
 
-Demo accounts (driver, operator, operator2, authority) get random passwords, written once to .env and never
+Demo accounts (see ACCOUNTS) get random passwords, written once to .env and never
 printed. Needs the map (roads.py, route_map.py fetch) and System 4 results (system4.py update).
 """
 import argparse
@@ -21,6 +21,7 @@ from fastapi.staticfiles import StaticFiles
 
 import bus_recorder
 import live_bus
+import workflow_api
 from shapely.geometry import LineString, MultiLineString, mapping
 from shapely.ops import linemerge
 
@@ -29,13 +30,21 @@ from api_service import Environment, Service
 from api_store import Store
 from eta_network import ROOT
 from hospital_list import curate
+from note_reader import NoteReader
 from report_reader import LocalModel, Off
+from roads import PILOT
 from route_map import IST, ROUNDABOUT_NAME, PilotMap
+from workflow import Workflow
+from workflow_store import WorkflowStore
 
 ENV = ROOT / ".env"
 DB = ROOT / "data" / "app" / "raahi.db"
 WEB = Path(os.environ.get("RAAHI_WEB_DIST") or ROOT / "web" / "dist")  # the tests build into their own folder
-ACCOUNTS = {"driver": "driver", "operator": "operator", "operator2": "operator", "authority": "authority"}
+ACCOUNTS = {"driver": "driver", "operator": "operator", "operator2": "operator", "authority": "authority",
+            # the patient transfer workflow; which hospital or ambulance each has is in config/demo_transfer.yaml
+            "sender": "sending_hospital", "sender2": "sending_hospital", "dispatcher": "ambulance_service",
+            "receiver": "receiving_hospital", "receiver2": "receiving_hospital", "receiver3": "receiving_hospital",
+            "receiver4": "receiving_hospital", "driver2": "driver", "driver3": "driver", "driver4": "driver"}
 SPEED_REFRESH_S = 300
 BUS_REFRESH_S = 60
 ATTRIBUTION = "Road map (c) OpenStreetMap contributors, ODbL. Bus speeds: Delhi Transport Stack (Delhi Buses GTFS-RT)."
@@ -57,9 +66,25 @@ def demo_passwords(path=ENV):
     return out
 
 
+def setting(name, default="", path=ENV):
+    """A setting from the environment, else from .env."""
+    if name in os.environ:
+        return os.environ[name]
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    found = re.search(rf"^{name}=(.*)$", text, re.MULTILINE)
+    return found.group(1).strip() if found else default
+
+
+def read_yaml(name):
+    return yaml.safe_load((ROOT / "config" / name).read_text(encoding="utf-8"))
+
+
 class PilotEnvironment(Environment):
+    city = PILOT["city"]
+
     def __init__(self, now):
         self.pilot = PilotMap()
+        self.bus_until = self.pilot.latest_time().to_pydatetime() if self.pilot.has_bus_data() else None
         self.engine = self.pilot.engine(pd.Timestamp(now))
         self.engine.router.speeds = self.pilot.speeds(pd.Timestamp(now), live=True)
         self.live_buses = {}  # edge -> (Speed, newest bus), kept up to date by watch_buses
@@ -68,6 +93,10 @@ class PilotEnvironment(Environment):
 
     def xy(self, lat, lon):
         return self.pilot.xy(lat, lon)
+
+    def bus_data_until(self):
+        """When the recorded bus speeds end, or None if there are none."""
+        return self.bus_until
 
     def landmark(self):
         return "AIIMS", self.engine.centre
@@ -123,10 +152,8 @@ class PilotEnvironment(Environment):
         return {"type": "FeatureCollection", "features": features}
 
 
-def web_app(service, env, roads=None):
-    """The API plus the map data and the built screens."""
-    from roads import PILOT
-
+def web_app(service, env, roads=None, workflow=None, origins=()):
+    """The API plus the map data and the built screens. workflow: the patient transfers, if they are served too."""
     roads = roads or env.roads()
     latest = env.pilot.latest_time()
 
@@ -134,6 +161,13 @@ def web_app(service, env, roads=None):
         from fastapi.middleware.gzip import GZipMiddleware
 
         app.add_middleware(GZipMiddleware, minimum_size=2000)
+        if origins:  # the screens may be served from another local address while they are being built
+            from fastapi.middleware.cors import CORSMiddleware
+
+            app.add_middleware(CORSMiddleware, allow_origins=list(origins), allow_methods=["GET", "POST"],
+                               allow_headers=["Authorization", "Content-Type"])
+        if workflow:
+            workflow_api.add(app, workflow, user)
 
         @app.get("/map/roads")
         def map_roads(who=Depends(user)):
@@ -152,16 +186,29 @@ def web_app(service, env, roads=None):
     return create_app(service, extra)
 
 
-def build(db=DB):
+def frontend_origins():
+    found = [o.strip().rstrip("/") for o in setting("RAAHI_FRONTEND_ORIGINS").split(",") if o.strip()]
+    if "*" in found:
+        raise SystemExit("RAAHI_FRONTEND_ORIGINS must name each address, for example http://localhost:5173")
+    return found
+
+
+def build(db=DB, rules=None):
+    """rules: replaces some of config/workflow.yaml, for scripts/run_workflow.py."""
+    rules = {**read_yaml("workflow.yaml"), **(rules or {})}
     env = PilotEnvironment(datetime.now(timezone.utc))
     db.parent.mkdir(parents=True, exist_ok=True)
-    reader = Off() if os.environ.get("RAAHI_AI") == "off" else LocalModel()
+    ai = rules["ai"]  # one model for everything, loaded the first time it is needed
+    reader = Off() if setting("RAAHI_AI") == "off" else LocalModel(
+        min_gpu_gb=ai["min_free_gpu_gb"], min_ram_gb=ai["min_free_ram_gb"], retry_s=ai["retry_s"])
     service = Service(env, Store(db), reader=reader)
     threading.Thread(target=env.watch_buses, daemon=True).start()
-    threading.Thread(target=reader.load, daemon=True).start()  # loaded once; the screens show it waiting
     for name, password in demo_passwords().items():
         service.create_user(name, password, ACCOUNTS[name])
-    return web_app(service, env), service
+    flow = Workflow(service, WorkflowStore(db), rules, read_yaml("demo_transfer.yaml"))
+    flow.notes = NoteReader(reader, ai, service.clock)
+    threading.Thread(target=flow.run, daemon=True).start()
+    return web_app(service, env, workflow=flow, origins=frontend_origins()), service
 
 
 def main():
@@ -174,7 +221,10 @@ def main():
 
     app, _ = build(Path(args.db))
     base = f"http://127.0.0.1:{args.port}"
-    print(f"Driver app:         {base}/drive/   (user: driver)\n"
+    print(f"Transfer API:       {base}/api/   (see docs/frontend_handoff/API.md)\n"
+          f"  users: sender, dispatcher, driver, receiver, receiver2, authority (all in config/demo_transfer.yaml)\n"
+          f"  screens allowed from: {', '.join(frontend_origins()) or 'this address only (RAAHI_FRONTEND_ORIGINS)'}\n"
+          f"Driver app:         {base}/drive/   (user: driver)\n"
           f"Operator dashboard: {base}/ops/     (users: operator, operator2, authority)\n"
           f"Passwords are in .env (RAAHI_DEMO_PASSWORD_...). Stop with Ctrl+C.", flush=True)
     recorder = bus_recorder.status().splitlines()

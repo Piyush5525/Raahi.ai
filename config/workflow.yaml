@@ -1,0 +1,22 @@
+# Rules of the patient transfer workflow. Times in seconds unless the name says otherwise. All are ASSUMPTIONS.
+demo_mode: true            # cases are marked SIMULATED and the simulated ambulance may be used
+hospital_answer_s: 120     # no answer after this: remind the hospital and warn the sender
+max_reminders: 5
+near_minutes: [10, 5]      # tell the receiving hospital when the ambulance is this near
+position_stale_s: 30       # an older position is marked stale
+eta_refresh_s: 10          # how often the arrival estimate is worked out again
+off_map:                   # outside our road map: straight line, made longer, at an assumed speed
+  detour: 1.4
+  kmh: 20
+  kmh_slow: 12
+  kmh_fast: 32
+public_alert:
+  ahead_m: 900             # centre of the alert area, this far ahead on our estimated route
+  radius_m: 300
+  max_minutes: 10          # it never outlives this, whatever happens
+ai:
+  max_note: 600            # characters
+  notes_per_minute: 10
+  min_free_gpu_gb: 3.5
+  min_free_ram_gb: 3.0
+  retry_s: 60              # after "low memory" or a failure, look again no sooner than this

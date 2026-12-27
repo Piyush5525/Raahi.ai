@@ -4,13 +4,14 @@ It cannot send, verify, close, reopen or reroute anything: it returns a filled f
 The text is data. Whatever the model answers is checked against the text itself, so it cannot add a road, a
 direction, or a "closed" that the words do not carry.
 
-A reader has `name`, `state` (loading, ready, off, failed), `load()` and `extract(text)`. Change the model by
+A reader has `name`, `state`, `extract(text)` and, if it must be loaded first, `wake()`. Change the model by
 giving the service another one.
 """
 import json
 import os
 import re
 import threading
+import time
 from pathlib import Path
 
 from road_match import normal
@@ -133,23 +134,54 @@ class Off:
 
 
 class LocalModel:
-    """An open-weight model on this computer's GPU, held to the schema while it writes."""
+    """An open-weight model on this computer's GPU, held to a schema while it writes.
 
-    def __init__(self, folder=MODEL_DIR):
+    There is one of these for the whole app. It is loaded once, the first time somebody needs it (`wake`), never
+    twice. States: idle, loading, ready, low_memory, failed, off."""
+
+    def __init__(self, folder=MODEL_DIR, min_gpu_gb=3.5, min_ram_gb=3.0, retry_s=60):
         self.folder = Path(folder)
         self.name = self.folder.name
-        self.state = "loading" if self.folder.exists() else "off"
-        self.lock = threading.Lock()
+        self.state = "idle" if self.folder.exists() else "off"
+        self.min_gpu_gb, self.min_ram_gb, self.retry_s, self.tried = min_gpu_gb, min_ram_gb, retry_s, None
+        self.lock, self.waking, self.grammars = threading.Lock(), threading.Lock(), {}
+
+    def wake(self):
+        """Start loading in the background if nobody has. Returns the state at once."""
+        with self.waking:
+            again = self.state in ("low_memory", "failed") and time.monotonic() - self.tried >= self.retry_s
+            if self.state == "idle" or again:
+                self.state, self.tried = "loading", time.monotonic()
+                threading.Thread(target=self.load, daemon=True).start()
+        return self.state
 
     def load(self):
-        if self.state != "loading":
+        if self.state not in ("idle", "loading"):
             return
         try:
+            short = self._short_of_memory()
+            if short:
+                print(f"AI model not loaded: {short}", flush=True)
+                self.state = "low_memory"
+                return
             self._load()
             self.state = "ready"
-        except Exception as error:  # no GPU, no memory, bad files: the normal form still works
-            print(f"AI report reader could not load: {type(error).__name__}: {error}", flush=True)
-            self.state = "failed"
+        except Exception as error:  # no GPU, no memory, bad files, no torch: the normal form still works
+            print(f"AI model could not load: {type(error).__name__}: {error}", flush=True)
+            self.model = self.tokenizer = None
+            self.state = "low_memory" if "OutOfMemory" in type(error).__name__ else "failed"
+
+    def _short_of_memory(self):
+        import psutil
+        import torch
+
+        if not torch.cuda.is_available():
+            raise RuntimeError("no NVIDIA GPU")
+        gpu, ram = torch.cuda.mem_get_info()[0] / 2 ** 30, psutil.virtual_memory().available / 2 ** 30
+        if gpu < self.min_gpu_gb:
+            return f"{gpu:.1f} GB of GPU memory free, {self.min_gpu_gb} needed"
+        if ram < self.min_ram_gb:
+            return f"{ram:.1f} GB of memory free, {self.min_ram_gb} needed"
 
     def _load(self):
         # nothing is fetched or run from the internet: files on this computer only, and no extra GPU code from the Hub
@@ -167,31 +199,38 @@ class LocalModel:
             self.folder, local_files_only=True, quantization_config=four_bit, device_map={"": 0})
         self.model.eval()
         words = getattr(config, "text_config", config).vocab_size
-        info = xgrammar.TokenizerInfo.from_huggingface(self.tokenizer, vocab_size=words)
-        self.grammar = xgrammar.GrammarCompiler(info).compile_json_schema(json.dumps(SCHEMA))
+        self.compiler = xgrammar.GrammarCompiler(xgrammar.TokenizerInfo.from_huggingface(self.tokenizer, vocab_size=words))
 
     def extract(self, text):
+        """The road report form."""
+        return self.fill(SYSTEM, EXAMPLES, "Message", text, SCHEMA)
+
+    def fill(self, system, examples, kind, text, schema, max_tokens=200):
+        """One text -> the fields of a schema."""
         import torch
         from xgrammar.contrib.hf import LogitsProcessor
 
-        held = LogitsProcessor(self.grammar)
-
-        def schema(ids, scores):  # xgrammar masks on the GPU only with Triton, which Windows lacks: do it on the CPU
-            return held(ids, scores.float().cpu()).to(scores.device)
-
-        messages = [{"role": "system", "content": SYSTEM}]
-        for said, answer in EXAMPLES:
-            messages += [{"role": "user", "content": f"Message: {json.dumps(said, ensure_ascii=False)}"},
+        messages = [{"role": "system", "content": system}]
+        for said, answer in examples:
+            messages += [{"role": "user", "content": f"{kind}: {json.dumps(said, ensure_ascii=False)}"},
                          {"role": "assistant", "content": json.dumps(answer, ensure_ascii=False)}]
-        messages.append({"role": "user", "content": f"Message: {json.dumps(text, ensure_ascii=False)}"})
+        messages.append({"role": "user", "content": f"{kind}: {json.dumps(text, ensure_ascii=False)}"})
         if not self.lock.acquire(timeout=MAX_SECONDS):
             raise TimeoutError("the reader is busy")
         try:
+            wanted = json.dumps(schema)
+            if wanted not in self.grammars:
+                self.grammars[wanted] = self.compiler.compile_json_schema(wanted)
+            held = LogitsProcessor(self.grammars[wanted])
+
+            def only(ids, scores):  # xgrammar masks on the GPU only with Triton, which Windows lacks: do it on the CPU
+                return held(ids, scores.float().cpu()).to(scores.device)
+
             inputs = self.tokenizer.apply_chat_template(messages, add_generation_prompt=True, enable_thinking=False,
                                                         return_tensors="pt", return_dict=True).to(self.model.device)
             with torch.inference_mode():
-                made = self.model.generate(**inputs, max_new_tokens=200, do_sample=False, max_time=MAX_SECONDS,
-                                           logits_processor=[schema])
+                made = self.model.generate(**inputs, max_new_tokens=max_tokens, do_sample=False, max_time=MAX_SECONDS,
+                                           logits_processor=[only])
             answer = self.tokenizer.decode(made[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
             return json.loads(answer)  # a cut-off answer fails here, and the person fills the form
         finally:
