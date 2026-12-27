@@ -10,12 +10,13 @@ ws.onopen = () => ws.send(JSON.stringify({ token, after: lastId })); // lastId: 
 ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };
 ```
 
-1. The first answer is `hello`. Then only new events come (or all after `after`).
+1. The first answer is `hello`. Then only new events come (or all after `after`). **Those that happened while you were away have `missed: true`: show them, but make one sound at most for all of them together.**
 2. A `ping` comes every 5 seconds. Nothing for 12 seconds means that the connection is lost: say so on the screen and connect again with `after`.
-3. If the server closes with code 1008, the token is no longer good: go to sign in.
-4. **After any event with a `case_id`, load the case again** (`GET /api/cases/{case_id}`). Events say that something changed; the case says how things are now. A 404 means that the case is no longer yours.
+3. If the server closes with code 1008, the token is no longer good: go to sign in. With 1011, or any other loss, wait a second or two and connect again with `after`.
+4. **After any event with a `case_id`, load the case again** (`GET /api/cases/{case_id}`). Events say that something changed; the case says how things are now. A 404 means that the case is no longer yours. If several events come together, load it once.
 5. `urgent: true` needs a sound. Speak `text.en` or `text.hi` with the browser's own voice (`speechSynthesis`).
 6. Events for the authority have no `case_id`, only `data.alert_id`: load `GET /api/alerts/{alert_id}`.
+7. **Never show an old position as live.** When `position.stale` is true, show it in grey with its age ("last seen 5 minutes ago"), count `age_s` up yourself, and mark the arrival time as not live (`eta.live_position` is false).
 
 ## All events
 
@@ -58,7 +59,7 @@ ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };
 | `case_closed` | sending_hospital, receiving_hospital, ambulance_service, driver | both the driver and the hospital have tapped |  |
 | `case_closed_unconfirmed` | sending_hospital, receiving_hospital, ambulance_service, driver | the hospital has not confirmed for 30 minutes (setting) |  |
 | `case_cancelled` | sending_hospital, receiving_hospital, ambulance_service, driver | the sender cancels | yes |
-| `position` | everybody on the case, and the authority | about once a second while new positions come in | |
+| `position` | everybody on the case, and the authority | at most once a second while new positions come in; once a minute while the last one is old (`position.stale`), so that its age stays right on the screen | |
 | `hello`, `ping` | everybody | see above | |
 
 `position` is not kept: it is not in `GET /api/events` and has no `id`. The authority gets `alert_id` in place of `case_id`.
@@ -87,23 +88,23 @@ ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };
 ```json
 {
   "type": "position",
-  "case_id": "yMLVZtbH0BW4",
+  "case_id": "EWu9I7pJ72bj",
   "position": {
-    "lat": 28.5995,
-    "lon": 77.219,
-    "at": "2026-12-27T12:10:35.281437+00:00",
+    "lat": 28.593,
+    "lon": 77.23,
+    "at": "2026-12-27T13:33:29.129318+00:00",
     "age_s": 0,
     "stale": false,
     "simulated": false
   },
   "eta": {
     "label": "estimate, not validated for ambulances",
-    "minutes": 13.8,
-    "minutes_low": 10.0,
-    "minutes_high": 19.6,
-    "distance_m": 4148,
-    "arrive_at": "2026-12-27T12:24:20.223255+00:00",
-    "calculated_at": "2026-12-27T12:10:35.177854+00:00",
+    "minutes": 9.7,
+    "minutes_low": 7.5,
+    "minutes_high": 13.0,
+    "distance_m": 3249,
+    "arrive_at": "2026-12-27T13:43:07.947074+00:00",
+    "calculated_at": "2026-12-27T13:33:27.879382+00:00",
     "method": "road_map",
     "speed_sources": {
       "road_type_median": 1.0
@@ -111,8 +112,9 @@ ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };
     "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
     "live_bus_age_min": null,
     "bus_data_until": "2026-12-23T16:00:00+00:00",
-    "bus_data_age_h": 92.2,
-    "to": "receiving_hospital"
+    "bus_data_age_h": 93.6,
+    "to": "pickup",
+    "live_position": true
   }
 }
 ```
@@ -123,17 +125,17 @@ ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };
 {
   "id": 1,
   "type": "referral_received",
-  "at": "2026-12-27T12:10:29.320602+00:00",
+  "at": "2026-12-27T13:33:24.344024+00:00",
   "urgent": true,
   "text": {
-    "en": "New Critical transfer request, patient P-3CNF3.",
-    "hi": "नया ट्रांसफ़र अनुरोध (अति गंभीर), मरीज़ P-3CNF3।"
+    "en": "New Critical transfer request, patient P-WJ2JN.",
+    "hi": "नया ट्रांसफ़र अनुरोध (अति गंभीर), मरीज़ P-WJ2JN।"
   },
   "data": {
     "priority": "critical"
   },
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -143,17 +145,17 @@ ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };
 {
   "id": 2,
   "type": "hospital_reminder",
-  "at": "2026-12-27T12:10:32.759315+00:00",
+  "at": "2026-12-27T13:33:27.551080+00:00",
   "urgent": true,
   "text": {
-    "en": "Please answer: patient P-3CNF3 is waiting.",
-    "hi": "कृपया जवाब दें: मरीज़ P-3CNF3 इंतज़ार में है।"
+    "en": "Please answer: patient P-WJ2JN is waiting.",
+    "hi": "कृपया जवाब दें: मरीज़ P-WJ2JN इंतज़ार में है।"
   },
   "data": {
     "reminders": 1
   },
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -163,7 +165,7 @@ ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };
 {
   "id": 3,
   "type": "hospital_no_answer",
-  "at": "2026-12-27T12:10:32.759315+00:00",
+  "at": "2026-12-27T13:33:27.551080+00:00",
   "urgent": true,
   "text": {
     "en": "Demo South Hospital (fictional) has not answered yet. You can wait or choose another hospital.",
@@ -173,7 +175,7 @@ ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };
     "reminders": 1
   },
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -183,7 +185,7 @@ ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };
 {
   "id": 2,
   "type": "hospital_accepted",
-  "at": "2026-12-27T12:10:27.972756+00:00",
+  "at": "2026-12-27T13:33:22.781037+00:00",
   "urgent": false,
   "text": {
     "en": "Demo East Heart Centre (fictional) accepted the patient.",
@@ -191,7 +193,7 @@ ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };
   },
   "data": {},
   "simulated": true,
-  "case_id": "anySJ_sywNaj"
+  "case_id": "sboGSUssrTfb"
 }
 ```
 
@@ -201,7 +203,7 @@ ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };
 {
   "id": 12,
   "type": "hospital_accepted_with_limits",
-  "at": "2026-12-27T12:10:34.690656+00:00",
+  "at": "2026-12-27T13:33:28.979907+00:00",
   "urgent": false,
   "text": {
     "en": "Demo East Heart Centre (fictional) accepted with limits. Read them.",
@@ -209,7 +211,7 @@ ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };
   },
   "data": {},
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -219,7 +221,7 @@ ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };
 {
   "id": 9,
   "type": "hospital_declined",
-  "at": "2026-12-27T12:10:33.618192+00:00",
+  "at": "2026-12-27T13:33:28.345203+00:00",
   "urgent": true,
   "text": {
     "en": "Demo South Hospital (fictional) cannot take the patient. Another hospital is being chosen.",
@@ -227,7 +229,7 @@ ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };
   },
   "data": {},
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -237,7 +239,7 @@ ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };
 {
   "id": 10,
   "type": "hospital_changed",
-  "at": "2026-12-27T12:10:34.289446+00:00",
+  "at": "2026-12-27T13:33:28.662695+00:00",
   "urgent": true,
   "text": {
     "en": "The hospital has changed. Go to Demo East Heart Centre (fictional).",
@@ -247,7 +249,7 @@ ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };
     "hospital_id": "demo-east"
   },
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -257,15 +259,15 @@ ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };
 {
   "id": 19,
   "type": "request_withdrawn",
-  "at": "2026-12-27T12:10:29.487671+00:00",
+  "at": "2026-12-27T13:33:24.645117+00:00",
   "urgent": false,
   "text": {
-    "en": "Patient P-2RPN4 is no longer coming to your hospital.",
-    "hi": "मरीज़ P-2RPN4 अब आपके अस्पताल नहीं आ रहा।"
+    "en": "Patient P-34HAK is no longer coming to your hospital.",
+    "hi": "मरीज़ P-34HAK अब आपके अस्पताल नहीं आ रहा।"
   },
   "data": {},
   "simulated": true,
-  "case_id": "Ljf9oX08AL0E"
+  "case_id": "FDD7cJwPDAkL"
 }
 ```
 
@@ -275,7 +277,7 @@ ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };
 {
   "id": 4,
   "type": "job_assigned",
-  "at": "2026-12-27T12:10:33.155430+00:00",
+  "at": "2026-12-27T13:33:28.090862+00:00",
   "urgent": true,
   "text": {
     "en": "New job. Pick up from Demo North Clinic (fictional).",
@@ -285,7 +287,7 @@ ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };
     "priority": "critical"
   },
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -306,7 +308,7 @@ This one did not occur in the example run. It has the same fields as the others;
 {
   "id": 5,
   "type": "ambulance_assigned",
-  "at": "2026-12-27T12:10:33.155430+00:00",
+  "at": "2026-12-27T13:33:28.090862+00:00",
   "urgent": false,
   "text": {
     "en": "Ambulance AMB-01 is assigned.",
@@ -316,7 +318,7 @@ This one did not occur in the example run. It has the same fields as the others;
     "ambulance_id": "AMB-01"
   },
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -326,7 +328,7 @@ This one did not occur in the example run. It has the same fields as the others;
 {
   "id": 8,
   "type": "step_done",
-  "at": "2026-12-27T12:10:33.601635+00:00",
+  "at": "2026-12-27T13:33:28.330977+00:00",
   "urgent": false,
   "text": {
     "en": "The driver accepted the job.",
@@ -336,7 +338,7 @@ This one did not occur in the example run. It has the same fields as the others;
     "step": "accepted"
   },
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -346,7 +348,7 @@ This one did not occur in the example run. It has the same fields as the others;
 {
   "id": 13,
   "type": "equipment_warning",
-  "at": "2026-12-27T12:10:34.701654+00:00",
+  "at": "2026-12-27T13:33:28.989686+00:00",
   "urgent": false,
   "text": {
     "en": "Ambulance AMB-01: missing Heart monitor.",
@@ -354,7 +356,7 @@ This one did not occur in the example run. It has the same fields as the others;
   },
   "data": {},
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -364,7 +366,7 @@ This one did not occur in the example run. It has the same fields as the others;
 {
   "id": 15,
   "type": "help_needed",
-  "at": "2026-12-27T12:10:34.847782+00:00",
+  "at": "2026-12-27T13:33:29.139381+00:00",
   "urgent": true,
   "text": {
     "en": "Ambulance AMB-01 needs help: Road blocked.",
@@ -374,7 +376,7 @@ This one did not occur in the example run. It has the same fields as the others;
     "kind": "blocked"
   },
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -384,7 +386,7 @@ This one did not occur in the example run. It has the same fields as the others;
 {
   "id": 16,
   "type": "help_seen",
-  "at": "2026-12-27T12:10:35.158422+00:00",
+  "at": "2026-12-27T13:33:29.349474+00:00",
   "urgent": false,
   "text": {
     "en": "The ambulance service has seen your call for help.",
@@ -392,7 +394,7 @@ This one did not occur in the example run. It has the same fields as the others;
   },
   "data": {},
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -402,7 +404,7 @@ This one did not occur in the example run. It has the same fields as the others;
 {
   "id": 23,
   "type": "ambulance_left",
-  "at": "2026-12-27T12:10:35.951644+00:00",
+  "at": "2026-12-27T13:33:29.918345+00:00",
   "urgent": false,
   "text": {
     "en": "The ambulance has left. About 14 minutes (estimate).",
@@ -412,7 +414,7 @@ This one did not occur in the example run. It has the same fields as the others;
     "minutes": 13.8
   },
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -420,9 +422,9 @@ This one did not occur in the example run. It has the same fields as the others;
 
 ```json
 {
-  "id": 52,
+  "id": 43,
   "type": "ambulance_near",
-  "at": "2026-12-27T12:10:55.810088+00:00",
+  "at": "2026-12-27T13:33:37.565610+00:00",
   "urgent": false,
   "text": {
     "en": "The ambulance is about 10 minutes away (estimate).",
@@ -433,7 +435,7 @@ This one did not occur in the example run. It has the same fields as the others;
     "minutes": 9.7
   },
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -441,9 +443,9 @@ This one did not occur in the example run. It has the same fields as the others;
 
 ```json
 {
-  "id": 74,
+  "id": 63,
   "type": "ambulance_arrived",
-  "at": "2026-12-27T12:11:13.295058+00:00",
+  "at": "2026-12-27T13:33:58.493870+00:00",
   "urgent": false,
   "text": {
     "en": "The ambulance has arrived.",
@@ -451,7 +453,7 @@ This one did not occur in the example run. It has the same fields as the others;
   },
   "data": {},
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -461,7 +463,7 @@ This one did not occur in the example run. It has the same fields as the others;
 {
   "id": 28,
   "type": "readiness_changed",
-  "at": "2026-12-27T12:10:39.050432+00:00",
+  "at": "2026-12-27T13:33:30.875513+00:00",
   "urgent": false,
   "text": {
     "en": "Demo East Heart Centre (fictional) is still arranging: ICU bed, Cath lab, Oxygen, Entry gate.",
@@ -496,7 +498,7 @@ This one did not occur in the example run. It has the same fields as the others;
     "entry_gate": "Gate 1, Ambulance bay"
   },
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -506,7 +508,7 @@ This one did not occur in the example run. It has the same fields as the others;
 {
   "id": 32,
   "type": "hospital_ready",
-  "at": "2026-12-27T12:10:39.196363+00:00",
+  "at": "2026-12-27T13:33:31.234062+00:00",
   "urgent": false,
   "text": {
     "en": "Demo East Heart Centre (fictional) is ready. Use Gate 1, Ambulance bay.",
@@ -519,7 +521,7 @@ This one did not occur in the example run. It has the same fields as the others;
     "entry_gate": "Gate 1, Ambulance bay"
   },
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -529,14 +531,14 @@ This one did not occur in the example run. It has the same fields as the others;
 {
   "id": 18,
   "type": "emergency_started",
-  "at": "2026-12-27T12:10:35.291254+00:00",
+  "at": "2026-12-27T13:33:29.470537+00:00",
   "urgent": true,
   "text": {
-    "en": "Ambulance AMB-01 is carrying a critical patient, heading south.",
-    "hi": "एम्बुलेंस AMB-01 में अति गंभीर मरीज़ है, दिशा दक्षिण।"
+    "en": "Ambulance AMB-01: emergency, heading south.",
+    "hi": "एम्बुलेंस AMB-01: आपात स्थिति, दिशा दक्षिण।"
   },
   "data": {
-    "alert_id": "A-gh8R5GwZFd4"
+    "alert_id": "A-Ri12UjVrSU8"
   },
   "simulated": true
 }
@@ -546,16 +548,16 @@ This one did not occur in the example run. It has the same fields as the others;
 
 ```json
 {
-  "id": 24,
+  "id": 25,
   "type": "emergency_updated",
-  "at": "2026-12-27T12:10:29.487671+00:00",
+  "at": "2026-12-27T13:33:24.645117+00:00",
   "urgent": false,
   "text": {
     "en": "Ambulance AMB-02: the route has changed, now heading south-east.",
     "hi": "एम्बुलेंस AMB-02: रास्ता बदला, अब दिशा दक्षिण-पूर्व।"
   },
   "data": {
-    "alert_id": "A-axVE0WqwuuM"
+    "alert_id": "A-NXB6lWl2Cas"
   },
   "simulated": true
 }
@@ -565,16 +567,16 @@ This one did not occur in the example run. It has the same fields as the others;
 
 ```json
 {
-  "id": 75,
+  "id": 64,
   "type": "emergency_ended",
-  "at": "2026-12-27T12:11:13.295058+00:00",
+  "at": "2026-12-27T13:33:58.493870+00:00",
   "urgent": false,
   "text": {
     "en": "Ambulance AMB-01: the emergency is over.",
     "hi": "एम्बुलेंस AMB-01: आपात स्थिति समाप्त।"
   },
   "data": {
-    "alert_id": "A-gh8R5GwZFd4"
+    "alert_id": "A-Ri12UjVrSU8"
   },
   "simulated": true
 }
@@ -586,7 +588,7 @@ This one did not occur in the example run. It has the same fields as the others;
 {
   "id": 20,
   "type": "authority_acknowledged",
-  "at": "2026-12-27T12:10:35.619934+00:00",
+  "at": "2026-12-27T13:33:29.689838+00:00",
   "urgent": false,
   "text": {
     "en": "Traffic police have seen the emergency.",
@@ -594,7 +596,7 @@ This one did not occur in the example run. It has the same fields as the others;
   },
   "data": {},
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -604,7 +606,7 @@ This one did not occur in the example run. It has the same fields as the others;
 {
   "id": 21,
   "type": "authority_clearing",
-  "at": "2026-12-27T12:10:35.839161+00:00",
+  "at": "2026-12-27T13:33:29.806681+00:00",
   "urgent": false,
   "text": {
     "en": "Traffic police say they are clearing the way. Keep driving with care.",
@@ -612,7 +614,7 @@ This one did not occur in the example run. It has the same fields as the others;
   },
   "data": {},
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -622,7 +624,7 @@ This one did not occur in the example run. It has the same fields as the others;
 {
   "id": 25,
   "type": "public_alerts_changed",
-  "at": "2026-12-27T12:10:36.386429+00:00",
+  "at": "2026-12-27T13:33:30.034229+00:00",
   "urgent": false,
   "text": {
     "en": "SIMULATED public alerts for ambulance AMB-01: approved for this trip.",
@@ -632,7 +634,7 @@ This one did not occur in the example run. It has the same fields as the others;
     "state": "approved"
   },
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -640,16 +642,16 @@ This one did not occur in the example run. It has the same fields as the others;
 
 ```json
 {
-  "id": 25,
+  "id": 26,
   "type": "public_approval_needed",
-  "at": "2026-12-27T12:10:29.487671+00:00",
+  "at": "2026-12-27T13:33:24.645117+00:00",
   "urgent": true,
   "text": {
     "en": "Ambulance AMB-02 has a new destination. Approve the SIMULATED public alerts again.",
     "hi": "एम्बुलेंस AMB-02 की मंज़िल बदल गई। नकली (SIMULATED) सार्वजनिक सूचनाओं की फिर से मंज़ूरी दें।"
   },
   "data": {
-    "alert_id": "A-axVE0WqwuuM"
+    "alert_id": "A-NXB6lWl2Cas"
   },
   "simulated": true
 }
@@ -661,30 +663,30 @@ This one did not occur in the example run. It has the same fields as the others;
 {
   "id": 27,
   "type": "public_alert_started",
-  "at": "2026-12-27T12:10:38.787754+00:00",
+  "at": "2026-12-27T13:33:30.665589+00:00",
   "urgent": false,
   "text": {
-    "en": "SIMULATED public alert started on Rajesh Pilot Lane.",
-    "hi": "Rajesh Pilot Lane पर नकली (SIMULATED) सार्वजनिक सूचना शुरू।"
+    "en": "SIMULATED public alert started on this road.",
+    "hi": "इस सड़क पर नकली (SIMULATED) सार्वजनिक सूचना शुरू।"
   },
   "data": {
     "public_alert": {
-      "id": "PA-tDpLIFxz",
+      "id": "PA-J8XbGQb5",
       "state": "active",
       "simulated": true,
       "label": "SIMULATED",
-      "road": "Rajesh Pilot Lane",
+      "road": null,
       "area": {
-        "lat": 28.598,
-        "lon": 77.21589,
+        "lat": 28.59316,
+        "lon": 77.23036,
         "radius_m": 300
       },
       "text": {
-        "en": "Ambulance coming on Rajesh Pilot Lane. Please keep left and give way.",
-        "hi": "Rajesh Pilot Lane पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+        "en": "Ambulance coming on this road. Please keep left and give way.",
+        "hi": "इस सड़क पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
       },
       "approved_by": "authority",
-      "started_at": "2026-12-27T12:10:38.787754+00:00",
+      "started_at": "2026-12-27T13:33:30.665589+00:00",
       "moved_at": null,
       "moves": 0,
       "ended_at": null,
@@ -698,7 +700,7 @@ This one did not occur in the example run. It has the same fields as the others;
     }
   },
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -706,33 +708,33 @@ This one did not occur in the example run. It has the same fields as the others;
 
 ```json
 {
-  "id": 38,
+  "id": 34,
   "type": "public_alert_moved",
-  "at": "2026-12-27T12:10:42.787279+00:00",
+  "at": "2026-12-27T13:33:34.671509+00:00",
   "urgent": false,
   "text": {
-    "en": "SIMULATED public alert moved on: Max Mueller Marg.",
-    "hi": "नकली (SIMULATED) सार्वजनिक सूचना आगे बढ़ी: Max Mueller Marg।"
+    "en": "SIMULATED public alert moved on: Lodhi Road.",
+    "hi": "नकली (SIMULATED) सार्वजनिक सूचना आगे बढ़ी: Lodhi Road।"
   },
   "data": {
     "public_alert": {
-      "id": "PA-4sXT8bI9",
+      "id": "PA-J8XbGQb5",
       "state": "active",
       "simulated": true,
       "label": "SIMULATED",
-      "road": "Max Mueller Marg",
+      "road": "Lodhi Road",
       "area": {
-        "lat": 28.59339,
-        "lon": 77.22354,
+        "lat": 28.59262,
+        "lon": 77.23772,
         "radius_m": 300
       },
       "text": {
-        "en": "Ambulance coming on Max Mueller Marg. Please keep left and give way.",
-        "hi": "Max Mueller Marg पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+        "en": "Ambulance coming on Lodhi Road. Please keep left and give way.",
+        "hi": "Lodhi Road पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
       },
       "approved_by": "authority",
-      "started_at": "2026-12-27T12:10:41.808314+00:00",
-      "moved_at": "2026-12-27T12:10:42.787279+00:00",
+      "started_at": "2026-12-27T13:33:30.665589+00:00",
+      "moved_at": "2026-12-27T13:33:34.671509+00:00",
       "moves": 1,
       "ended_at": null,
       "end_reason": null,
@@ -745,7 +747,7 @@ This one did not occur in the example run. It has the same fields as the others;
     }
   },
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -753,37 +755,37 @@ This one did not occur in the example run. It has the same fields as the others;
 
 ```json
 {
-  "id": 34,
+  "id": 36,
   "type": "public_alert_ended",
-  "at": "2026-12-27T12:10:39.897929+00:00",
+  "at": "2026-12-27T13:33:35.009530+00:00",
   "urgent": false,
   "text": {
-    "en": "SIMULATED public alert ended on Rajesh Pilot Lane.",
-    "hi": "Rajesh Pilot Lane पर नकली (SIMULATED) सार्वजनिक सूचना समाप्त।"
+    "en": "SIMULATED public alert ended on Lodhi Road.",
+    "hi": "Lodhi Road पर नकली (SIMULATED) सार्वजनिक सूचना समाप्त।"
   },
   "data": {
     "public_alert": {
-      "id": "PA-tDpLIFxz",
+      "id": "PA-J8XbGQb5",
       "state": "ended",
       "simulated": true,
       "label": "SIMULATED",
-      "road": "Rajesh Pilot Lane",
+      "road": "Lodhi Road",
       "area": {
-        "lat": 28.598,
-        "lon": 77.21589,
+        "lat": 28.59262,
+        "lon": 77.23772,
         "radius_m": 300
       },
       "text": {
-        "en": "Ambulance coming on Rajesh Pilot Lane. Please keep left and give way.",
-        "hi": "Rajesh Pilot Lane पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+        "en": "Ambulance coming on Lodhi Road. Please keep left and give way.",
+        "hi": "Lodhi Road पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
       },
       "approved_by": "authority",
-      "started_at": "2026-12-27T12:10:38.787754+00:00",
-      "moved_at": null,
-      "moves": 0,
-      "ended_at": "2026-12-27T12:10:39.897929+00:00",
-      "end_reason": "the ambulance has passed",
-      "nearest_m": 299,
+      "started_at": "2026-12-27T13:33:30.665589+00:00",
+      "moved_at": "2026-12-27T13:33:34.671509+00:00",
+      "moves": 1,
+      "ended_at": "2026-12-27T13:33:35.009530+00:00",
+      "end_reason": "paused by the authority",
+      "nearest_m": null,
       "sent": {
         "channel": "SIMULATED",
         "simulated": true,
@@ -792,7 +794,7 @@ This one did not occur in the example run. It has the same fields as the others;
     }
   },
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -802,7 +804,7 @@ This one did not occur in the example run. It has the same fields as the others;
 {
   "id": 4,
   "type": "basic_ambulance_assigned",
-  "at": "2026-12-27T12:10:28.005590+00:00",
+  "at": "2026-12-27T13:33:22.992958+00:00",
   "urgent": true,
   "text": {
     "en": "Basic ambulance AMB-02 is coming, though an advanced one was asked for. Missing: Heart monitor, Ventilator.",
@@ -815,7 +817,7 @@ This one did not occur in the example run. It has the same fields as the others;
     ]
   },
   "simulated": true,
-  "case_id": "Ljf9oX08AL0E"
+  "case_id": "FDD7cJwPDAkL"
 }
 ```
 
@@ -825,17 +827,17 @@ This one did not occur in the example run. It has the same fields as the others;
 {
   "id": 47,
   "type": "handover_reminder",
-  "at": "2026-12-27T12:10:41.849865+00:00",
+  "at": "2026-12-27T13:33:37.610973+00:00",
   "urgent": true,
   "text": {
-    "en": "Has patient P-G3B8S arrived? Please tap Patient received.",
-    "hi": "क्या मरीज़ P-G3B8S पहुँच गया? कृपया ‘मरीज़ मिल गया’ दबाएँ।"
+    "en": "Has patient P-DHZRT arrived? Please tap Patient received.",
+    "hi": "क्या मरीज़ P-DHZRT पहुँच गया? कृपया ‘मरीज़ मिल गया’ दबाएँ।"
   },
   "data": {
     "reminders": 1
   },
   "simulated": true,
-  "case_id": "25BON-sRWcRI"
+  "case_id": "pEyKsxRn0a3Z"
 }
 ```
 
@@ -843,17 +845,17 @@ This one did not occur in the example run. It has the same fields as the others;
 
 ```json
 {
-  "id": 77,
+  "id": 66,
   "type": "patient_received",
-  "at": "2026-12-27T12:11:13.643381+00:00",
+  "at": "2026-12-27T13:33:58.838755+00:00",
   "urgent": false,
   "text": {
-    "en": "Demo East Heart Centre (fictional) confirms: patient P-3CNF3 was received.",
-    "hi": "Demo East Heart Centre (fictional) ने पुष्टि की: मरीज़ P-3CNF3 मिल गया।"
+    "en": "Demo East Heart Centre (fictional) confirms: patient P-WJ2JN was received.",
+    "hi": "Demo East Heart Centre (fictional) ने पुष्टि की: मरीज़ P-WJ2JN मिल गया।"
   },
   "data": {},
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -863,17 +865,17 @@ This one did not occur in the example run. It has the same fields as the others;
 {
   "id": 27,
   "type": "patient_not_arrived",
-  "at": "2026-12-27T12:10:29.492192+00:00",
+  "at": "2026-12-27T13:33:24.439171+00:00",
   "urgent": true,
   "text": {
-    "en": "Demo South Hospital (fictional) says patient P-WBYXW has NOT arrived. Call ambulance AMB-01 now.",
-    "hi": "Demo South Hospital (fictional) के अनुसार मरीज़ P-WBYXW नहीं पहुँचा। एम्बुलेंस AMB-01 से तुरंत बात करें।"
+    "en": "Demo South Hospital (fictional) says patient P-FZZX2 has NOT arrived. Call ambulance AMB-01 now.",
+    "hi": "Demo South Hospital (fictional) के अनुसार मरीज़ P-FZZX2 नहीं पहुँचा। एम्बुलेंस AMB-01 से तुरंत बात करें।"
   },
   "data": {
     "ambulance_id": "AMB-01"
   },
   "simulated": true,
-  "case_id": "egUUhDCp0bYA"
+  "case_id": "S75iqEPVB6Zb"
 }
 ```
 
@@ -881,17 +883,17 @@ This one did not occur in the example run. It has the same fields as the others;
 
 ```json
 {
-  "id": 78,
+  "id": 67,
   "type": "case_closed",
-  "at": "2026-12-27T12:11:13.643381+00:00",
+  "at": "2026-12-27T13:33:58.838755+00:00",
   "urgent": false,
   "text": {
-    "en": "Transfer finished for patient P-3CNF3.",
-    "hi": "मरीज़ P-3CNF3 का ट्रांसफ़र पूरा हुआ।"
+    "en": "Transfer finished for patient P-WJ2JN.",
+    "hi": "मरीज़ P-WJ2JN का ट्रांसफ़र पूरा हुआ।"
   },
   "data": {},
   "simulated": true,
-  "case_id": "yMLVZtbH0BW4"
+  "case_id": "EWu9I7pJ72bj"
 }
 ```
 
@@ -901,15 +903,15 @@ This one did not occur in the example run. It has the same fields as the others;
 {
   "id": 30,
   "type": "case_closed_unconfirmed",
-  "at": "2026-12-27T12:10:37.838111+00:00",
+  "at": "2026-12-27T13:33:33.601169+00:00",
   "urgent": false,
   "text": {
-    "en": "Patient P-HK7YU: closed, not confirmed by hospital.",
-    "hi": "मरीज़ P-HK7YU: केस बंद, अस्पताल ने पुष्टि नहीं की।"
+    "en": "Patient P-5KBCQ: closed, not confirmed by hospital.",
+    "hi": "मरीज़ P-5KBCQ: केस बंद, अस्पताल ने पुष्टि नहीं की।"
   },
   "data": {},
   "simulated": true,
-  "case_id": "anySJ_sywNaj"
+  "case_id": "sboGSUssrTfb"
 }
 ```
 
@@ -919,7 +921,7 @@ This one did not occur in the example run. It has the same fields as the others;
 {
   "id": 7,
   "type": "case_cancelled",
-  "at": "2026-12-27T12:10:33.584879+00:00",
+  "at": "2026-12-27T13:33:28.316457+00:00",
   "urgent": true,
   "text": {
     "en": "The transfer was cancelled.",
@@ -927,6 +929,6 @@ This one did not occur in the example run. It has the same fields as the others;
   },
   "data": {},
   "simulated": true,
-  "case_id": "u87HLLIbVDn2"
+  "case_id": "jDZINfPuK4s_"
 }
 ```

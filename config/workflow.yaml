@@ -6,7 +6,10 @@ confirm_remind_s: 300      # after the driver's "Handover done": remind the hosp
 confirm_close_s: 1800      # after this the case closes as "closed, not confirmed by hospital"
 near_minutes: [10, 5]      # tell the receiving hospital when the ambulance is this near
 position_stale_s: 30       # an older position is marked stale
+jump_m: 500                # farther than this AND faster than jump_kmh from the last position: not believed until a second one agrees
+jump_kmh: 200
 eta_refresh_s: 10          # how often the arrival estimate is worked out again
+ambulances_on_map: 3       # of each type, the nearest: their time is worked out on the road map, that of the others roughly
 off_map:                   # outside our road map: straight line, made longer, at an assumed speed
   detour: 1.4
   kmh: 20

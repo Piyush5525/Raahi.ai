@@ -12,6 +12,7 @@ LABEL = "estimate, not validated for ambulances"
 SOURCES = {"a recent bus": "recent_bus", "b usual bus": "usual_bus", "c road-type median": "road_type_median",
            "d assumption": "assumption"}
 M_PER_DEG = 111_320
+KEEP_S = 30
 
 
 def metres(a, b):
@@ -45,10 +46,21 @@ def length(path):
 class Arrivals:
     def __init__(self, service, cfg):
         self.service, self.env, self.cfg = service, service.env, cfg
+        self.kept = {}  # (a, b) -> (when, estimate): working one out keeps every other user waiting
 
     def between(self, a, b):
-        """From a to b, both (lat, lon): {"estimate": what may be shown, "path": points, "roads": [(name, metres)]}."""
-        now = self.service.clock()
+        """From a to b, both (lat, lon): {"estimate": what may be shown, "path": points, "roads": [(name, metres)]}.
+        Asked again for the same two places within half a minute, the same answer; `calculated_at` says from when."""
+        now, key = self.service.clock(), (round(a[0], 5), round(a[1], 5), round(b[0], 5), round(b[1], 5))
+        with self.service.lock:
+            for old in [k for k, (at, _) in self.kept.items() if not timedelta(0) <= now - at < timedelta(seconds=KEEP_S)]:
+                del self.kept[old]
+            if key not in self.kept:
+                self.kept[key] = now, self._between(a, b, now)
+            found = self.kept[key][1]
+            return {**found, "estimate": dict(found["estimate"])}  # the caller adds to it
+
+    def _between(self, a, b, now):
         with self.service.lock:
             engine = self.env.engine
             origin, goal = engine.snap(self.env.xy(*a)), engine.snap(self.env.xy(*b))
@@ -72,6 +84,11 @@ class Arrivals:
                    bus_data_until=bus.isoformat() if bus else None,
                    bus_data_age_h=round((now - bus).total_seconds() / 3600, 1) if bus else None)
         return {"estimate": out, "path": path, "roads": roads}
+
+    def rough(self, a, b):
+        """Without the road map, at once."""
+        out = self._straight(a, b, self.service.clock())["estimate"]
+        return {**out, "how": out["how"].replace("Outside our road map", "Not the nearest ones, so not worked out on the road map")}
 
     def _straight(self, a, b, now):
         rule = self.cfg["off_map"]

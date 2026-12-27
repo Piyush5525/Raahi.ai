@@ -11,7 +11,6 @@ import os
 import re
 import secrets
 import threading
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -125,15 +124,11 @@ class PilotEnvironment(Environment):
         return self.live_buses
 
     def watch_buses(self):
-        """Every minute, outside the service's lock: bus speeds from the recorder's rolling file."""
-        buses = live_bus.RecentBuses(bus_recorder.LIVE / "recent.pq")
-        while True:
-            try:
-                self.live_buses = buses(datetime.now(timezone.utc))
-            except Exception as error:  # routing carries on with the base speeds
-                self.live_buses = {}
-                print(f"live bus speeds: {type(error).__name__}", flush=True)
-            time.sleep(BUS_REFRESH_S)
+        """Every minute, in a process of its own: bus speeds from the recorder's rolling file."""
+        def use(found):
+            self.live_buses = found
+
+        live_bus.watch(bus_recorder.LIVE / "recent.pq", use, BUS_REFRESH_S)
 
     def roads(self):
         """Every road segment once, as GeoJSON, for the screens to draw."""
@@ -209,6 +204,8 @@ def build(db=DB, rules=None):
         service.create_user(name, password, ACCOUNTS[name])
     flow = Workflow(service, WorkflowStore(db), rules, read_yaml("demo_transfer.yaml"))
     flow.notes = NoteReader(reader, ai, service.clock)
+    first, *_, last = [(h["lat"], h["lon"]) for h in flow.store.hospitals().values()]
+    flow.arrivals.between(first, last)  # the first route after a start is ten times slower; no user should wait for it
     threading.Thread(target=flow.run, daemon=True).start()
     return web_app(service, env, workflow=flow, origins=frontend_origins()), service
 

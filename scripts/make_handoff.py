@@ -51,7 +51,7 @@ ABOUT = {
     "POST /api/cases/{case_id}/cancel": ("Cancel the transfer, with a reason. The ambulance is free again. Also possible after the hospital said that the patient "
                                          "has not arrived, to end that case by hand.", ["409: already closed or cancelled, or handed over"]),
     "GET /api/ambulances": ("All ambulances, free or busy.", []),
-    "GET /api/cases/{case_id}/ambulances": ("Free ambulances for this case: right type first, then nearest. `warnings` says what does not fit.", []),
+    "GET /api/cases/{case_id}/ambulances": ("Free ambulances for this case: right type first, then nearest. `warnings` says what does not fit. Of more than 3 of one type, those farther away have a rougher estimate (`method`: `straight_line`).", []),
     "POST /api/cases/{case_id}/assign": ("Give the job to an ambulance. To replace one, call it again with another `ambulance_id` and a `reason`: "
                                          "the steps start again for the new driver. **Basic ambulance for an advanced case** (`right_type: false`): allowed, but ask the user "
                                          "to confirm with a short reason and send it as `basic_reason`. Both hospitals are told which equipment is missing.",
@@ -68,7 +68,7 @@ ABOUT = {
     "GET /api/cases/{case_id}/navigation": ("A normal Google Maps link: open it with `window.open(url)`. It leads to the patient first, and to the hospital "
                                             "after \"reached_patient\". Ask again after `hospital_changed`.",
                                             ["409: the hospital declined and no new one is chosen yet, or the ambulance has arrived"]),
-    "POST /api/cases/{case_id}/position": ("Where the ambulance is. Send it every 3 to 5 seconds between \"accepted\" and \"reached_hospital\".",
+    "POST /api/cases/{case_id}/position": ("Where the ambulance is. Send it every 3 to 5 seconds between \"accepted\" and \"reached_hospital\". **Always send `age_s`**, the seconds since the phone measured it: `(Date.now() - position.timestamp) / 1000`. Without it an old position would be shown as new. `seq` must rise for the whole trip, also after the page is loaded again: use `position.timestamp`, never a counter that starts at 1. `ignored` in the answer says that this position was not used: `older` than the last one, or a `jump` that no vehicle can make (believed as soon as a second one agrees). Nothing to do then. After a time without a connection send only the newest position.",
                                            ["409: before accepting or after arriving", "422: far outside the city"]),
     "POST /api/cases/{case_id}/checklist/{item_id}": ("Change one item. `item_id` is the `id` in `checklist`.", ["409: accept the patient first"]),
     "POST /api/cases/{case_id}/gate": ("Say which gate to use. This also marks `entry_gate` as ready.", ["409: accept the patient first"]),
@@ -91,7 +91,7 @@ ABOUT = {
                                            "`public` lists the alerts, the newest last; at most one is `active`, and there may be none for a while. Its `text` is what the "
                                            "phone preview shows and speaks. **Always label it SIMULATED.**",
                                            ["409: nothing is approved to pause or stop, a new destination is still being chosen, or the emergency is over"]),
-    "GET /api/events": ("Events you missed, oldest first, at most 200. Use the last `id` you have as `after`.", []),
+    "GET /api/events": ("Events you missed, oldest first, at most 200: ask again with the last `id` until the list is empty. `after` is the last `id` you have. Moves of a public alert (`public_alert_moved`) are deleted when its emergency ends.", []),
     "POST /api/demo/cases/{case_id}/drive": ("**Demo only.** Moves a SIMULATED ambulance by itself. `speed` 1 to 30 times normal. With `auto_steps: true` it also "
                                              "taps the driver's buttons, so the whole journey plays without a driver screen. It stops if the server restarts.",
                                              ["403: demo mode is off", "409: no ambulance assigned"]),
@@ -215,7 +215,7 @@ def api_md(made, calls):
            "- After every change the server answers with the whole new case, so you can show that at once.", "",
            "## Errors", "", "An error looks like `{\"detail\": ...}`. `detail` is one of:", "",
            "- a text in English: show it, or your own words;", "- an object with `message` and more: `next_step` (409 from `/steps`), or `needs_field` and `missing_equipment` (422 from `/assign`);",
-           "- a list (422, wrong fields): each entry has `loc` (which field) and `msg`.", "",
+           "- a list (422, wrong fields): each entry has `type`, `loc` (which field) and `msg`. What was typed is never repeated, because it may be about a patient.", "",
            "| code | meaning |", "|---|---|", "| 401 | not signed in, or the token is over 12 hours old: go to sign in |",
            "| 403 | this role may not do that |", "| 404 | no such case, or it is not yours |", "| 409 | not possible now. Load the case again |",
            "| 422 | something in the form is wrong |", "| 429 | too many tries; wait a minute |", "| 413 | more than 16 KB was sent |", "",
@@ -252,16 +252,18 @@ def events_md(events):
            'const ws = new WebSocket("ws://127.0.0.1:8000/api/live");',
            "ws.onopen = () => ws.send(JSON.stringify({ token, after: lastId })); // lastId: the newest event id you have; leave it out the first time",
            "ws.onmessage = (m) => { const e: LiveMessage = JSON.parse(m.data); /* ... */ };", "```", "",
-           "1. The first answer is `hello`. Then only new events come (or all after `after`).",
+           "1. The first answer is `hello`. Then only new events come (or all after `after`). **Those that happened while you were away have `missed: true`: show them, but make one sound at most for all of them together.**",
            "2. A `ping` comes every 5 seconds. Nothing for 12 seconds means that the connection is lost: say so on the screen and connect again with `after`.",
-           "3. If the server closes with code 1008, the token is no longer good: go to sign in.",
+           "3. If the server closes with code 1008, the token is no longer good: go to sign in. With 1011, or any other loss, wait a second or two and connect again with `after`.",
            "4. **After any event with a `case_id`, load the case again** (`GET /api/cases/{case_id}`). Events say that something changed; the case says how things are now. "
-           "A 404 means that the case is no longer yours.",
+           "A 404 means that the case is no longer yours. If several events come together, load it once.",
            "5. `urgent: true` needs a sound. Speak `text.en` or `text.hi` with the browser's own voice (`speechSynthesis`).",
-           "6. Events for the authority have no `case_id`, only `data.alert_id`: load `GET /api/alerts/{alert_id}`.", "",
+           "6. Events for the authority have no `case_id`, only `data.alert_id`: load `GET /api/alerts/{alert_id}`.",
+           "7. **Never show an old position as live.** When `position.stale` is true, show it in grey with its age (\"last seen 5 minutes ago\"), count `age_s` up yourself, and mark the arrival time as not "
+           "live (`eta.live_position` is false).", "",
            "## All events", "", "| event | who gets it | when | urgent |", "|---|---|---|---|"]
     out += [f"| `{k}` | {', '.join(to)} | {when} | {'yes' if k in URGENT else ''} |" for k, (to, when) in SENT.items()]
-    out += ["| `position` | everybody on the case, and the authority | about once a second while new positions come in | |", "| `hello`, `ping` | everybody | see above | |", "",
+    out += ["| `position` | everybody on the case, and the authority | at most once a second while new positions come in; once a minute while the last one is old (`position.stale`), so that its age stays right on the screen | |", "| `hello`, `ping` | everybody | see above | |", "",
             "`position` is not kept: it is not in `GET /api/events` and has no `id`. The authority gets `alert_id` in place of `case_id`.", "", "## Examples", ""]
     for k in ["hello", "ping", "position", *SENT]:
         out += [f"### {k}", ""]
@@ -313,11 +315,10 @@ def examples():
     return calls, events
 
 
-def main():
-    made = app()
-    calls, events = examples()
-    whole = made.openapi()
-    whole["info"] = {"title": "Raahi.ai transfer API", "version": "1.2.0", "description": "SIMULATED demo. See API.md."}
+def openapi(made):
+    """What the server says about itself, without the old app, and with our words."""
+    whole = json.loads(json.dumps(made.openapi()))
+    whole["info"] = {"title": "Raahi.ai transfer API", "version": "1.3.0", "description": "SIMULATED demo. See API.md."}
     whole["paths"] = {k: v for k, v in whole["paths"].items() if k.startswith("/api/")}
     used, new = set(), set(re.findall(r"#/components/schemas/(\w+)", json.dumps(whole["paths"]))) | {"PositionInfo", "Estimate", "LiveEvent"}
     while new - used:
@@ -333,6 +334,13 @@ def main():
             about["parameters"] = [p for p in about.get("parameters", []) if p["name"] != "authorization"]
             if path != "/api/login":
                 about["security"] = [{"token": []}]
+    return whole
+
+
+def main():
+    made = app()
+    calls, events = examples()
+    whole = openapi(made)
     for name, text in (("openapi.json", json.dumps(whole, ensure_ascii=False, indent=1) + "\n"), ("types.ts", typescript(whole["components"]["schemas"])),
                        ("API.md", api_md(made, calls)), ("EVENTS.md", events_md(events))):
         (OUT / name).write_text(text, encoding="utf-8", newline="\n")

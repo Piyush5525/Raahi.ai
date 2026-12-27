@@ -1,11 +1,13 @@
 """The web layer: FastAPI, served on 127.0.0.1 only. All rules are in api_service.py."""
 import asyncio
 import contextlib
+import re
 import traceback
 from datetime import datetime
 from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, Query, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.exceptions import RequestValidationError
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -124,6 +126,12 @@ def create_app(service, extra=None):
     @app.exception_handler(Refused)
     async def refused(request, error):
         return JSONResponse({"detail": error.detail}, status_code=error.code)
+
+    @app.exception_handler(RequestValidationError)
+    async def wrong_fields(request, error):
+        """Which field and why, never what was typed: that may be about a patient."""
+        plain = lambda p: p if isinstance(p, int) or re.fullmatch(r"[a-z_]{1,40}", p) else "?"
+        return JSONResponse({"detail": [{"type": e["type"], "loc": [plain(p) for p in e["loc"]], "msg": e["msg"]} for e in error.errors()]}, status_code=422)
 
     def user(authorization: str = Header(default="")):
         return service.who(authorization.removeprefix("Bearer ").strip())

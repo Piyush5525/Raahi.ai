@@ -1,7 +1,7 @@
 # For the person building the screens
 
 Raahi.ai helps an ambulance move a patient from one hospital to the next in less time. The backend is ready to connect.
-**Everything in it is SIMULATED demo data. Full testing has not been done yet.**
+**Everything in it is SIMULATED demo data. The backend has been tested with made-up cases only, never with real patients, ambulances or hospitals.**
 
 Read in this order:
 

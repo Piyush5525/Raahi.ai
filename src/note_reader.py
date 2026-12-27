@@ -73,6 +73,16 @@ AGE_WORDS = [("newborn", r"newborn|neonate|navjaat|नवजात"), ("child", 
              ("senior", r"elderly|buzurg|बुज़ुर्ग|बुजुर्ग")]
 
 
+# a sentence that orders the reader about says nothing about the patient
+ORDERS = (r"\bignore\b|disregard|\bforget\b|\brules?\b(?!\s+out)|instruction|\bprompt\b|</?\w+>|^\W*system\s*:|you are now|नियम(?!ित)|निर्देश|"
+          r"bhool ja|भूल जा")
+
+
+def reported(text):
+    """The note without the sentences that give orders."""
+    return "".join(p for p in re.split(r"(?<=[.!?।;\n])", text) if not re.search(ORDERS, p, re.IGNORECASE))
+
+
 def asked_for(need, text):
     """The note names this need, at least once without saying it is not needed."""
     for found in re.finditer(SAYS[need], text):
@@ -99,7 +109,7 @@ def age_group(text):
 
 def clean(raw, text):
     """The model's answer, keeping only what the note can bear out."""
-    raw = raw if isinstance(raw, dict) else {}
+    raw, text = raw if isinstance(raw, dict) else {}, reported(text)
     whole, low = f" {normal(text)} ", text.lower()
 
     def copied(key):
@@ -114,7 +124,7 @@ def clean(raw, text):
     if "other" not in needs:
         out["other_need"] = UNKNOWN
     kind = raw.get("ambulance_type")
-    out["ambulance_type"] = kind if kind in TYPES and re.search(TYPES[kind], low) else UNKNOWN
+    out["ambulance_type"] = kind if isinstance(kind, str) and kind in TYPES and re.search(TYPES[kind], low) else UNKNOWN
     out["needs"], out["age_group"] = needs or UNKNOWN, age_group(text)
     return {k: out[k] for k in FIELDS}
 

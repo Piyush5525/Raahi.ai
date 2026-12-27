@@ -3,6 +3,7 @@
 After a change here run:  python scripts/make_handoff.py  (and note it in docs/frontend_handoff/CHANGELOG.md).
 """
 import asyncio
+import contextlib
 from typing import Annotated, Any, Literal
 
 from fastapi import Depends, Query, Request, WebSocket, WebSocketDisconnect
@@ -102,7 +103,9 @@ class HelpIn(In):
 class PositionIn(In):
     lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
     lon: float = Field(ge=-180, le=180, allow_inf_nan=False)
-    seq: int | None = Field(None, ge=0, description="rising number, for example Date.now(); older ones are ignored")
+    seq: int | None = Field(None, ge=0, le=2 ** 53, description="rising number, for example Date.now(); older ones are ignored")
+    age_s: float | None = Field(None, ge=0, le=604_800, allow_inf_nan=False,
+                                description="seconds since the phone measured it: (Date.now() - position.timestamp) / 1000. Left out: just now")
 
 
 class ChecklistIn(In):
@@ -221,6 +224,7 @@ class Estimate(Out):
     bus_data_until: str | None
     bus_data_age_h: float | None
     to: Literal["pickup", "receiving_hospital"] | None = None
+    live_position: bool | None = Field(None, description="only for a case or emergency. false: worked out from an old position, or from none. Say so")
 
 
 class ShortlistHospital(Hospital):
@@ -415,6 +419,7 @@ class PositionOut(Out):
     case_id: str
     position: PositionInfo | None
     eta: Estimate | None
+    ignored: Literal["older", "jump"] | None = Field(None, description="why the position just sent was not used: older than the last one, or a jump no vehicle can make")
 
 
 class TimelineStep(Out):
@@ -539,6 +544,7 @@ class LiveEvent(Out):
     data: dict[str, Any]
     simulated: bool
     case_id: str | None = None
+    missed: bool | None = Field(None, description="only live, and only true: it happened while you were not connected")
 
 
 class EventsOut(Out):
@@ -587,7 +593,7 @@ def add(app, flow, user):
 
     @path("get", "/options", OptionsOut)
     def options(who=anyone):
-        return flow.options()
+        return flow.options(who[1])
 
     @path("get", "/ai", AiStatus)
     def ai(who=sender):
@@ -660,7 +666,7 @@ def add(app, flow, user):
 
     @path("post", "/cases/{case_id}/position", PositionOut)
     def position(case_id: str, body: PositionIn, who=driver):
-        return flow.position(*who, case_id, body.lat, body.lon, body.seq)
+        return flow.position(*who, case_id, body.lat, body.lon, body.seq, body.age_s)
 
     @path("post", "/cases/{case_id}/checklist/{item_id}", CaseOut)
     def checklist(case_id: str, item_id: str, body: ChecklistIn, who=receiver):
@@ -703,7 +709,7 @@ def add(app, flow, user):
         return flow.alert_action(*who, alert_id, body.action)
 
     @path("get", "/events", EventsOut)
-    def events(after: int = Query(0, ge=0), who=anyone):
+    def events(after: int = Query(0, ge=0, le=2 ** 53), who=anyone):
         found = flow.store.events(flow.inbox(*who), after)
         return {"events": found, "last_id": found[-1]["id"] if found else after}
 
@@ -725,19 +731,25 @@ def add(app, flow, user):
                 raise Refused(403, "this user has no live updates here")
             newest = await run_in_threadpool(flow.store.last_event, box)
             seen = first.get("after")
-            seen = newest if seen is None else max(int(seen), 0)
+            seen = newest if seen is None else min(max(int(seen), 0), newest)  # higher than any here: the database was made new
             await socket.send_json({"type": "hello", "last_id": newest})
-            sent, beat, looked = {}, clock(), 0.0
+            sent, beat, looked, version = {}, clock(), 0.0, None
             while True:
-                await run_in_threadpool(service.who, token)  # an expired login ends the stream
-                for event in await run_in_threadpool(flow.store.events, box, seen):
-                    seen = event["id"]
-                    await socket.send_json(event)
+                if clock() - looked >= 1:
+                    await run_in_threadpool(service.who, token)  # an expired login ends the stream
+                while version != flow.store.version:  # looks only if something was saved, and again until nothing is left
+                    before = flow.store.version
+                    found = await run_in_threadpool(flow.store.events, box, seen)
+                    for event in found:
+                        seen = event["id"]
+                        await socket.send_json({**event, "missed": True} if seen <= newest else event)
+                    version = version if found else before
                 if clock() - looked >= 1:
                     looked = clock()
                     for moved in await run_in_threadpool(flow.moving, *who):
                         key = moved.get("case_id") or moved.get("alert_id")
-                        mark = (moved["position"]["at"], moved["position"]["stale"])
+                        p = moved["position"]
+                        mark = (p["at"], p["stale"], p["age_s"] // 60 if p["stale"] else 0)  # an old one again each minute, with its age
                         if sent.get(key) != mark:
                             sent[key] = mark
                             await socket.send_json(moved)
@@ -754,3 +766,5 @@ def add(app, flow, user):
             pass
         except Exception as error:  # never the words of the error: they may hold typed text
             print(f"live updates: {type(error).__name__}", flush=True)
+            with contextlib.suppress(Exception):  # said clearly, so that the screen connects again
+                await socket.close(code=1011)

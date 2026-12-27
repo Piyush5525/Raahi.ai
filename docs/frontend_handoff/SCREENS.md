@@ -8,6 +8,13 @@ All users: sign in with `POST /api/login`, then `GET /api/me`, `GET /api/options
 Beside every field that a person types in, show the text from `text_help` in `/api/options`:
 "Do not type the patient's name, phone number or address." (`form` and `field` say where it belongs.)
 
+Everywhere:
+
+- **Never show an old position as live.** `position.stale` = true: grey, with its age ("last seen 5 minutes ago"), and the arrival
+  time marked "not live" (`eta.live_position` = false).
+- After a lost connection: say so, connect again with `after`, load the open case again. Events with `missed: true` get one sound
+  at most, all together.
+
 ## 1. Sending hospital (user `sender`, computer)
 
 | screen | main button | calls |
@@ -58,8 +65,10 @@ The driver does not wait for the hospital's confirmation. For the job list use `
 
 - Always there: **Need help**, one tap (`POST .../help` with `{}`).
 - `next_action` = `wait_for_hospital`: the hospital declined. No button; say so by voice. `hospital_changed` ends it.
-- No typing. While driving, send the position every 3 to 5 seconds (`navigator.geolocation.watchPosition`). A phone
-  browser may stop doing so while Google Maps is in front: when your page comes back, send it at once.
+- No typing. While driving, send the position every 3 to 5 seconds (`navigator.geolocation.watchPosition`),
+  with `age_s` = `(Date.now() - position.timestamp) / 1000` and `seq` = `position.timestamp`. A phone
+  browser may stop doing so while Google Maps is in front: when your page comes back, send the newest
+  one at once, and only that one.
 - Browsers open a link only directly after a tap: open the window first (`const w = window.open()`), then set
   `w.location` when the answer comes.
 
@@ -70,7 +79,6 @@ The driver does not wait for the hospital's confirmation. For the job list use `
 | Case, `answer_referral` | **Accept**; also: Accept with limits, Decline | `POST /api/cases/{case_id}/answer` |
 | Case, `get_ready`: checklist | next state of each item: Arranging, Ready | `POST .../checklist/{item_id}`, `POST .../gate` |
 | Ambulance on a map, arrival estimate | none | live `position`, `ambulance_left`, `ambulance_near`, `ambulance_arrived` |
-
 | Case, `confirm_received`, after the driver's "Handover done" | **Patient received**; also: Patient has not arrived | `POST .../received`; `POST .../not-arrived` |
 | Case, `closed_unconfirmed` | small: Patient received (adds it to the record), Patient has not arrived | the same two |
 

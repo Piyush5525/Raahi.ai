@@ -1,20 +1,20 @@
 {
- "id": "yMLVZtbH0BW4",
+ "id": "EWu9I7pJ72bj",
  "status": "open",
  "hospital_answer": {
   "state": "waiting",
-  "asked_at": "2026-12-27T12:10:29.320602+00:00",
+  "asked_at": "2026-12-27T13:33:24.344024+00:00",
   "answered_at": null,
   "reason": null,
   "limits": null,
   "cannot_provide": [],
   "reminders": 1,
-  "reminded_at": "2026-12-27T12:10:32.759315+00:00"
+  "reminded_at": "2026-12-27T13:33:27.551080+00:00"
  },
- "patient_code": "P-3CNF3",
+ "patient_code": "P-WJ2JN",
  "simulated": true,
- "created_at": "2026-12-27T12:10:29.320602+00:00",
- "updated_at": "2026-12-27T12:10:33.155430+00:00",
+ "created_at": "2026-12-27T13:33:24.344024+00:00",
+ "updated_at": "2026-12-27T13:33:28.090862+00:00",
  "closed_at": null,
  "cancel_reason": null,
  "priority": "critical",
@@ -49,7 +49,7 @@
    "monitor",
    "blood_box"
   ],
-  "assigned_at": "2026-12-27T12:10:33.155430+00:00"
+  "assigned_at": "2026-12-27T13:33:28.090862+00:00"
  },
  "driver_step": null,
  "next_action": null,
@@ -142,8 +142,8 @@
   "minutes_low": 7.5,
   "minutes_high": 13.0,
   "distance_m": 3249,
-  "arrive_at": "2026-12-27T12:20:13.232186+00:00",
-  "calculated_at": "2026-12-27T12:10:33.164494+00:00",
+  "arrive_at": "2026-12-27T13:43:07.947074+00:00",
+  "calculated_at": "2026-12-27T13:33:27.879382+00:00",
   "method": "road_map",
   "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
   "speed_sources": {
@@ -151,8 +151,9 @@
   },
   "live_bus_age_min": null,
   "bus_data_until": "2026-12-23T16:00:00+00:00",
-  "bus_data_age_h": 92.2,
-  "to": "pickup"
+  "bus_data_age_h": 93.6,
+  "to": "pickup",
+  "live_position": false
  },
  "warnings": []
 }

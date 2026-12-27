@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS wf_inbox (who TEXT NOT NULL, seq INTEGER NOT NULL, PR
 CREATE TABLE IF NOT EXISTS wf_alerts (id TEXT PRIMARY KEY, case_id TEXT NOT NULL, open INTEGER NOT NULL,
     data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS wf_track (seq INTEGER PRIMARY KEY AUTOINCREMENT, case_id TEXT NOT NULL, at TEXT NOT NULL,
-    lat REAL NOT NULL, lon REAL NOT NULL, simulated INTEGER NOT NULL);
+    lat REAL NOT NULL, lon REAL NOT NULL, simulated INTEGER NOT NULL, phone_seq INTEGER);
 CREATE INDEX IF NOT EXISTS wf_track_case ON wf_track (case_id, seq);
 CREATE TABLE IF NOT EXISTS wf_step_times (case_ref TEXT PRIMARY KEY, simulated INTEGER NOT NULL, data TEXT NOT NULL);
 """
@@ -41,12 +41,23 @@ class WorkflowStore:
         self.db = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None, timeout=30)
         self.db.row_factory = sqlite3.Row
         self.lock = threading.RLock()
+        self.version = 0  # one more at each change, so that a reader knows whether to look again
+        self.places = {}  # case id -> its last position, or None
+        self.kept = {}  # rows that hardly ever change but are needed in every answer; thrown away at each write
         self.db.execute("PRAGMA secure_delete = ON")  # deleted positions are overwritten, not only unlinked
         self.db.executescript(SCHEMA)
+        if "phone_seq" not in [r["name"] for r in self._run("PRAGMA table_info(wf_track)")]:  # a database from before 28 December 2026
+            self._run("ALTER TABLE wf_track ADD COLUMN phone_seq INTEGER")
 
     def _run(self, sql, *values):
         with self.lock:
             return self.db.execute(sql, values).fetchall()
+
+    def _kept(self, sql):
+        with self.lock:
+            if sql not in self.kept:
+                self.kept[sql] = [tuple(r) for r in self.db.execute(sql)]
+            return self.kept[sql]
 
     @contextlib.contextmanager
     def together(self):
@@ -57,8 +68,11 @@ class WorkflowStore:
                 yield
             except BaseException:
                 self.db.execute("ROLLBACK")
+                self.kept.clear()
+                self.places.clear()
                 raise
             self.db.execute("COMMIT")
+            self.version += 1
 
     # ---- demo data ------------------------------------------------------------
 
@@ -75,19 +89,20 @@ class WorkflowStore:
                 self._run("INSERT INTO wf_ambulances VALUES (?,?,?)", a["id"], a["driver"], json.dumps(a))
             for name, org in demo["users"].items():
                 self._run("INSERT INTO wf_members VALUES (?,?)", name, org)
+            self.kept.clear()
+            self.places.clear()
 
     def empty(self):
         return not self._run("SELECT 1 FROM wf_hospitals LIMIT 1")
 
     def org(self, username):
-        rows = self._run("SELECT org FROM wf_members WHERE username=?", username)
-        return rows[0]["org"] if rows else None
+        return dict(self._kept("SELECT username, org FROM wf_members")).get(username)
 
     def hospitals(self):
-        return {r["id"]: json.loads(r["data"]) for r in self._run("SELECT * FROM wf_hospitals ORDER BY rowid")}
+        return {name: json.loads(data) for name, data in self._kept("SELECT id, data FROM wf_hospitals ORDER BY rowid")}
 
     def ambulances(self):
-        return {r["id"]: json.loads(r["data"]) for r in self._run("SELECT * FROM wf_ambulances ORDER BY id")}
+        return {name: json.loads(data) for name, data in self._kept("SELECT id, data FROM wf_ambulances ORDER BY id")}
 
     def busy(self):
         """{ambulance: case id} of the ambulances that have a job."""
@@ -96,7 +111,7 @@ class WorkflowStore:
 
     # ---- cases ----------------------------------------------------------------
 
-    def save(self, case, steps=(), events=(), audits=(), alerts=(), track="keep", ambulance=None, times=None):
+    def save(self, case, steps=(), events=(), audits=(), alerts=(), track="keep", ambulance=None, times=None, forget=None):
         """One change: the case, what happened, who did it and whom to tell. Returns the events as stored."""
         amb = case.get("ambulance") or {}
         told = []
@@ -128,13 +143,24 @@ class WorkflowStore:
                 told.append({"id": seq, **event})
             if ambulance:
                 self._run("UPDATE wf_ambulances SET data=? WHERE id=?", json.dumps(ambulance), ambulance["id"])
+                self.kept.clear()
             if times and times.get("drop"):
                 self._run("DELETE FROM wf_step_times WHERE case_ref=?", times["case_ref"])
             elif times:
                 self._run("INSERT OR REPLACE INTO wf_step_times VALUES (?,?,?)", times["case_ref"],
                           int(times["simulated"]), json.dumps(times))
+            if forget:  # the moves of this public alert
+                moved = [r["seq"] for r in self._run(  # the authority gets every move, so its own events are enough to look through
+                    "SELECT e.seq FROM wf_inbox i JOIN wf_events e ON e.seq=i.seq WHERE i.who='authority' AND json_extract(e.data, '$.type')='public_alert_moved' "
+                    "AND json_extract(e.data, '$.data.alert_id')=?", forget)]
+                moved += [r["seq"] for r in self._run(
+                    "SELECT e.seq FROM wf_inbox i JOIN wf_events e ON e.seq=i.seq WHERE i.who='service' AND json_extract(e.data, '$.type')='public_alert_moved' "
+                    "AND json_extract(e.data, '$.case_id')=?", case["id"])]
+                for table in ("wf_inbox", "wf_events"):
+                    self.db.executemany(f"DELETE FROM {table} WHERE seq=?", [(n,) for n in moved])
             if track == "delete":
                 self._run("DELETE FROM wf_track WHERE case_id=?", case["id"])
+                self.places.pop(case["id"], None)
         return told
 
     def case(self, case_id):
@@ -183,14 +209,20 @@ class WorkflowStore:
         rows = self._run("SELECT data FROM wf_alerts" + (" WHERE open=1" if open_only else "") + " ORDER BY rowid DESC LIMIT 100")
         return [json.loads(r["data"]) for r in rows]
 
-    def add_position(self, case_id, at, lat, lon, simulated):
+    def add_position(self, case_id, at, lat, lon, simulated, phone_seq=None):
         """Kept only while the case is open, also if it closes at this very moment."""
-        self._run("INSERT INTO wf_track (case_id, at, lat, lon, simulated) SELECT ?,?,?,?,? WHERE EXISTS "
-                  "(SELECT 1 FROM wf_cases WHERE id=? AND status='open')", case_id, at, lat, lon, int(simulated), case_id)
+        with self.lock:
+            self._run("INSERT INTO wf_track (case_id, at, lat, lon, simulated, phone_seq) SELECT ?,?,?,?,?,? WHERE EXISTS "
+                      "(SELECT 1 FROM wf_cases WHERE id=? AND status='open')", case_id, at, lat, lon, int(simulated), phone_seq, case_id)
+            self.places.pop(case_id, None)
+            self.version += 1
 
     def position(self, case_id):
-        rows = self._run("SELECT seq, at, lat, lon, simulated FROM wf_track WHERE case_id=? ORDER BY seq DESC LIMIT 1", case_id)
-        return dict(rows[0]) if rows else None
+        with self.lock:
+            if case_id not in self.places:
+                rows = self._run("SELECT seq, at, lat, lon, simulated, phone_seq FROM wf_track WHERE case_id=? ORDER BY seq DESC LIMIT 1", case_id)
+                self.places[case_id] = dict(rows[0]) if rows else None
+            return self.places[case_id] and dict(self.places[case_id])
 
     def track(self, case_id, limit=60):
         """The last positions, newest first."""

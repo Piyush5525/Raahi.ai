@@ -198,6 +198,7 @@ export interface Estimate {
   bus_data_until: string | null;
   bus_data_age_h: number | null;
   to?: "pickup" | "receiving_hospital" | null;
+  live_position?: boolean | null; // only for a case or emergency. false: worked out from an old position, or from none. Say so
 }
 
 export interface EventsOut {
@@ -291,6 +292,7 @@ export interface LiveEvent {
   data: Record<string, unknown>;
   simulated: boolean;
   case_id?: string | null;
+  missed?: boolean | null; // only live, and only true: it happened while you were not connected
 }
 
 export interface LoginIn {
@@ -364,6 +366,7 @@ export interface PositionIn {
   lat: number;
   lon: number;
   seq?: number | null; // rising number, for example Date.now(); older ones are ignored
+  age_s?: number | null; // seconds since the phone measured it: (Date.now() - position.timestamp) / 1000. Left out: just now
 }
 
 export interface PositionInfo {
@@ -379,6 +382,7 @@ export interface PositionOut {
   case_id: string;
   position: PositionInfo | null;
   eta: Estimate | null;
+  ignored?: "older" | "jump" | null; // why the position just sent was not used: older than the last one, or a jump no vehicle can make
 }
 
 export interface PublicAlert {

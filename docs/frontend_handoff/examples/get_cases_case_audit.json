@@ -1,154 +1,154 @@
 {
  "entries": [
   {
-   "at": "2026-12-27T12:10:29.320602+00:00",
+   "at": "2026-12-27T13:33:24.344024+00:00",
    "actor": "sender",
    "role": "sending_hospital",
    "action": "referral_sent",
    "reason": ""
   },
   {
-   "at": "2026-12-27T12:10:32.759315+00:00",
+   "at": "2026-12-27T13:33:27.551080+00:00",
    "actor": "system",
    "role": "system",
    "action": "hospital_reminded",
    "reason": ""
   },
   {
-   "at": "2026-12-27T12:10:33.155430+00:00",
+   "at": "2026-12-27T13:33:28.090862+00:00",
    "actor": "dispatcher",
    "role": "ambulance_service",
    "action": "ambulance_assigned",
    "reason": "AMB-01"
   },
   {
-   "at": "2026-12-27T12:10:33.601635+00:00",
+   "at": "2026-12-27T13:33:28.330977+00:00",
    "actor": "driver",
    "role": "driver",
    "action": "accepted",
    "reason": ""
   },
   {
-   "at": "2026-12-27T12:10:33.618192+00:00",
+   "at": "2026-12-27T13:33:28.345203+00:00",
    "actor": "receiver",
    "role": "receiving_hospital",
    "action": "hospital_declined",
    "reason": "SIMULATED: cath lab is being repaired"
   },
   {
-   "at": "2026-12-27T12:10:34.289446+00:00",
+   "at": "2026-12-27T13:33:28.662695+00:00",
    "actor": "sender",
    "role": "sending_hospital",
    "action": "hospital_changed",
    "reason": "declined by the last one"
   },
   {
-   "at": "2026-12-27T12:10:34.690656+00:00",
+   "at": "2026-12-27T13:33:28.979907+00:00",
    "actor": "receiver2",
    "role": "receiving_hospital",
    "action": "hospital_accepted_with_limits",
    "reason": "SIMULATED: ICU bed free in 30 minutes"
   },
   {
-   "at": "2026-12-27T12:10:34.701654+00:00",
+   "at": "2026-12-27T13:33:28.989686+00:00",
    "actor": "driver",
    "role": "driver",
    "action": "equipment_check",
    "reason": "missing: monitor"
   },
   {
-   "at": "2026-12-27T12:10:34.817359+00:00",
+   "at": "2026-12-27T13:33:29.106057+00:00",
    "actor": "driver",
    "role": "driver",
    "action": "started",
    "reason": ""
   },
   {
-   "at": "2026-12-27T12:10:34.847782+00:00",
+   "at": "2026-12-27T13:33:29.139381+00:00",
    "actor": "driver",
    "role": "driver",
    "action": "help_needed",
    "reason": "blocked"
   },
   {
-   "at": "2026-12-27T12:10:35.158422+00:00",
+   "at": "2026-12-27T13:33:29.349474+00:00",
    "actor": "dispatcher",
    "role": "ambulance_service",
    "action": "help_seen",
    "reason": ""
   },
   {
-   "at": "2026-12-27T12:10:35.171841+00:00",
+   "at": "2026-12-27T13:33:29.358791+00:00",
    "actor": "driver",
    "role": "driver",
    "action": "reached_patient",
    "reason": ""
   },
   {
-   "at": "2026-12-27T12:10:35.291254+00:00",
+   "at": "2026-12-27T13:33:29.470537+00:00",
    "actor": "driver",
    "role": "driver",
    "action": "patient_on_board",
    "reason": ""
   },
   {
-   "at": "2026-12-27T12:10:35.951644+00:00",
+   "at": "2026-12-27T13:33:29.918345+00:00",
    "actor": "driver",
    "role": "driver",
    "action": "on_the_way",
    "reason": ""
   },
   {
-   "at": "2026-12-27T12:10:39.050432+00:00",
+   "at": "2026-12-27T13:33:30.875513+00:00",
    "actor": "receiver2",
    "role": "receiving_hospital",
    "action": "checklist_arranging",
    "reason": "icu_bed"
   },
   {
-   "at": "2026-12-27T12:10:39.162088+00:00",
+   "at": "2026-12-27T13:33:31.188783+00:00",
    "actor": "receiver2",
    "role": "receiving_hospital",
    "action": "checklist_ready",
    "reason": "icu_bed"
   },
   {
-   "at": "2026-12-27T12:10:39.172297+00:00",
+   "at": "2026-12-27T13:33:31.199507+00:00",
    "actor": "receiver2",
    "role": "receiving_hospital",
    "action": "checklist_ready",
    "reason": "cath_lab"
   },
   {
-   "at": "2026-12-27T12:10:39.186140+00:00",
+   "at": "2026-12-27T13:33:31.212481+00:00",
    "actor": "receiver2",
    "role": "receiving_hospital",
    "action": "checklist_ready",
    "reason": "oxygen"
   },
   {
-   "at": "2026-12-27T12:10:39.196363+00:00",
+   "at": "2026-12-27T13:33:31.234062+00:00",
    "actor": "receiver2",
    "role": "receiving_hospital",
    "action": "checklist_ready",
    "reason": "entry_gate Gate 1, Ambulance bay"
   },
   {
-   "at": "2026-12-27T12:11:13.295058+00:00",
+   "at": "2026-12-27T13:33:58.493870+00:00",
    "actor": "driver",
    "role": "driver",
    "action": "reached_hospital",
    "reason": ""
   },
   {
-   "at": "2026-12-27T12:11:13.611806+00:00",
+   "at": "2026-12-27T13:33:58.809809+00:00",
    "actor": "driver",
    "role": "driver",
    "action": "handover_done",
    "reason": ""
   },
   {
-   "at": "2026-12-27T12:11:13.643381+00:00",
+   "at": "2026-12-27T13:33:58.838755+00:00",
    "actor": "receiver2",
    "role": "receiving_hospital",
    "action": "patient_received",

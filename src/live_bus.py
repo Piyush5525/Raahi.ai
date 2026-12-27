@@ -5,6 +5,10 @@ it starts, the older part comes from hourly files that are finished. The hourly 
 and each file is read into memory in one go: holding one open would stop the recorder from replacing it on Windows.
 """
 import io
+import multiprocessing
+import multiprocessing.connection
+import signal
+import time
 from datetime import datetime, timedelta, timezone
 
 import numpy as np
@@ -96,3 +100,40 @@ class RecentBuses:
                        age_s=(row["fetched_time"] - (row["position_time"] or row["fetched_time"])).total_seconds())
         found = speeds_from(rows, self.world.network, self.world.links, now, self.world.route_stops)
         return {i: value for link, value in found.items() for i in self.world.links.links[link]}
+
+
+def work(path, out, every_s):
+    """A process of its own, because matching the buses takes half a minute of full processor time, and inside the server
+    every user would wait for it. Sends the speeds, or None after a failure. Ends when the server does, however that ended."""
+    signal.signal(signal.SIGINT, signal.SIG_IGN)  # Ctrl+C is for the server
+    buses, server = RecentBuses(path), multiprocessing.parent_process()
+    while server.is_alive():
+        try:
+            found = buses(datetime.now(timezone.utc))
+        except Exception as error:  # routing carries on with the base speeds
+            found = None
+            print(f"live bus speeds: {type(error).__name__}", flush=True)
+        try:
+            out.send(found)
+        except OSError:
+            return
+        multiprocessing.connection.wait([server.sentinel], timeout=every_s)
+
+
+def watch(path, use, every_s=60, patience_s=300, work=work):
+    """Runs for ever. Calls use({edge: (Speed, newest bus)}) after each round, with {} when there is nothing to trust."""
+    start = multiprocessing.get_context("spawn")
+    while True:
+        here, there = start.Pipe(duplex=False)
+        worker = start.Process(target=work, args=(path, there, every_s), daemon=True, name="bus speeds")
+        worker.start()
+        there.close()  # so that the worker's end is the only one, and its death is noticed
+        try:
+            while here.poll(patience_s):
+                use(here.recv() or {})
+        except (EOFError, OSError):
+            pass
+        use({})
+        worker.kill()
+        time.sleep(every_s)
+        print("live bus speeds: the worker had stopped, starting it again", flush=True)

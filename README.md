@@ -4,7 +4,7 @@
 hospital to the handover at the next. Google Maps does the navigation. The new backend is in `src/workflow*.py`; its rules are in
 `config/workflow.yaml`, the city in `config/pilot.yaml`, the fictional demo data in `config/demo_transfer.yaml`.
 Screens: [docs/frontend_handoff](docs/frontend_handoff/README.md). ML: [ml/README.md](ml/README.md). Try it with
-`scripts\run_workflow.py`. Full testing has not been done yet.
+`scripts\run_workflow.py`. Backend test results: [docs/backend_test_plan.md](docs/backend_test_plan.md).
 
 The rest of this file describes the earlier routing demo, whose engine now only estimates arrival times.
 

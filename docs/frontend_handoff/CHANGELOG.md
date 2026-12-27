@@ -2,6 +2,30 @@
 
 No endpoint, event or field is renamed or removed without a line here. New ones are listed too.
 
+## 1.3.0 (27 December 2026)
+
+After full backend testing. No endpoint or field was renamed or removed.
+
+**Changed: check these if you started with 1.2.0**
+
+- Position: **send `age_s`** (seconds since the phone measured it). Without it the server must believe that the position is new.
+  `seq` is now remembered when the server restarts: use `position.timestamp`, never a counter that starts at 1 again.
+- Live: events that happened while you were not connected have `missed: true`. Show them, with one sound at most for all together.
+- Live: the message `position` is repeated once a minute while the last position is old, with its age.
+- The server closes a live connection with code 1011 after an error of its own. Connect again.
+- Wrong fields (422): each entry has only `type`, `loc` and `msg`. `input` and `ctx` are gone, because they repeated what was typed.
+- `sample_referrals` in `/api/options` is empty for everybody except the sending hospital.
+- `reached_hospital` gives 409 while the hospital has declined and no new one is chosen. `next_action` is `wait_for_hospital` then.
+- `emergency_started` no longer says that there is a critical patient, only "emergency" and the direction.
+- `public_alert_moved` events are deleted when the emergency ends, because together they tell the route.
+- The same answer or equipment check sent twice makes no second event.
+- After a change of hospital, only the new one hears `basic_ambulance_assigned`.
+
+**New**
+
+- Position answer: `ignored` = `older`, `jump` or null. `eta.live_position`: false when the estimate does not come from a live position.
+- `closed_unconfirmed` never comes without at least one reminder before it, also if the server was off.
+
 ## 1.2.0 (27 December 2026)
 
 No endpoint or field was renamed or removed.

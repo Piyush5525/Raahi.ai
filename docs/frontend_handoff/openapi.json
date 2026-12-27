@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Raahi.ai transfer API",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "SIMULATED demo. See API.md."
  },
  "paths": {
@@ -625,7 +625,7 @@
       }
      }
     },
-    "description": "Free ambulances for this case: right type first, then nearest. `warnings` says what does not fit.",
+    "description": "Free ambulances for this case: right type first, then nearest. `warnings` says what does not fit. Of more than 3 of one type, those farther away have a rougher estimate (`method`: `straight_line`).",
     "security": [
      {
       "token": []
@@ -990,7 +990,7 @@
       }
      }
     },
-    "description": "Where the ambulance is. Send it every 3 to 5 seconds between \"accepted\" and \"reached_hospital\".",
+    "description": "Where the ambulance is. Send it every 3 to 5 seconds between \"accepted\" and \"reached_hospital\". **Always send `age_s`**, the seconds since the phone measured it: `(Date.now() - position.timestamp) / 1000`. Without it an old position would be shown as new. `seq` must rise for the whole trip, also after the page is loaded again: use `position.timestamp`, never a counter that starts at 1. `ignored` in the answer says that this position was not used: `older` than the last one, or a `jump` that no vehicle can make (believed as soon as a second one agrees). Nothing to do then. After a time without a connection send only the newest position.",
     "security": [
      {
       "token": []
@@ -1490,7 +1490,7 @@
   },
   "/api/events": {
    "get": {
-    "summary": "Events you missed, oldest first, at most 200.",
+    "summary": "Events you missed, oldest first, at most 200: ask again with the last `id` until the list is empty.",
     "operationId": "events_api_events_get",
     "parameters": [
      {
@@ -1499,6 +1499,7 @@
       "required": false,
       "schema": {
        "type": "integer",
+       "maximum": 9007199254740992,
        "minimum": 0,
        "default": 0,
        "title": "After"
@@ -1527,7 +1528,7 @@
       }
      }
     },
-    "description": "Events you missed, oldest first, at most 200. Use the last `id` you have as `after`.",
+    "description": "Events you missed, oldest first, at most 200: ask again with the last `id` until the list is empty. `after` is the last `id` you have. Moves of a public alert (`public_alert_moved`) are deleted when its emergency ends.",
     "security": [
      {
       "token": []
@@ -2967,6 +2968,18 @@
        }
       ],
       "title": "To"
+     },
+     "live_position": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Live Position",
+      "description": "only for a case or emergency. false: worked out from an old position, or from none. Say so"
      }
     },
     "additionalProperties": false,
@@ -3535,6 +3548,18 @@
        }
       ],
       "title": "Case Id"
+     },
+     "missed": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Missed",
+      "description": "only live, and only true: it happened while you were not connected"
      }
     },
     "additionalProperties": false,
@@ -3960,6 +3985,7 @@
       "anyOf": [
        {
         "type": "integer",
+        "maximum": 9007199254740992.0,
         "minimum": 0.0
        },
        {
@@ -3968,6 +3994,20 @@
       ],
       "title": "Seq",
       "description": "rising number, for example Date.now(); older ones are ignored"
+     },
+     "age_s": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 604800.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Age S",
+      "description": "seconds since the phone measured it: (Date.now() - position.timestamp) / 1000. Left out: just now"
      }
     },
     "additionalProperties": false,
@@ -4042,6 +4082,22 @@
         "type": "null"
        }
       ]
+     },
+     "ignored": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "older",
+         "jump"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ignored",
+      "description": "why the position just sent was not used: older than the last one, or a jump no vehicle can make"
      }
     },
     "additionalProperties": false,

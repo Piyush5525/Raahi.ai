@@ -246,3 +246,21 @@ Backend round 2:
 112. 20 wrong passwords from one device in a minute lock that device out. Behind a dev server that passes calls on, all phones count as one device.
 113. The bus recorder's status was lost in a sudden power loss (24 Dec, 19:26): the new file had its name but not yet its contents. Contents are now
      forced to disk first, for the hourly data files too. A damaged status is made again from the log.
+
+Backend testing (expected results in docs/backend_test_plan.md, written first):
+
+114. A position has an age. The phone sends `age_s`; older ones that arrive late are ignored, also after a restart. While the last one is old, everybody
+     gets its age again each minute, and the arrival estimate says that it is not live. An old position never says "10 minutes away".
+115. A position more than 500 m away that needs over 200 km/h is held back until a second one agrees (ASSUMPTIONS). The SIMULATED drive is exempt: it is sped up.
+116. A case never closes unconfirmed without a reminder first and one more reminder interval to answer, even if the server was off for the whole 30 minutes.
+117. The authority's texts say "emergency", not "critical patient", and the ready sample patients go to the sending hospital only.
+118. When an emergency ends, the moves of its public alert are deleted with the track, because together they tell the route. The place where each alert
+     started and the last area stay in the record.
+119. An error answer never repeats what was typed. A live connection that fails inside the server is closed with 1011, so that the screen connects again.
+120. The driver cannot leave for, or arrive at, a hospital that has declined. The sender chooses another one first.
+121. Sentences in a typed note that give orders ("ignore the rules") are not used to fill the form. Harmless ones like "as per rules" are lost too: the field stays empty.
+122. Dates are allowed in typed text, although they have as many digits as a phone number. "w/o" counts as a relative only before a name with a capital.
+123. Live bus speeds are worked out in a process of their own. Inside the server they took all processor time for 30 of every 90 seconds, and every user waited.
+     This also makes the older app quicker. The bus recorder itself was not touched.
+124. An arrival estimate between the same two places is used again for 30 seconds. Of the free ambulances, only the 3 nearest of each type get a road-map time.
+125. SQLite's faster way of writing (WAL) was not used: it keeps deleted positions in a second file for a while.
