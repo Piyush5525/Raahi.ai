@@ -51,6 +51,8 @@ Load, four runs one after the other on the final code or nearly so (seconds):
 No call failed, no step or event was lost. The slowest answers are all in the first seconds, when 20 people tap in the same second. The limit of 3 s is
 therefore NOT met reliably. Before the fixes: slowest over 30 s, and live connections were lost.
 
+**28 December 2026, after making routes quicker:** slowest 1.98, 2.02, 1.38 and 1.14 s in four runs, so under 3 s each time. 1,538 tests pass.
+
 ## Known limits
 
 - If the hospital confirms and the driver never taps "Handover done", the ambulance stays busy until the ambulance service frees it (possible after 10 minutes,

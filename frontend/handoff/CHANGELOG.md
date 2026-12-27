@@ -18,6 +18,7 @@ No endpoint, event or field was renamed, removed or added. Screens made for 1.5.
 **Better**
 
 - The AI reads a note in 3 to 5 seconds, not 10. It misses fewer needs, and "blood in urine" is no longer a need for blood.
+  A CCU, ICCU or HDU bed is written under `other_need`.
 - With 20 cases at once the slowest answer is quicker.
 
 ## 1.5.1 (28 December 2026)

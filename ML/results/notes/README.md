@@ -86,7 +86,14 @@ With the old rules the same answers miss blood in 6 of 9 and add it in 5 of 6. T
 spellings that the rule was made for. Another spelling can still be missed. Known: "platelets are normal" is filled in as blood, on purpose (one too many is safer). So is "blood in urine" or
 "khoon ki ulti" (vomiting blood) if the model asks for blood there, which it often does. Not tested in these 15 notes.
 
-## Speed and memory
+## Full test, 28 December 2026
+
+30 new practice notes (`practice2_notes.jsonl`, **not checked by a person**, used for improving): 161 of 180 before, **172 of 180** after.
+Dangerous mistakes 7 before, 0 after; needs right 21 of 30 before, 30 of 30 after. Because the rules were improved on these notes, this is not a fair test.
+Some more needs were mended after trying short made-up phrases (CCU, PCV, "oksijan"). `final2_notes.jsonl` (20 unseen notes) is **not run yet**.
+"Blood in urine" and "khoon ki ulti" no longer count as a need for blood. Middle time 3.1 s, slowest 4.7 s (about 6 s in other tries).
+
+## Speed and memory (27 December 2026, older version)
 
 About 9 to 10 seconds a note (slowest 14.5 s on the 30, **18.9 s** on the last 20; at 20 s the app gives up and staff fill the form by hand).
 Loading takes about 30 seconds, once. Memory: 2.8 GB on the graphics card, 2.4 GB of RAM. The keyword method takes no noticeable time.

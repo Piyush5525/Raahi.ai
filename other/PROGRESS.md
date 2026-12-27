@@ -292,7 +292,7 @@ Resume from here with "continue". Before: 1168 tests, slowest of 20 cases at onc
 | step | status |
 |---|---|
 | 1 starting point | done |
-| 2 find bugs, 4 loop | rounds 1 to 3 done (each found a High problem, all mended; decisions 148 to 157). Old ML parts give the same results. Stop after two clean rounds in a row or 8 rounds |
+| 2 find bugs, 4 loop | rounds 1 to 7 done; 4 and 7 were clean, 5 and 6 each found missed words in the note reader (mended). The owner stopped the loop in round 8. Old ML parts give the same results |
 | handoff | 1.5.2 written |
 | 3 AI notes | improved on `practice2_notes.jsonl` only. `final2_notes.jsonl` (20) is NOT run yet: run it once at the very end, change nothing after it |
-| 5 final check | open: all tests 3 times, 3 workflow runs, AI run, speed 4 runs, handoff, CHANGELOG, PROJECT_SUMMARY, secret check, push, fresh copy |
+| 5 final check | stopped by the owner. Done: all tests once on the last code (1538 pass), documents, secret check. NOT done on the last code: tests 2 more times, 3 workflow runs, AI run, speed runs, final2 notes, fresh copy check |

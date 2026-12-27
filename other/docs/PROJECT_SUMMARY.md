@@ -40,13 +40,13 @@ Each user sees only what they need. The police see no patient details. The app a
 | The AI model, running on our own laptop; no note is sent to the internet | All notes that tested it are made up |
 | The road map (OpenStreetMap) and a short recording of Delhi bus speeds, used to estimate arrival | Arrival times are **estimates, never checked with an ambulance** |
 | The alert rules: where, when, and only after approval | **Nobody is called or messaged.** Alerts are only shown inside the app |
-| | The new screens are being built separately |
+| The transfer screens, built separately, joined to the backend | |
 
 ## Test results
 
-- **1,165 automatic tests pass.** They cover access, wrong order of steps, two people acting at once, lost connection, restart, privacy and bad input.
+- **1,538 automatic tests pass.** They cover access, wrong order of steps, two people acting at once, lost connection, restart, privacy and bad input.
 - Three complete simulated transfers work from start to end: a normal one, one where the hospital forgets to confirm, and one with a basic ambulance.
-- With 20 transfers at once no step was lost. The usual answer took about 0.03 seconds. The slowest took up to 4 seconds; our own limit was 3.
+- With 20 transfers at once no step was lost. The usual answer took about 0.03 seconds. The slowest took 1.1 to 2.0 seconds in four runs; our own limit is 3.
 - Not tested: a real phone on the road, a real mobile network, real users.
 
 ## AI results, and their limits
@@ -59,6 +59,7 @@ Medical needs are always marked "please check". Staff can type while the AI read
 | 30 notes, answers checked by a person | 173 of 180 (96%); simple keyword search: 164 | 0 |
 | 20 unseen notes, after improving, not checked by a person | 106 of 120 (88%); keywords: 94 | 1: "platelets" not seen as blood |
 | 15 new notes about blood, after mending that, not checked by a person | 89 of 90; keywords: 69 | 0 |
+| 30 newer practice notes, **used for improving**, not checked by a person | 161 of 180 before, 172 of 180 after | 7 before, 0 after |
 
 A dangerous mistake is a missed ventilator, oxygen, ICU bed or blood, or a wrong ambulance type.
 
@@ -67,11 +68,12 @@ A dangerous mistake is a missed ventilator, oxygen, ICU bed or blood, or a wrong
 - There are too few notes. In the first test, even with no miss, the true miss rate could be as high as about 1 in 7.
 - The same AI assistant wrote the notes and the program, so real notes will probably give worse results.
 - The 15 notes test one topic only, and most of that result comes from fixed word rules, not from the AI model.
-- One reading takes about 7 to 10 seconds; the slowest took 19. At 20 seconds the app stops and staff fill in the form by hand.
+- The newest version was improved on the last 30 notes, so that result is not a fair test. 20 new unseen notes are written but not run yet.
+- One reading now takes about 3 seconds; the slowest took about 6. At 20 seconds the app stops and staff fill in the form by hand.
 
 ## What is left
 
-1. Finish the screens and join them to the backend.
+1. Test the joined screens with real users.
 2. Try it on real phones, with GPS and a weak network.
 3. Test the AI on 100 or more notes written by hospital staff, without patient details.
 4. Have a person check the Hindi texts.

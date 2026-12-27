@@ -325,3 +325,4 @@ Full test of backend and ML (28 December 2026, handoff 1.5.2):
 155. This replaces 121: only real orders to the AI are left out. "Do not forget the oxygen", "as per doctor's instructions" and "prompt transfer" tell about the patient and are used.
 156. After a cancelled or replaced trip the ambulance is still listed at its last known base, not where it really is: its track was deleted for privacy. The owner may decide otherwise.
 157. The old table `ML/results/size_comparison.md` was made before the counting rules changed on 23 December 2026 and cannot be made again exactly. It was left as it is.
+158. The friend's screens (50439c9) were joined by an ordinary merge, so no commit is lost. CCU, ICCU and HDU go under "other need", like NICU; MICU and SICU count as ICU.
