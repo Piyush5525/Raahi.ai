@@ -50,6 +50,12 @@ def test_half_a_reason_is_not_sure():
         assert n.marks(raw, n.clean(raw, note), note)["reason"][0] == check
 
 
+def test_half_a_reason_is_not_sure_when_the_other_half_is_about_blood():
+    note = "Cut on the arm, blood coming from wound, 40 yr."
+    raw = {"reason": "Cut on the arm"}
+    assert n.marks(raw, n.clean(raw, note), note)["reason"][0] == "please_check"
+
+
 def test_new_notes_are_not_copies_of_the_checked_ones_and_say_that_nobody_checked_them():
     words = lambda t: set(re.findall(r"[^\s.,।]+", t.lower()))
     seen = [json.loads(line)["text"] for line in (DATA / "referral_notes.jsonl").read_text(encoding="utf-8").splitlines()]
@@ -95,3 +101,71 @@ def test_what_only_sounds_like_blood_is_not_filled_in_even_if_the_model_says_so(
 def test_platelets_are_blood_and_not_another_need(note, other, needs, left):
     found = n.clean({"needs": ["other"], "other_need": other}, note)
     assert (found["needs"], found["other_need"]) == (needs, left)
+
+
+LOST = ["Blood in urine since 2 days", "blood in stool", "Blood in sputum, cough", "vomiting blood", "Vomited blood twice", "coughing up blood",
+        "coughing out blood since morning", "spitting blood", "passing blood in stool", "lost a lot of blood", "blood loss 500 ml", "blood clot in leg",
+        "blood cancer", "bleeding, blood from ear", "blood coming from nose", "khoon ki ulti", "khoon ki ultiyan ho rahi hain", "khoon wali ulti",
+        "peshab me khoon", "peshab mein khoon aa raha hai", "potty me blood", "khansi me khoon", "naak se khoon beh raha hai", "muh se khoon aaya",
+        "khoon beh gaya", "khoon bahut nikla", "khoon ruk nahi raha", "sir me khoon jama hai", "khoon me infection", "khoon ka thakka", "पेशाब में खून",
+        "खून की उल्टी", "खून की उल्टियाँ हो रही हैं", "नाक से खून आ रहा है", "खांसी में खून", "खून बह रहा है", "बहुत खून बह गया", "दिमाग में खून का थक्का",
+        "ब्लड कैंसर", "मल में खून", "Blood in urine, ICU chahiye", "khoon ki ulti, ventilator chahiye", "on blood thinners", "blood mixed sputum",
+        "blood stained vomit"]
+ASKED = ["vomiting blood, needs blood", "Blood loss, arrange blood", "khoon beh gaya, khoon chahiye", "khoon ki ulti hai aur khoon chadhana hai",
+        "khoon ki kami, khoon chadhana padega", "2 unit khoon", "khoon ki zaroorat", "khoon dena hoga", "khoon ka intezam kar dein", "blood ka intzaam karein",
+        "blood arrange karna hai", "blood to be arranged", "Blood required in OT", "need blood in ambulance", "keep blood ready", "blood chahiye emergency me",
+        "emergency me khoon chahiye", "OT me khoon chahiye", "ambulance me blood chahiye", "khoon turant chahiye", "खून चढ़ाना है", "खून का इंतज़ाम करें",
+        "खून लगेगा", "दो यूनिट खून", "ऑपरेशन में खून चाहिए", "पेशाब में खून, खून चढ़ाना है", "खून बहुत बह गया, दो यूनिट खून चाहिए", "send blood from blood bank",
+        "to be transfused", "blood transfusion", "urgent blood needed", "O negative blood needed", "give blood", "khoon ki 2 botal chahiye",
+        "Hb 5 blood lagana hai", "blod needed", "needs bloood", "khun chahiye", "khoon khatam ho gaya hai yahan, chahiye"]
+
+
+@pytest.mark.parametrize("note", LOST)
+def test_blood_that_is_lost_or_ill_is_no_need_for_blood(note):
+    for raw in ({}, {"needs": ["blood"]}):
+        assert "blood" not in n.clean(raw, note)["needs"]
+
+
+@pytest.mark.parametrize("note", ASKED)
+def test_blood_that_is_asked_for_stays_also_beside_blood_that_is_lost(note):
+    for raw in ({}, {"needs": ["blood"]}):
+        assert "blood" in n.clean(raw, note)["needs"]
+
+
+def test_where_it_is_not_plain_the_model_is_believed():
+    for note in ("khoon ki kami hai", "blood group O positive", "Hb 5, blood"):
+        assert n.clean({"needs": ["blood"]}, note)["needs"] == ["blood"]
+
+
+@pytest.mark.parametrize("note, need", [
+    ("on oxegen 6 L", "oxygen"), ("oxigen laga hai", "oxygen"), ("oxygn chahiye", "oxygen"), ("आक्सिजन चाहिए", "oxygen"), ("Ventilater may be needed", "ventilator"),
+    ("ventillator chahiye", "ventilator"), ("वेंटीलेटर लग सकता है", "ventilator"), ("आई.सी.यू. में बेड चाहिए", "icu_bed"), ("I.C.U. bed", "icu_bed"), ("bloood needed", "blood")])
+def test_a_slip_in_a_vital_word_does_not_lose_it(note, need):
+    assert need in n.clean({}, note)["needs"]
+
+
+def test_other_words_are_not_taken_for_slips():
+    note = "khoob khansi, flood me phas gaya, dr khan ko batao, oxen, bloom"
+    assert n.spelt(note) == note and n.clean({"needs": ["blood", "oxygen"]}, note)["needs"] == "unknown"
+
+
+@pytest.mark.parametrize("note", ["ICU aur ventilator ki zarurat nahi", "ICU and ventilator not needed", "ventilator aur ICU ki zaroorat nahi hai"])
+def test_two_things_that_are_not_needed(note):
+    assert n.clean({"needs": ["icu_bed", "ventilator"]}, note)["needs"] == "unknown"
+
+
+def test_what_is_wanted_stays_beside_what_is_not():
+    assert n.clean({}, "ICU chahiye ventilator ki zarurat nahi")["needs"] == ["icu_bed"]
+
+
+def test_the_second_new_notes_are_new_too():
+    words = lambda t: set(re.findall(r"[^\s.,।]+", t.lower()))
+    rows = {name: [json.loads(line) for line in (DATA / f"{name}_notes.jsonl").read_text(encoding="utf-8").splitlines()]
+            for name in ("referral", "practice", "final", "blood", "practice2", "final2")}
+    assert (len(rows["practice2"]), len(rows["final2"])) == (30, 20)
+    seen = [r["text"] for name in ("referral", "practice", "final", "blood") for r in rows[name]]
+    for name in ("practice2", "final2"):
+        for r in rows[name]:
+            assert r["checked_by"] == "not checked by a person"
+            assert all(len(words(r["text"]) & words(old)) / len(words(r["text"]) | words(old)) < 0.6 for old in seen), r["text"]
+        seen += [r["text"] for r in rows[name]]

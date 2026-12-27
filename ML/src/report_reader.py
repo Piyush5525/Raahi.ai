@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MODEL_DIR = ROOT / "models" / "llm" / "Qwen3-4B"
 MAX_TEXT = 280
 MAX_SECONDS = 20
+GUESS = 12  # words of an answer that are guessed at once
 TYPES = ["accident", "breakdown", "blockage", "congestion", "signal_fault", "other", "unknown"]
 PASSABILITY = ["closed", "partial", "open", "unsure", "unknown"]
 DIRECTIONS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW", "unknown"]
@@ -123,6 +124,48 @@ def clean(raw, text):
     return out
 
 
+def finished(answer, schema):
+    """The model's answer as data. If the time ran out inside the very last field, that field is left empty and the others are kept.
+    Anything shorter is an error, and the person fills the form."""
+    try:
+        return json.loads(answer)
+    except json.JSONDecodeError:
+        last = schema["required"][-1]
+        found = json.loads(answer[:answer.rindex(f', "{last}"')] + "}")
+        if schema["properties"][last]["type"] != "string" or set(found) != set(schema["required"]) - {last}:
+            raise
+        return {**found, last: ""}
+
+
+class Held:
+    """Keeps the model to the schema, also while it tries several words at once: then the matcher goes back to where they still agree."""
+
+    def __init__(self, grammar, start):
+        import xgrammar
+
+        self.start, self.taken, self.lib = start, [], xgrammar
+        self.matcher = xgrammar.GrammarMatcher(grammar)
+        self.mask = xgrammar.allocate_token_bitmask(1, grammar.tokenizer_info.vocab_size)
+
+    def __call__(self, ids, scores):
+        made, same = ids[0, self.start:].tolist(), 0
+        while same < min(len(made), len(self.taken)) and made[same] == self.taken[same]:
+            same += 1
+        if same < len(self.taken):
+            self.matcher.rollback(len(self.taken) - same)
+            del self.taken[same:]
+        for word in made[same:]:
+            if self.matcher.is_terminated() or not self.matcher.accept_token(word):
+                return scores  # comes after a word that is not allowed, so it is thrown away in any case
+            self.taken.append(word)
+        if self.matcher.is_terminated():
+            return scores
+        self.matcher.fill_next_token_bitmask(self.mask, 0)
+        kept = scores.float().cpu()  # xgrammar masks on the GPU only with Triton, which Windows lacks: do it on the CPU
+        self.lib.apply_token_bitmask_inplace(kept, self.mask)
+        return kept.to(scores.device)
+
+
 class Off:
     name, state = "none", "off"
 
@@ -208,7 +251,6 @@ class LocalModel:
     def fill(self, system, examples, kind, text, schema, max_tokens=200):
         """One text -> the fields of a schema."""
         import torch
-        from xgrammar.contrib.hf import LogitsProcessor
 
         messages = [{"role": "system", "content": system}]
         for said, answer in examples:
@@ -221,17 +263,13 @@ class LocalModel:
             wanted = json.dumps(schema)
             if wanted not in self.grammars:
                 self.grammars[wanted] = self.compiler.compile_json_schema(wanted)
-            held = LogitsProcessor(self.grammars[wanted])
-
-            def only(ids, scores):  # xgrammar masks on the GPU only with Triton, which Windows lacks: do it on the CPU
-                return held(ids, scores.float().cpu()).to(scores.device)
-
             inputs = self.tokenizer.apply_chat_template(messages, add_generation_prompt=True, enable_thinking=False,
                                                         return_tensors="pt", return_dict=True).to(self.model.device)
-            with torch.inference_mode():
-                made = self.model.generate(**inputs, max_new_tokens=max_tokens, do_sample=False, max_time=MAX_SECONDS,
-                                           logits_processor=[only])
+            held = Held(self.grammars[wanted], inputs["input_ids"].shape[1])
+            with torch.inference_mode():  # most of an answer is copied, so words are guessed from the text ahead and checked together:
+                made = self.model.generate(  # the same answer in about a third of the time
+                    **inputs, max_new_tokens=max_tokens, do_sample=False, max_time=MAX_SECONDS, logits_processor=[held], prompt_lookup_num_tokens=GUESS)
             answer = self.tokenizer.decode(made[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True)
-            return json.loads(answer)  # a cut-off answer fails here, and the person fills the form
+            return finished(answer, schema)
         finally:
             self.lock.release()

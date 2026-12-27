@@ -63,26 +63,40 @@ EXAMPLES = [
       "note": UNKNOWN}),
 ]
 
+LETTER = r"[\w\u0900-\u0963]"  # \w alone leaves out the vowel signs of Hindi
 # Blood and what is made from it, in English, Hindi and Hinglish spellings. A test, a report or the pressure is not a need for blood.
 PRODUCT = (r"(?:\bpl[aei]{1,2}te?l[aei]{1,2}t\w*+|\bpla[sz]ma\b|\bf\W?f\W?p\b|\bp\W?r\W?b\W?c(?:'?s)?\b|\bpack(?:ed)?\s+(?:red\s+)?(?:blood\s+)?(?:cells?|rbcs?)\b|"
            r"प्लेट[िे]?ल[ेै]ट[\w\u0900-\u0963]*+|प्ला(?:ज|\u095b|स)\u093c?्?मा|एफ\W?एफ\W?पी|पी\W?आर\W?बी\W?सी|पैक(?:्ड|्ट|ड|ेड)?\s+(?:रेड\s+)?(?:ब्लड\s+)?(?:सेल|आरबीसी))")
 BLOOD = r"(?:\bblood\b|\bkhoon\b|(?:ख|\u0959)\u093c?ून|ब्लड|रक्त(?!चाप))"
 NOT_BLOOD = (r"(?!(?:\s+|-)(?:(?:ki|ka|ke|की|का|के)\s+)?(?:pressure|sugar|glucose|tests?\b|report|sample|investigation|culture|count|jaa?n?ch|"
              r"प्रेशर|शुगर|शर्करा|ग्लूकोज|टेस्ट|रिपोर्ट|सैंपल|सैम्पल|काउंट|जाँच|जांच|परीक्षण))")
+TRANSFUSION = r"\btransfus\w*|ट्रांसफ्यू[जश]\u093c?न|ट्रान्सफ्यू[जश]\u093c?न"
 # words that must be in the note before a need is believed
 SAYS = {
-    "icu_bed": r"\bicu\b|\bi c u\b|intensive|(?<!एन)आईसीयू|(?<!एन)आइसीयू|आई सी यू", "ventilator": r"ventil|\bvent\b|वेंटि|वेन्टि",
-    "oxygen": r"oxygen|\bo2\b|ऑक्सी|आक्सी", "blood": rf"(?:{PRODUCT}|{BLOOD}){NOT_BLOOD}",
+    "icu_bed": r"\bicu\b|\bi\W?c\W?u\b|intensive|(?<!एन)आ[ईइ]\W?सी\W?यू", "ventilator": r"ventil|\bvent\b|व[ेै](?:ं|न्)ट[िी]",
+    "oxygen": r"oxygen|\bo2\b|[ऑआ]क्स[िी]", "blood": rf"(?:{PRODUCT}|{BLOOD}){NOT_BLOOD}|{TRANSFUSION}",
     "specialist": r"specialist|surgeon|surgery|\w+ologist|\w+iatrician|\w+iatrist|physician|doctor|\bdr\b|विशेषज्ञ|सर्जन|डॉक्टर|डाक्टर",
     "cath_lab": r"\bcath\b|कैथ", "operation_theatre": r"\bot\b|\bo t\b|operat|theatre|surgery|ऑपरेशन|आपरेशन|सर्जरी|थिएटर",
 }
+# Blood that the patient loses, or that is ill, is no need for blood: "blood in urine", "khoon ki ulti", "खून बह रहा है". It counts only if nothing
+# close to it asks for blood. Where it is not plain, the mention stays: a missed need is worse.
+IN = r"(?:me|mein|main|mai|में|मे)"
+LOST_BEFORE = (rf"(?<!{LETTER})(?:{LETTER}+\s+(?:{IN}|se|से)|(?:vomit|cough|spit|pass|throw|bring|los[et])\w*(?:\s+(?:up|out|a|lot|lots|of|much|some|fresh|bright|red|heavy)){{0,4}})\s+$")
+LOST_AFTER = (rf"\s+(?:(?:in|on|from)\s+(?!ambulance|advance|hand\b|bag|stock|store|transit|icu|ot\b|case\b)\w|(?:loss|clots?|clotting|cancer|stain\w*|thinners?|infection|vomit\w*|mixed|coming|comes|came|seen|noted|leaking)\b|"
+              rf"(?:(?:ki|ka|ke|wali|wala|की|का|के|वाली|वाला)\s+)?(?:ulti|ultiy?an?|vomiting|cancer|thakk\w+|उल्टी|उल्टियाँ|उल्टियां|उलटी|कैंसर|कैन्सर|थक्क{LETTER}+|clot)(?!{LETTER})|"
+              rf"{IN}\s|(?:{LETTER}+\s+){{0,2}}?(?:aa|aat[aei]|aaya|aayi|aane|nik[a]?l\w*|beh\w*|bah\w*|gir\w*|ruk\w*|jam\w*|tapak\w*|ris\w*|"
+              rf"आ|आता|आती|आया|आने|आना|निकल{LETTER}*|बह{LETTER}*|गिर{LETTER}*|रुक{LETTER}*|जम{LETTER}*|रिस{LETTER}*)(?!{LETTER}))")
+ASK_BEFORE = r"(?:\b(?:units?|bottles?|botal|bags?|litres?)(?:\s+of)?|यूनिट|बोतल|\b(?:needs?|needing|requires?|arrange|give|giving|send|keep|transfuse|more)(?:\s+(?!for\b)\w+){0,2})\s+$"
+ASK = (r"(?:needed|required|ready|(?:to\s+be\s+)?(?:arranged|given|kept)|transfus\w*|units?|bottles?|botal|cha(?:hi|i)y?e|chadh\w*|lagan?a|lageg[ai]|lagwana|den[ae]|de do|dijiye|int[ae]?z[a]+m|zaroorat|zarurat|jarurat|khatam|"
+       rf"चाहिए|चाहिये|चढ़{LETTER}*|चढ\u093c{LETTER}*|लगाना|लगेगा|लगवाना|देना|इंतज़ाम|इंतजाम|व्यवस्था|यूनिट|बोतल|ज़रूरत|जरूरत|ख़त्म|खत्म)")
+OTHERS = "|".join(rf"(?:{words})" for need, words in SAYS.items() if need != "blood")
 # The safety net: named in the note, so it is filled in even if the model missed it. Staff can take one too many away; one
 # that is missing may not be noticed. Longer instructions for the model were tried and made it miss more.
 NET = {
     "icu_bed": SAYS["icu_bed"], "ventilator": SAYS["ventilator"] + r"|intubated", "oxygen": rf"(?:{SAYS['oxygen']})(?!\s*(?:level|saturation|लेवल|का स्तर))",
     # a product by its name; blood itself only where the words around it ask for it ("khoon ki ulti" does not)
-    "blood": rf"{PRODUCT}{NOT_BLOOD}|(?:\b(?:units?|bottles?|botal)|यूनिट|बोतल)\s+(?:of\s+)?{BLOOD}{NOT_BLOOD}|"
-             rf"\b(?:needs?|requires?|arrange|give|transfuse)\s+(?:\w+,?\s+){{0,3}}?blood\b{NOT_BLOOD}(?!\s+(?:loss|bank|group|in|stain|clot))|"
+    "blood": rf"{PRODUCT}{NOT_BLOOD}|{TRANSFUSION}|{BLOOD}{NOT_BLOOD}(?=(?:\s+(?!{OTHERS}){LETTER}+){{0,2}}\s+{ASK}(?!{LETTER}))|(?:\b(?:units?|bottles?|botal)|यूनिट|बोतल)\s+(?:of\s+)?{BLOOD}{NOT_BLOOD}|"
+             rf"\b(?:needs?|requires?|arrange|give|send|keep|transfuse)\s+(?:\w+,?\s+){{0,3}}?blood\b{NOT_BLOOD}(?!\s+(?:loss|bank|group|in(?!\s+(?:ambulance|icu|ot)\b)|stain|clot))|"
              rf"{BLOOD}(?=\s+(?:(?:is|ki|ka|की|का)\s+)?(?:[\w\u0900-\u0963]+\s+)?(?:units?|bottles?|botal|यूनिट|बोतल))|"
              rf"{BLOOD}(?=\s+(?:(?:is|ki|ka|की|का)\s+)?(?:\d|needed|required|transfusion|arrange|chahiye|chahie|chadh|lagega|zaroorat|zarurat|jarurat|"
              rf"चाहिए|चाहिये|चढ़|चढ\u093c|लगेगा|और|ज़रूरत|ज\u093cरूरत|जरूरत))",
@@ -93,12 +107,12 @@ BESIDE = (r"\b(?:\d+|units?|bottles?|botal|bags?|of|and|aur|for|the|please|arran
           r"hai|hain|ki|ka)\b|यूनिट|बोतल|और|चाहिए|चाहिये|चढ़ाना|चढ़ाने|हैं|है|की|का|\W")
 UNITS = (r"\b(?:nicu|picu|dialysis|(?:burns?|isolation|stroke|trauma) (?:unit|ward|centre|center))\b|एनआईसीयू|पीआईसीयू|डायलिसिस|"
          r"(?:बर्न|आइसोलेशन|ट्रॉमा|स्ट्रोक) (?:यूनिट|वार्ड|सेंटर)")
-LETTER = r"[\w\u0900-\u0963]"  # \w alone leaves out the vowel signs of Hindi
 WORDS = rf"(?:\W+{LETTER}+)"
 WANTED = r"(?:needed|required|necessary|need|chahiye|chahie|chaiye|lagega|lagegi|चाहिए|चाहिये)"
+UPTO = rf"(?:\W+(?!{WANTED}){LETTER}+)"  # "ICU aur ventilator ki zarurat nahi", but not across "chahiye"
 # Only "not needed" takes a need away. "Not available here" does not: then it is needed somewhere else.
 NOT_AFTER = (rf"{LETTER}*(?:{WORDS}{{0,3}}?\W+(?:nahi|nahin|not|नहीं)\W+(?:be\W+)?{WANTED}|{WORDS}{{0,3}}?\W+no longer|"
-             rf"{WORDS}{{0,2}}?\W+(?:zaroorat|zarurat|jarurat|ज़रूरत|जरूरत)\W+(?:nahi|nahin|नहीं))(?!{LETTER})")
+             rf"{UPTO}{{0,4}}?\W+(?:zaroorat|zarurat|jarurat|ज़रूरत|जरूरत)\W+(?:nahi|nahin|नहीं))(?!{LETTER})")
 BEFORE_NOT = rf"(?<!{LETTER})(?:no|not|na|न)(?:\s+{LETTER}+){{0,2}}\s+{LETTER}*$"
 TYPES = {"advanced": r"\bals\b|advanced|cardiac ambulance|एडवांस|एएलएस", "basic": r"\bbls\b|\bbasic\b|बेसिक|बीएलएस"}
 YEARS = r"(\d{1,3})\s*(?:-|–)?\s*(?:years?|yrs?|y/?o\b|yo\b|y\b|saal|sal\b|varsh|साल|वर्ष|बरस)"
@@ -115,6 +129,47 @@ ORDERS = (r"\bignore\b|disregard|\bforget\b|\brules?\b(?!\s+out)|instruction|\bp
 def reported(text):
     """The note without the sentences that give orders."""
     return "".join(p for p in re.split(r"(?<=[.!?।;\n])", text) if not re.search(ORDERS, p, re.IGNORECASE))
+
+
+SPELT = {"ventilator": 2, "oxygen": 2, "platelets": 2, "blood": 1, "khoon": 1}  # how many letters may be wrong
+NOT_MEANT = {"flood", "brood", "bloom", "khoob", "khan", "oxen"}
+
+
+def distance(a, b):
+    """How many letters must change to make one word of the other."""
+    row = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        last, row[0] = row[0], i
+        for j, y in enumerate(b, 1):
+            last, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, last + (x != y))
+    return row[-1]
+
+
+def spelt(low):
+    """Slips in the words that matter most are put right, so that "oxigen" and "ventilater" are not missed."""
+    def right(found):
+        word = found.group()
+        if word in NOT_MEANT or word in SPELT:
+            return word
+        fold = lambda w: w.replace("oo", "u")  # khoon, khun
+        return next((good for good, wrong in SPELT.items() if word[0] == good[0] and abs(len(word) - len(good)) <= wrong
+                     and (fold(word) == fold(good) or distance(word, good) <= wrong)), word)
+    return re.sub(r"[a-z]{4,}", right, low)
+
+
+def without_lost(text):
+    """The text without the blood that is only lost or ill."""
+    out, last = [], 0
+    for found in re.finditer(BLOOD, text):
+        after = re.split(r"[.,;।\n]", text[found.end():])[0]
+        before = re.split(r"[.,;।\n]", text[:found.start()])[-1]
+        lost = re.search(LOST_BEFORE, before) or re.match(LOST_AFTER, after)
+        asks = re.match(rf"((?:\W+{LETTER}+){{0,4}}?)\W+{ASK}(?!{LETTER})", after)
+        asked = asks and not re.search(OTHERS, asks.group(1)) or re.search(ASK_BEFORE, before)
+        if lost and not asked:
+            out.append(text[last:found.start()])
+            last = found.end()
+    return "".join(out) + text[last:]
 
 
 def asked_for(need, text, words=SAYS, bare_no=False):
@@ -157,8 +212,10 @@ def clean(raw, text):
 
     out = {k: copied(k) for k in ("reason", "contact_person", "note", "other_need")}
     asked = raw.get("needs") if isinstance(raw.get("needs"), list) else []
-    needs = [n for n in NEEDS if n in asked and (out["other_need"] != UNKNOWN if n == "other" else asked_for(n, low))]
-    needs = [n for n in NEEDS if n in needs or n in NET and asked_for(n, low, NET, bare_no=True)]
+    plain = spelt(low)
+    named = {n: without_lost(plain) if n == "blood" else plain for n in NEEDS}
+    needs = [n for n in NEEDS if n in asked and (out["other_need"] != UNKNOWN if n == "other" else asked_for(n, named[n]))]
+    needs = [n for n in NEEDS if n in needs or n in NET and asked_for(n, named[n], NET, bare_no=True)]
     if "blood" in needs and "other" in needs and not re.sub(BESIDE, "", re.sub(rf"{PRODUCT}{NOT_BLOOD}|{BLOOD}{NOT_BLOOD}", "", out["other_need"].lower())):
         needs.remove("other")  # platelets are blood, not another need
     unit = re.search(rf"(?:{UNITS})(?!\s+(?:nahi|nahin|not|नहीं))", low)
@@ -199,7 +256,7 @@ def marks(raw, found, text):
         taken = [normal(found[f]) for f in ("reason", "other_need", "contact_person") if found[f] != UNKNOWN]
         for piece in re.split(r"[.,;।\n]", text.lower()):
             words = normal(piece)
-            if words and not any(t in words or words in t for t in taken) and not re.search(known, piece):
+            if words and not any(t in words or words in t for t in taken) and not re.search(known, without_lost(piece)):  # "khoon ruk gaya hai" tells about the patient, not a need
                 return True
         return False
 
