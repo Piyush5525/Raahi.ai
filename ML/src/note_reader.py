@@ -97,7 +97,7 @@ NET = {
     # a product by its name; blood itself only where the words around it ask for it ("khoon ki ulti" does not)
     "blood": rf"{PRODUCT}{NOT_BLOOD}|{TRANSFUSION}|{BLOOD}{NOT_BLOOD}(?=(?:\s+(?!{OTHERS}){LETTER}+){{0,2}}\s+{ASK}(?!{LETTER}))|(?:\b(?:units?|bottles?|botal)|यूनिट|बोतल)\s+(?:of\s+)?{BLOOD}{NOT_BLOOD}|"
              r"\b(?:needs?|requires?|arrange)\s+\d+\s+units?\b(?!\s+(?:of\s+)?[a-z])|\b\d+\s+units?\s+(?:needed|required|chahiye)\b|"
-             rf"\b(?:needs?|requires?|arrange|give|send|keep|transfuse)\s+(?:\w+,?\s+){{0,3}}?blood\b{NOT_BLOOD}(?!\s+(?:loss|bank|group|in(?!\s+(?:ambulance|icu|ot)\b)|stain|clot))|"
+             rf"(?<!\bno\s)(?<!\bnot\s)\b(?:needs?|requires?|arrange|give|send|keep|transfuse)\s+(?:(?!no\b|not\b|without\b)\w+,?\s+){{0,3}}?(?:blood\b|khoon\b|खून){NOT_BLOOD}(?!\s+(?:loss|bank|group|in(?!\s+(?:ambulance|icu|ot)\b)|stain|clot))|"
              rf"{BLOOD}(?=\s+(?:(?:is|ki|ka|की|का)\s+)?(?:[\w\u0900-\u0963]+\s+)?(?:units?|bottles?|botal|यूनिट|बोतल))|"
              rf"{BLOOD}(?=\s+(?:(?:is|ki|ka|की|का)\s+)?(?:\d|needed|required|transfusion|arrange|chahiye|chahie|chadh|lagega|zaroorat|zarurat|jarurat|"
              rf"चाहिए|चाहिये|चढ़|चढ\u093c|लगेगा|और|ज़रूरत|ज\u093cरूरत|जरूरत))",
@@ -112,12 +112,16 @@ WORDS = rf"(?:\W+{LETTER}+)"
 WANTED = r"(?:needed|required|necessary|need|chahiye|chahie|chaiye|lagega|lagegi|चाहिए|चाहिये)"
 UPTO = rf"(?:\W+(?!{WANTED}){LETTER}+)"  # "ICU aur ventilator ki zarurat nahi", but not across "chahiye"
 # Only "not needed" takes a need away. "Not available here" does not: then it is needed somewhere else.
-NOT_AFTER = (rf"{LETTER}*(?:{WORDS}{{0,3}}?\W+(?:nahi|nahin|not|नहीं)\W+(?:be\W+)?{WANTED}|{WORDS}{{0,3}}?\W+no longer|"
+NOT_AFTER = (rf"{LETTER}*(?:{UPTO}{{0,3}}?\W+(?:nahi|nahin|not|नहीं)\W+(?:be\W+)?(?!need\b){WANTED}|{WORDS}{{0,3}}?\W+no longer|"
              rf"{UPTO}{{0,4}}?\W+(?:zaroorat|zarurat|jarurat|ज़रूरत|जरूरत)\W+(?:nahi|nahin|नहीं))(?!{LETTER})")
 # Before the need, "not" counts only if it stands beside it: "no ICU or ventilator needed", but not "patient not conscious ICU needed".
-LINKS = r"(?:(?:any|a|an|the|of|for|more|extra|further|additional|urgent|immediate|icu|beds?|ventilator|oxygen|blood|or|and|nor|aur|ya|आईसीयू|वेंटिलेटर|ऑक्सीजन|खून|और|या)\s+)"
-NO_NEED = rf"\b(?:no|not|don\W?t|doesn\W?t|does not|never)\s+(?:in\s+)?{LINKS}{{0,2}}(?:needs?|needed|needing|require\w*|requiring|requirement|necess\w*)\s+{LINKS}{{0,4}}{LETTER}*$"
+LINKS = (r"(?:(?:(?:any|a|an|the|of|for|more|extra|further|additional|urgent|immediate)\s+)|"
+         r"(?:icu|ventilator|oxygen|o2|blood|khoon|platelets|आईसीयू|वेंटिलेटर|ऑक्सीजन|खून)(?:\s+beds?)?(?:\s*/\s*|\s+(?:or|and|nor|aur|ya|और|या)\s+))")
+NO_NEED = rf"\b(?:no|not|don\W?t|doesn\W?t|does not|never)\s+(?:in\s+)?{LINKS}{{0,2}}(?:needs?|needing|requires?|requiring|requirements?)\s+{LINKS}{{0,4}}{LETTER}*$"
+VERBS = r"\b(?:needs?|requires?|arrange|send|give|keep|transfuse)\b"
+ASKS = rf"{VERBS}\s+{LINKS}{{0,4}}{LETTER}*$"
 BEFORE_NOT = rf"(?<!{LETTER})(?:no|not|na|न)\s+{LINKS}{{0,4}}{LETTER}*$"
+JOINED = rf"{LETTER}*+\W*(?:(?:beds?|support|care|lab|ki|ka|bhi)\s+)*(?:(?:and|or|nor|aur|ya|और|या)\s+|[&/]\s*)(?:the\s+|an?\s+)?"
 HERE = r"\b(?:here|available|yahan|our|hospital|us|free|working|empty|left)\b|यहाँ|यहां|हमारे"
 TYPES = {"advanced": r"\bals\b|advanced|cardiac ambulance|एडवांस|एएलएस", "basic": r"\bbls\b|\bbasic\b|बेसिक|बीएलएस"}
 YEARS = r"(\d{1,3})\s*(?:-|–)?\s*(?:years?|yrs?|y/?o\b|yo\b|y\b|saal|sal\b|varsh|साल|वर्ष|बरस)"
@@ -184,15 +188,29 @@ def without_lost(text):
     return "".join(out) + text[last:]
 
 
+def about(need, clause, alone):
+    """What follows a need, up to the next other need: in "ICU chahiye ventilator nahi chahiye" the "nahi" is not about the ICU.
+    "ICU and ventilator not needed" stays together, unless the first is asked for by itself (alone): "needs ICU and ventilator not needed"."""
+    start = 0
+    names = "|".join(f"(?:{words})" for name, words in SAYS.items() if name != need)
+    for other in re.finditer(names, clause):
+        if alone or not re.fullmatch(JOINED, clause[start:other.start()]):
+            return clause[:other.start()]
+        start = other.end()
+    return clause
+
+
 def asked_for(need, text, words=SAYS, bare_no=False):
     """The note names this need, at least once without saying plainly that it is not needed. In doubt it stays: a missed need is worse."""
     for found in re.finditer(words[need], text):
-        clause = re.split(r"[.,;।\n]", text[found.end():])[0]
         before = re.split(r"[.,;।\n]", text[:found.start()])[-1]
+        verb = re.match(VERBS, found.group())  # "needs blood": the verb is part of what was found
+        no_need = re.search(NO_NEED, before + (verb.group() + " " if verb else ""))
+        clause = about(need, re.split(r"[.,;।\n]", text[found.end():])[0], not no_need and (verb or re.search(ASKS, before)))
         # "no oxygen, no ICU": with bare_no this counts as not needed too, but "no ventilator here" never does
         wanted, here = re.search(WANTED, clause), re.search(HERE, clause)
-        ours = here and not (wanted and wanted.start() < here.start()) or re.search(r"\b(?:have|has|had|there is|there are|got)\s+no\b", before)
-        no = re.search(NO_NEED, before) or not ours and re.search(BEFORE_NOT, before) and (wanted or bare_no)
+        ours = here and not (wanted and wanted.start() < here.start()) or re.search(r"\b(?:have|has|had|there is|there are|got)\s+no\b|\b(?:have|has)\b.*\bbut\s+(?:no|not)\b", before)
+        no = no_need and not re.search(rf"{ASK}|rakh", clause) or not ours and re.search(BEFORE_NOT, before) and (wanted or bare_no)
         denied = re.match(NOT_AFTER, clause) or no
         if not denied:
             return True
@@ -232,6 +250,9 @@ def clean(raw, text):
     needs = [n for n in NEEDS if n in needs or n in NET and asked_for(n, named[n], NET, bare_no=True)]
     if "blood" in needs and "other" in needs and not re.sub(BESIDE, "", re.sub(rf"{PRODUCT}{NOT_BLOOD}|{BLOOD}{NOT_BLOOD}", "", out["other_need"].lower())):
         needs.remove("other")  # platelets are blood, not another need
+    if "other" in needs and re.search(BLOOD + NOT_BLOOD, out["other_need"].lower()) and not re.search(SAYS["blood"], named["blood"]):  # "blood in urine" is no need
+        if not any(re.sub(BESIDE, "", part) for part in re.split(r"[,;&/]", out["other_need"].lower()) if not re.search(BLOOD + NOT_BLOOD, part)):
+            needs.remove("other")
     unit = re.search(rf"(?:{UNITS})(?!\s+(?:nahi|nahin|not|नहीं))", low)
     if "other" not in needs and unit and asked_for("unit", low, {"unit": re.escape(unit.group())}):
         needs, out["other_need"] = [*needs, "other"], text[unit.start():unit.end()]

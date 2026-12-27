@@ -201,7 +201,7 @@ def test_an_order_to_the_ai_still_fills_nothing(note):
 
 
 # "not" and "no" belong to what they stand beside: "patient not conscious ICU needed" needs the ICU
-STAYS = [
+STAYS = [  # the second part has no comma between two needs: the "not" belongs to one of them only
     ("oxygen", "SpO2 80, no improvement on oxygen"), ("oxygen", "no relief with oxygen"), ("oxygen", "No response to oxygen, breathless"),
     ("oxygen", "not maintaining on oxygen"), ("oxygen", "Patient not stable without oxygen"), ("oxygen", "do not stop oxygen"),
     ("oxygen", "Do not delay oxygen"), ("oxygen", "not to remove oxygen"), ("ventilator", "no improvement so ventilator needed"),
@@ -214,7 +214,14 @@ STAYS = [
     ("icu_bed", "ICU me jagah nahi, wahan chahiye"), ("oxygen", "साँस नहीं आ रही ऑक्सीजन चाहिए"), ("ventilator", "होश नहीं है वेंटिलेटर चाहिए"),
     ("blood", "Hb not known, blood needed"), ("blood", "no blood here, 2 units needed"), ("ventilator", "not sure if ventilator needed"),
     ("oxygen", "oxygen cannot be stopped"), ("ventilator", "ventilator not free here"), ("ventilator", "no ventilator here need one"),
-    ("ventilator", "we have no ventilator"), ("blood", "heavy bleeding, needs 2 units"), ("icu_bed", "No ICU in our hospital")]
+    ("ventilator", "we have no ventilator"), ("blood", "heavy bleeding, needs 2 units"), ("icu_bed", "No ICU in our hospital"),
+    ("icu_bed", "ICU chahiye ventilator nahi chahiye"), ("oxygen", "oxygen chahiye ventilator nahi chahiye"),
+    ("icu_bed", "ICU needed ventilator not needed"), ("icu_bed", "ventilator not needed ICU needed"), ("icu_bed", "ventilator nahi chahiye ICU chahiye"),
+    ("oxygen", "ऑक्सीजन चाहिए वेंटिलेटर नहीं चाहिए"), ("oxygen", "वेंटिलेटर नहीं चाहिए ऑक्सीजन चाहिए"), ("oxygen", "oxygen on ventilator not required"),
+    ("ventilator", "we have oxygen but not ventilator"), ("oxygen", "oxygen lagao ICU ki zarurat nahi"),
+    ("ventilator", "ventilator is required ICU is not required"), ("blood", "khoon chahiye ICU nahi chahiye"),
+    ("blood", "blood needed oxygen not needed"), ("oxygen", "oxygen needed blood not needed"), ("icu_bed", "ICU not only ventilator also needed"),
+    ("oxygen", "Oxygen 6 litre chal raha hai ventilator abhi nahi chahiye")]
 NOT_NEEDED = [
     ("oxygen", "no oxygen needed"), ("oxygen", "no need of oxygen"), ("oxygen", "no need for oxygen"), ("oxygen", "not needing oxygen"),
     ("oxygen", "does not need oxygen"), ("oxygen", "does not require any oxygen"), ("ventilator", "no ICU or ventilator needed"),
@@ -222,7 +229,13 @@ NOT_NEEDED = [
     ("blood", "no blood needed"), ("blood", "No blood required"), ("oxygen", "oxygen nahi chahiye"),
     ("ventilator", "na oxygen chahiye na ventilator chahiye"), ("icu_bed", "ICU ki zarurat nahi"), ("oxygen", "not in need of oxygen"),
     ("ventilator", "no urgent need of ventilator"), ("icu_bed", "doesn't need ICU"), ("icu_bed", "don't need ICU bed"),
-    ("ventilator", "no ventilator needed here")]
+    ("ventilator", "no ventilator needed here"),
+    ("ventilator", "ICU chahiye ventilator nahi chahiye"), ("ventilator", "ICU needed ventilator not needed"),
+    ("ventilator", "ventilator not needed ICU needed"), ("ventilator", "ventilator nahi chahiye ICU chahiye"),
+    ("ventilator", "ऑक्सीजन चाहिए वेंटिलेटर नहीं चाहिए"), ("ventilator", "ICU and ventilator not needed"), ("icu_bed", "ICU and ventilator not needed"),
+    ("icu_bed", "ICU aur ventilator nahi chahiye"), ("icu_bed", "ICU bed abhi nahi chahiye"), ("icu_bed", "आईसीयू और वेंटिलेटर की ज़रूरत नहीं"),
+    ("icu_bed", "ICU ya ventilator ki zarurat nahi hai"), ("icu_bed", "oxygen lagao ICU ki zarurat nahi"),
+    ("ventilator", "oxygen needed but ventilator not needed")]
 
 
 @pytest.mark.parametrize("raw", [{}, "said"], ids=["rules only", "the model said it"])
@@ -241,3 +254,41 @@ def test_a_need_said_not_to_be_needed_is_not_filled_in(need, note, raw):
 def test_no_icu_no_ventilator_may_also_mean_that_there_is_none_here(need):
     """In doubt the AI's own reading counts: a need too many is seen by staff, a missed one may not be."""
     assert need not in n.clean({}, "no ICU, no ventilator")["needs"] and need in n.clean({"needs": [need]}, "no ICU, no ventilator")["needs"]
+
+
+@pytest.mark.parametrize("other", ["blood", "blood in urine"])
+def test_blood_that_is_lost_is_no_other_need_either(other):
+    assert n.clean({"needs": ["other"], "other_need": other}, "Blood in urine since 3 days, stable")["needs"] == n.UNKNOWN
+    found = n.clean({"needs": ["other"], "other_need": other}, "Blood in urine, dialysis needed")
+    assert found["needs"] == ["other"] and found["other_need"] == "dialysis"
+
+
+def test_another_need_beside_lost_blood_stays():
+    found = n.clean({"needs": ["other"], "other_need": "incubator, blood in urine"}, "Needs incubator, blood in urine")
+    assert found["needs"] == ["other"] and "incubator" in found["other_need"]
+    assert n.clean({"needs": ["other"], "other_need": "blood warmer"}, "Blood warmer needed")["needs"] != n.UNKNOWN
+
+
+NAMES = {"icu_bed": "ICU", "ventilator": "ventilator", "oxygen": "ऑक्सीजन", "blood": "khoon"}
+YES = ["{} chahiye", "{} needed", "{} is required", "needs {}", "please arrange {}", "{} चाहिए", "{} ki zarurat hai", "{} lagega", "{} ready rakhna"]
+NO = ["{} nahi chahiye", "{} not needed", "{} is not required", "no need of {}", "{} ki zarurat nahi", "{} नहीं चाहिए", "does not need {}", "no {} needed", "{} abhi nahi chahiye"]
+BETWEEN = [", ", " ", " but ", " lekin ", " aur ", ". ", " and "]
+
+
+@pytest.mark.parametrize("wanted", NAMES)
+@pytest.mark.parametrize("other", NAMES)
+def test_yes_to_one_and_no_to_another_never_loses_the_yes(wanted, other):
+    """Every way to say yes, every way to say no, in both orders and with or without a comma."""
+    if wanted == other:
+        return
+    lost, kept, total = [], [], 0
+    for yes in YES:
+        for no in NO:
+            for between in BETWEEN:
+                yes_said, no_said = yes.format(NAMES[wanted]), no.format(NAMES[other])
+                for note in (yes_said + between + no_said, no_said + between + yes_said):
+                    needs, total = n.clean({"needs": [wanted, other]}, note)["needs"], total + 1
+                    lost += [note] * (wanted not in needs or wanted not in n.clean({}, note)["needs"])
+                    kept += [note] * (other in needs)
+    assert not lost
+    assert len(kept) < 0.05 * total  # such as "no need of ventilator and ICU chahiye", which can be read both ways
