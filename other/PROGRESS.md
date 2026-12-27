@@ -284,3 +284,14 @@ Resume from here. Screens are built by somebody else: do not touch `frontend/web
 | Open | the GitHub repository is PUBLIC and lacks this branch: the owner makes it private, then pushes; slowest answer with 20 cases at once is 1.8 to 4.0 s (own limit 3 s); Hindi not checked by a person (`other/docs/hindi_review.md`); AI measured on few made-up notes, slowest reading 18.9 s of 20 s; no real phone tried |
 
 After changing `backend/src/workflow_api.py` or the events: `run_workflow.py --save-examples` for all three scenarios, `make_handoff.py`, and a line in CHANGELOG.md.
+
+## Full test of backend and ML (28 December 2026)
+
+Resume from here with "continue". Before: 1168 tests, slowest of 20 cases at once 1.9 to 2.9 s (4 runs), 30 new practice notes 161 of 180 fields.
+
+| step | status |
+|---|---|
+| 1 starting point | done |
+| 2 find bugs, 4 loop | round 1 going on; new tests in `backend/tests/test_wf_16_full_test.py`, `ML/tests/test_wf_14_note_rules.py`, `test_wf_17_quick_reader.py` |
+| 3 AI notes | improved on `practice2_notes.jsonl` only. `final2_notes.jsonl` (20) is NOT run yet: run it once at the very end, change nothing after it |
+| 5 final check | open: all tests 3 times, 3 workflow runs, AI run, speed 4 runs, handoff, CHANGELOG, PROJECT_SUMMARY, secret check, push, fresh copy |
