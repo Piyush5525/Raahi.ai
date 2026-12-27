@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Raahi.ai transfer API",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "SIMULATED demo. See API.md."
  },
  "paths": {
@@ -1480,7 +1480,7 @@
       }
      }
     },
-    "description": "`acknowledge`; `clearing` (\"we are clearing the way\"); `approve_public`; `pause_public`; `resume_public`; `stop_public`. **One approval covers the whole trip.** The server then warns one small area ahead at a time and moves on by itself as the ambulance drives. `public_approval.state` is `not_approved`, `approved`, `paused`, `stopped`, or `needs_approval`: the destination changed, so ask again. `public` lists the areas, the newest last; at most one is `active`, and there may be none for a while. Its `text` is what the phone preview shows and speaks. **Always label it SIMULATED.**",
+    "description": "`acknowledge`; `clearing` (\"we are clearing the way\"); `approve_public`; `pause_public`; `resume_public`; `stop_public`. **One approval covers the whole trip.** The server then warns one small area ahead of the ambulance's real position and moves the same alert on as it drives. It waits while the ambulance stands still or its direction is unclear, and never warns the same place twice in one trip, so after approving or resuming it can take a while until an area starts. `public_approval.state` is `not_approved`, `approved`, `paused`, `stopped`, or `needs_approval`: the destination changed, so ask again. `public` lists the alerts, the newest last; at most one is `active`, and there may be none for a while. Its `text` is what the phone preview shows and speaks. **Always label it SIMULATED.**",
     "security": [
      {
       "token": []
@@ -1776,7 +1776,7 @@
       },
       "type": "array",
       "title": "Public",
-      "description": "one for each area, the newest last; at most one is active"
+      "description": "the newest last; at most one is active, and its area moves with the ambulance"
      },
      "simulated": {
       "type": "boolean",
@@ -4099,6 +4099,24 @@
      "started_at": {
       "type": "string",
       "title": "Started At"
+     },
+     "moved_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Moved At",
+      "description": "when the area last moved on"
+     },
+     "moves": {
+      "type": "integer",
+      "title": "Moves",
+      "description": "how often this alert has moved on with the ambulance",
+      "default": 0
      },
      "ended_at": {
       "anyOf": [

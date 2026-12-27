@@ -5,7 +5,7 @@ import traceback
 from datetime import datetime
 from typing import Literal
 
-from fastapi import Depends, FastAPI, Header, Query, Response, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, Header, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -138,8 +138,8 @@ def create_app(service, extra=None):
         return {"status": "ok"}
 
     @app.post("/login")
-    def login(body: Login):
-        return service.login(body.username, body.password)
+    def login(body: Login, request: Request):
+        return service.login(body.username, body.password, request.client and request.client.host)
 
     @app.post("/trips", status_code=201)
     def start(body: NewTrip, who=Depends(user)):

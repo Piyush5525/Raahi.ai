@@ -1,7 +1,7 @@
 {
  "alerts": [
   {
-   "id": "A-rPWAxB03fsM",
+   "id": "A-gh8R5GwZFd4",
    "ambulance": "AMB-01",
    "state": "informed",
    "route_area": {
@@ -20,7 +20,7 @@
     },
     "note": "our estimate of the route; the driver follows Google Maps and may take another"
    },
-   "informed_at": "2026-12-27T09:23:04.300462+00:00",
+   "informed_at": "2026-12-27T12:10:35.291254+00:00",
    "acknowledged_at": null,
    "clearing_at": null,
    "ended_at": null,
@@ -34,7 +34,7 @@
    "position": {
     "lat": 28.5995,
     "lon": 77.219,
-    "at": "2026-12-27T09:23:04.291482+00:00",
+    "at": "2026-12-27T12:10:35.281437+00:00",
     "age_s": 0,
     "stale": false,
     "simulated": false
@@ -45,8 +45,8 @@
     "minutes_low": 10.0,
     "minutes_high": 19.6,
     "distance_m": 4148,
-    "arrive_at": "2026-12-27T09:36:49.215527+00:00",
-    "calculated_at": "2026-12-27T09:23:04.170126+00:00",
+    "arrive_at": "2026-12-27T12:24:20.223255+00:00",
+    "calculated_at": "2026-12-27T12:10:35.177854+00:00",
     "method": "road_map",
     "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
     "speed_sources": {
@@ -54,7 +54,7 @@
     },
     "live_bus_age_min": null,
     "bus_data_until": "2026-12-23T16:00:00+00:00",
-    "bus_data_age_h": 89.4
+    "bus_data_age_h": 92.2
    }
   }
  ]

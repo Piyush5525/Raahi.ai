@@ -85,9 +85,10 @@ ABOUT = {
     "GET /api/alerts": ("Emergencies for the traffic police. `?open_only=false` also gives the finished ones. No patient details.", []),
     "GET /api/alerts/{alert_id}": ("One emergency, with the ambulance's position and arrival estimate.", ["404: no such alert"]),
     "POST /api/alerts/{alert_id}/action": ("`acknowledge`; `clearing` (\"we are clearing the way\"); `approve_public`; `pause_public`; `resume_public`; "
-                                           "`stop_public`. **One approval covers the whole trip.** The server then warns one small area ahead at a time and moves on by itself as the ambulance "
-                                           "drives. `public_approval.state` is `not_approved`, `approved`, `paused`, `stopped`, or `needs_approval`: the destination changed, so ask again. "
-                                           "`public` lists the areas, the newest last; at most one is `active`, and there may be none for a while. Its `text` is what the "
+                                           "`stop_public`. **One approval covers the whole trip.** The server then warns one small area ahead of the ambulance's real position and moves the "
+                                           "same alert on as it drives. It waits while the ambulance stands still or its direction is unclear, and never warns the same place twice in one trip, "
+                                           "so after approving or resuming it can take a while until an area starts. `public_approval.state` is `not_approved`, `approved`, `paused`, `stopped`, or `needs_approval`: the destination changed, so ask again. "
+                                           "`public` lists the alerts, the newest last; at most one is `active`, and there may be none for a while. Its `text` is what the "
                                            "phone preview shows and speaks. **Always label it SIMULATED.**",
                                            ["409: nothing is approved to pause or stop, a new destination is still being chosen, or the emergency is over"]),
     "GET /api/events": ("Events you missed, oldest first, at most 200. Use the last `id` you have as `after`.", []),
@@ -124,8 +125,9 @@ SENT = {  # event -> (to, when)
     "authority_clearing": ([D, A], "the authority says that it is clearing the way"),
     "public_alerts_changed": ([P, A], "the authority approves, pauses, resumes or stops the public alerts: `data.state`"),
     "public_approval_needed": ([P], "the destination changed after the approval. Nothing goes out until the authority approves again"),
-    "public_alert_started": ([P, A, D], "a small area ahead is warned. It comes several times in a trip. SIMULATED: nobody is called or messaged"),
-    "public_alert_ended": ([P, A, D], "the area is over: `data.public_alert.end_reason` says why (passed, left our estimated route, paused, stopped, destination changed, position lost, too long)"),
+    "public_alert_started": ([P, A, D], "a small area ahead is warned. Usually once or twice in a trip. SIMULATED: nobody is called or messaged"),
+    "public_alert_moved": ([P, A, D], "the same alert (same `id`) is now a little farther on: replace its `area`, `road` and `text` without a sound or a new message. The authority gets every move, the others only when the road changes"),
+    "public_alert_ended": ([P, A, D], "the area is over: `data.public_alert.end_reason` says why (the emergency is over, passed, went another way, already warned in this trip, paused, stopped, destination changed, position lost, not moved for too long)"),
     "basic_ambulance_assigned": ([S, R], "a basic ambulance is coming though an advanced one was asked for. `data.missing_equipment`"),
     "handover_reminder": ([R], "the hospital has not confirmed 5 minutes after the driver's \"Handover done\" (setting), and again every 5 minutes"),
     "patient_received": ([S, A, R], "the hospital taps \"Patient received\""),
@@ -315,7 +317,7 @@ def main():
     made = app()
     calls, events = examples()
     whole = made.openapi()
-    whole["info"] = {"title": "Raahi.ai transfer API", "version": "1.1.0", "description": "SIMULATED demo. See API.md."}
+    whole["info"] = {"title": "Raahi.ai transfer API", "version": "1.2.0", "description": "SIMULATED demo. See API.md."}
     whole["paths"] = {k: v for k, v in whole["paths"].items() if k.startswith("/api/")}
     used, new = set(), set(re.findall(r"#/components/schemas/(\w+)", json.dumps(whole["paths"]))) | {"PositionInfo", "Estimate", "LiveEvent"}
     while new - used:

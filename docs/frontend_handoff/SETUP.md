@@ -48,6 +48,65 @@ Which hospital or ambulance each one has is in `config/demo_transfer.yaml`.
 | The same, when the hospital forgets to confirm, or with a basic ambulance | add `--scenario forgot` or `--scenario basic` |
 | Start again with clean demo data (the backend may stay on) | `.\.venv\Scripts\python.exe scripts\reset_demo.py` |
 
+## On a real phone
+
+A phone browser gives its position (GPS) only to a page on **https**, or on `http://localhost`. A page on
+`http://192.168.x.x` gets no GPS, whatever you allow. So there are two ways, and neither puts anything on the internet.
+These steps follow the documentation of Chrome, MDN, Vite and mkcert. **Nobody has tried them on a phone with this project yet.**
+
+### With GPS, on Android: a USB cable (simplest and safest)
+
+The phone opens your computer's pages as its own `localhost`. No certificate, no open port, nothing to allow in Windows.
+
+1. On the phone: turn on Developer options, then **USB debugging**. Connect the cable.
+2. Start the backend as always (**without** `--same-wifi`) and your screens on port 5173.
+3. On the computer, in Chrome: open `chrome://inspect#devices`, tick **Discover USB devices**. On the phone, tap **Allow**.
+4. Click **Port forwarding** and add these two lines, tick **Enable port forwarding**, then **Done**:
+
+   | port | address |
+   |---|---|
+   | 5173 | localhost:5173 |
+   | 8000 | 127.0.0.1:8000 |
+
+5. In Chrome on the phone, open `http://localhost:5173`, sign in and allow the location.
+
+If the phone is not listed, Windows needs the phone maker's USB driver. Afterwards turn USB debugging off.
+
+### Without GPS: the same Wi-Fi
+
+Good for looking at screens and buttons. Only in a network you trust, such as at home: it is not encrypted, so others in
+the same network could read the passwords. Use the demo passwords only.
+
+1. Start `.\.venv\Scripts\python.exe src\api_run.py --same-wifi`. It prints your computer's address, for example `192.168.1.5`.
+2. Put the address of your screens in `.env`, for example
+   `RAAHI_FRONTEND_ORIGINS=http://localhost:5173,http://192.168.1.5:5173`, and start it again. Browser pages from any other address are refused.
+3. Let your screens call `http://192.168.1.5:8000` instead of `127.0.0.1`, and serve them to the network too (Vite: `npx vite --host 192.168.1.5`).
+4. If Windows asks about **Python** or **Node.js**: tick **Private networks** only, leave **Public networks** empty, click **Allow access**.
+   It does not reach the phone? In Settings > Network & internet > Wi-Fi > your network, choose **Private network**.
+5. When done: Ctrl+C, and start without `--same-wifi`.
+
+Login is needed as always. Five wrong passwords for one user lock that user for a minute; 20 from one device lock it for a minute.
+
+### With GPS, on an iPhone: https inside your Wi-Fi
+
+More work, so only if you need an iPhone. The backend stays closed: your dev server passes the calls on.
+
+1. Install [mkcert](https://github.com/FiloSottile/mkcert), then run `mkcert -install` and `mkcert 192.168.1.5` with your computer's address.
+2. In `vite.config.ts`, with those two files, and let the screens call `/api` on their own address:
+
+   ```ts
+   server: {
+     host: "192.168.1.5",
+     https: { key: fs.readFileSync("192.168.1.5-key.pem"), cert: fs.readFileSync("192.168.1.5.pem") },
+     proxy: { "/api": { target: "http://127.0.0.1:8000", ws: true } },
+   }
+   ```
+
+3. Send `rootCA.pem` (its folder: `mkcert -CAROOT`) to the iPhone, install it, and trust it under Settings > General > About > Certificate Trust Settings.
+4. Open `https://192.168.1.5:5173`.
+
+**Never share or commit `rootCA-key.pem` or the `-key.pem` file.** Afterwards remove the certificate from the iPhone and run `mkcert -uninstall`.
+
 ## If something is wrong
 
 - **The browser says "blocked by CORS":** the address of your screens must be in `RAAHI_FRONTEND_ORIGINS` exactly, with the
@@ -55,4 +114,4 @@ Which hospital or ambulance each one has is in `config/demo_transfer.yaml`.
 - **401 on every call:** send `Authorization: Bearer <token>`. After a deleted database, sign in again.
 - **"only one usage of each socket address":** the backend is already running, or use `--port 8001`.
 - **The AI says "off":** that is right without the model. Use `examples/post_referrals_from_note.json` to build that screen.
-- The backend answers only on your own computer (127.0.0.1), so a real phone cannot reach it. Use the browser's phone view.
+- **A phone cannot reach the backend:** that is right at first. See [On a real phone](#on-a-real-phone).

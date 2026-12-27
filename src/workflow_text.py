@@ -79,6 +79,7 @@ EVENTS = {
     "authority_clearing": two("Traffic police say they are clearing the way. Keep driving with care.",
                               "ट्रैफ़िक पुलिस रास्ता साफ़ करा रही है। सावधानी से चलाएँ।"),
     "public_alert_started": two("SIMULATED public alert started on {road}.", "{road} पर नकली (SIMULATED) सार्वजनिक सूचना शुरू।"),
+    "public_alert_moved": two("SIMULATED public alert moved on: {road}.", "नकली (SIMULATED) सार्वजनिक सूचना आगे बढ़ी: {road}।"),
     "public_alert_ended": two("SIMULATED public alert ended on {road}.", "{road} पर नकली (SIMULATED) सार्वजनिक सूचना समाप्त।"),
     "handover_reminder": two("Has patient {code} arrived? Please tap Patient received.", "क्या मरीज़ {code} पहुँच गया? कृपया ‘मरीज़ मिल गया’ दबाएँ।"),
     "patient_received": two("{hospital} confirms: patient {code} was received.", "{hospital} ने पुष्टि की: मरीज़ {code} मिल गया।"),

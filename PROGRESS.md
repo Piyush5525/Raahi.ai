@@ -274,6 +274,7 @@ Resume from here. Screens are built by somebody else: do not touch `web/`.
 | Note to form, arrival estimate, shortlist | work; accuracy not measured |
 | Step delay prediction | not trained, plan in `ml/STEP_DELAY_PLAN.md` |
 | Handoff in `docs/frontend_handoff/` | written; API.md, EVENTS.md, types and openapi.json come from `scripts/make_handoff.py` |
+| Round 2: alerts from the real position, `--same-wifi`, recorder status repaired, `ml/data/check_notes.csv` | done; no real phone tried, recorder not started, notes not checked yet |
 | Full testing | **NOT DONE**: no unit tests for the new code, Hindi not checked by a person |
 
 After changing `src/workflow_api.py` or the events: `run_workflow.py --save-examples` for all three scenarios, `make_handoff.py`, and a line in CHANGELOG.md.

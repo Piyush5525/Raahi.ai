@@ -192,6 +192,10 @@ class WorkflowStore:
         rows = self._run("SELECT seq, at, lat, lon, simulated FROM wf_track WHERE case_id=? ORDER BY seq DESC LIMIT 1", case_id)
         return dict(rows[0]) if rows else None
 
+    def track(self, case_id, limit=60):
+        """The last positions, newest first."""
+        return [dict(r) for r in self._run("SELECT at, lat, lon FROM wf_track WHERE case_id=? ORDER BY seq DESC LIMIT ?", case_id, limit)]
+
     def track_size(self, case_id):
         return self._run("SELECT COUNT(*) AS n FROM wf_track WHERE case_id=?", case_id)[0]["n"]
 

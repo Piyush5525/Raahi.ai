@@ -85,7 +85,7 @@ The driver does not wait for the hospital's confirmation. For the job list use `
 | ... `acknowledged` | **We are clearing the way** | `clearing` |
 | `public_approval.state` = `not_approved` | **Approve public alerts for this trip** | `approve_public` |
 | ... `needs_approval`: the destination changed | **Approve again** | `approve_public` |
-| ... `approved` | **Pause**; second: Stop. Show the `active` area on the map, if there is one | `pause_public`, `stop_public` |
+| ... `approved` | **Pause**; second: Stop. Show the `active` area on the map and move it on `public_alert_moved`; none yet: "waiting until the ambulance drives" | `pause_public`, `stop_public` |
 | ... `paused` | **Go on**; second: Stop | `resume_public`, `stop_public` |
 | ... `stopped` | small: Approve again | `approve_public` |
 | Phone preview: how the call and message would look and sound for the `active` area | none | `public[].text`, with the label SIMULATED |

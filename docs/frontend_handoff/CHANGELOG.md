@@ -2,6 +2,25 @@
 
 No endpoint, event or field is renamed or removed without a line here. New ones are listed too.
 
+## 1.2.0 (27 December 2026)
+
+No endpoint or field was renamed or removed.
+
+**Changed: check these if you started with 1.1.0**
+
+- A public alert no longer ends and starts again every few hundred metres. One alert follows the ambulance's real position:
+  its `area`, `road` and `text` change while its `id` stays the same. Listen to the new event `public_alert_moved` and
+  move the circle; do not play the sound again.
+- After `approve_public` or `resume_public` no area starts until the ambulance drives, its direction is clear and the road
+  ahead has not been warned yet in this trip. Show "approved, waiting" when there is no `active` alert.
+- `end_reason` has new texts. Show it as it is; do not compare it in code.
+- Login: after 20 wrong passwords from one device within a minute, 429 for everybody on it. 5 for one user name, as before.
+
+**New**
+
+- Event `public_alert_moved`. Fields `moved_at` and `moves` on a public alert.
+- `src/api_run.py --same-wifi`: a phone in the same Wi-Fi can reach the backend. Off unless you ask for it. How to test GPS on a phone: [SETUP.md](SETUP.md#on-a-real-phone).
+
 ## 1.1.0 (27 December 2026)
 
 **Changed: check these if you started with 1.0.0**

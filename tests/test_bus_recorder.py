@@ -222,3 +222,17 @@ def test_a_vehicle_id_inside_the_trip_id_is_not_saved(tmp_path):
     r.poll()
     row, = rows(tmp_path)
     assert row["trip_id"] is None and row["route_id"] == "r1" and r.stats["ids_blanked"] == 1
+
+
+def test_a_blank_status_is_made_again_from_the_log(tmp_path):
+    """As found on 24 December 2026 after a power cut: the right length, but only zero bytes."""
+    lines = [{"time": "2026-12-24T13:09:04+00:00", "what": "start"},
+             {"time": "2026-12-24T13:09:06+00:00", "what": "poll", "saved": 7},
+             {"time": "2026-12-24T13:09:36+00:00", "what": "poll", "saved": 5}]
+    (tmp_path / "recorder.log").write_text("\n".join(map(json.dumps, lines)) + '\n{"time": "2026-1', encoding="utf-8")
+    (tmp_path / "status.json").write_bytes(b"\0" * 263)
+    br.repair(tmp_path)
+    state = br.read_state(tmp_path / "status.json")
+    assert (state["running"], state["good"], state["rows"]) == (False, 2, 12)
+    assert br.status(tmp_path).startswith("stopped: it was cut off")
+    assert next(tmp_path.glob("status.damaged-*")).read_bytes() == b"\0" * 263

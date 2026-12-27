@@ -231,3 +231,18 @@ Changes you asked for after approving 86 to 99:
      Because the driver follows Google Maps, areas can often end early and be worked out again.
 105. The minutes until the hospital confirms are shown, but never count as the slowest step or in the total: the patient is already there.
 106. Server errors under `/api` are logged by kind and place only, never with their words, since those can hold typed text.
+
+Backend round 2:
+
+107. Public alerts follow the ambulance's real positions and the road map, not our estimated route. One alert keeps its id and moves on, 300 m
+     ahead at first and after a turn, then up to 600 m. It moves when at least 30% of the area is new in this trip. (Replaces the area rules of 104.)
+     In 12 SIMULATED trips, starts fell from 115 to 15: results/alerts/before_after.md. All thresholds are ASSUMPTIONS.
+108. "Not the same area twice" also holds after pause, resume and a new approval. So after "resume" it can take a few hundred metres until an area starts.
+     The sender part gets the places already warned, so that a real service could leave those people out.
+109. The direction is unclear if the ambulance has moved less than 40 m in the last minute, no mapped road fits, or two roads fit equally well and lead to
+     different places. A running area then stays where it is, and ends if the ambulance leaves it behind. Outside our road map no area is made.
+110. The same Wi-Fi mode is a word at each start (`--same-wifi`), not a setting, so that it cannot stay on by mistake. It opens one address only, never all.
+111. In that mode browser pages from addresses not in the settings are refused, also for live updates. A program can fake that, so the login is the real lock.
+112. 20 wrong passwords from one device in a minute lock that device out. Behind a dev server that passes calls on, all phones count as one device.
+113. The bus recorder's status was lost in a sudden power loss (24 Dec, 19:26): the new file had its name but not yet its contents. Contents are now
+     forced to disk first, for the hourly data files too. A damaged status is made again from the log.

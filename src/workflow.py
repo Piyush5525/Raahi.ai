@@ -11,6 +11,7 @@ import time
 from datetime import datetime, timedelta
 from urllib.parse import urlencode
 
+import alert_area
 import arrival
 import workflow_text as words
 from alert_sender import SimulatedSender
@@ -81,7 +82,7 @@ class Workflow:
         self.sender = sender or SimulatedSender()
         self.arrivals = arrival.Arrivals(service, cfg)
         self.lock = threading.RLock()
-        self.paths = {}  # public alert id -> the estimated route it was made for
+        self.ahead = alert_area.Ahead(service.env, cfg["public_alert"])
         self.guides = {}  # case id -> the last estimate with its path, worked out again when it is old
         self.sims = {}  # case id -> the SIMULATED ambulance being driven
         self.sequences = {}
@@ -763,7 +764,7 @@ class Workflow:
         about = self._route_words(guide) if guide else {"roads": [], "direction": None, "note": "the hospital is being chosen"}
         alert = {"id": "A-" + secrets.token_urlsafe(8), "case_id": case["id"], "ambulance": case["ambulance"]["id"], "state": "informed",
                  "route_area": about, "informed_at": change.at, "acknowledged_at": None, "clearing_at": None, "ended_at": None,
-                 "public_approval": {"state": "not_approved", "approved_at": None, "approved_by": None}, "public": [], "simulated": True}
+                 "public_approval": {"state": "not_approved", "approved_at": None, "approved_by": None}, "public": [], "warned": [], "simulated": True}
         case["alert_id"] = alert["id"]
         change.alerts.append(alert)
         change.note("authority_informed", target=alert["id"])
@@ -805,7 +806,6 @@ class Workflow:
             if p["state"] == "active":
                 p.update(state="ended", ended_at=change.at, end_reason=why)
                 self.sender.stop(p)
-                self.paths.pop(p["id"], None)
                 self._tell_public(change, "public_alert_ended", alert, p)
 
     def _drop_approval(self, change):
@@ -815,14 +815,15 @@ class Workflow:
         if alert and alert["public_approval"]["state"] in ("approved", "paused"):
             alert["public_approval"] = {"state": "needs_approval", "approved_at": None, "approved_by": None}
 
-    def _tell_public(self, change, kind, alert, p):
+    def _tell_public(self, change, kind, alert, p, everybody=True):
         road = p["road"] or words.NO_ROAD
         change.tell(kind, ["authority"], case=False, road=road, data={"alert_id": alert["id"], "public_alert": p})
-        change.tell(kind, ["service", "driver"], road=road, data={"public_alert": p})
+        if everybody:
+            change.tell(kind, ["service", "driver"], road=road, data={"public_alert": p})
 
     def show_alert(self, alert):
         """For the authority: no case id, no patient code, no hospital, nothing medical."""
-        out = {k: v for k, v in alert.items() if k != "case_id"}
+        out = {k: v for k, v in alert.items() if k not in ("case_id", "warned")}
         case = self.store.case(alert["case_id"])
         out["position"] = out["eta"] = None
         if case and not alert["ended_at"]:
@@ -894,61 +895,62 @@ class Workflow:
                     data={"alert_id": alert["id"], "state": new})
         change.tell("public_alerts_changed", ["service"], ambulance=alert["ambulance"], state=words.PUBLIC_STATES[new], data={"state": new})
         if new == "approved":
-            self._start_area(change, alert)
+            self._place_area(change, alert)
 
-    def _start_area(self, change, alert):
-        """The next small area ahead, if there is one to warn: from where the ambulance really is."""
+    def _place_area(self, change, alert, active=None):
+        """Starts the area ahead of where the ambulance really is, or moves the running one on. Our estimated route is not
+        used. It waits while the direction is unclear, and nothing is warned twice in one trip."""
         case, rule = change.case, self.cfg["public_alert"]
         if alert["public_approval"]["state"] != "approved" or case["driver_step"] != "on_the_way":
             return
-        here, seen = self._here(case)
-        guide = self._guide(case)
-        if not seen or self.live(case)[0]["stale"] or not guide or arrival.length(guide["path"]) < rule["min_left_m"]:
+        now, hospital = self.now(), self.store.hospitals()[case["receiving"]]
+        track = [(p["lat"], p["lon"]) for p in self.store.track(case["id"])
+                 if (now - datetime.fromisoformat(p["at"])).total_seconds() < rule["lost_s"]]
+        if not track or arrival.metres(track[0], (hospital["lat"], hospital["lon"])) < rule["min_left_m"]:
             return
-        self.guides.pop(case["id"])  # it can be some seconds old: the area must start from here
-        guide = self._guide(case)
-        left = arrival.length(guide["path"])
-        if not guide["roads"] or left < rule["min_left_m"]:
+        found = self.ahead.look(track, active and (active["area"]["lat"], active["area"]["lon"]))
+        if not found:
             return
-        ahead = min(rule["ahead_m"], left / 2)
-        road, so_far = "", 0
-        for name, m in guide["roads"]:
-            so_far += m
-            road = name
-            if so_far >= ahead:
-                break
-        lat, lon = arrival.along(guide["path"], ahead)
-        p = {"id": "PA-" + secrets.token_urlsafe(6), "state": "active", "simulated": True, "label": "SIMULATED", "road": road or None,
-             "area": {"lat": round(lat, 5), "lon": round(lon, 5), "radius_m": rule["radius_m"]},
-             "text": words.fill(words.PUBLIC_ALERT, road=road or words.NO_ROAD), "approved_by": alert["public_approval"]["approved_by"],
-             "started_at": change.at, "ended_at": None, "end_reason": None}
-        p["sent"] = self.sender.start(p)
+        centre, road, warned = (round(found[0], 5), round(found[1], 5)), found[2], alert.setdefault("warned", [])
+        if alert_area.new_share(centre, rule["radius_m"], warned) < rule["min_new_share"]:
+            if active and arrival.metres(centre, (active["area"]["lat"], active["area"]["lon"])) > 2 * rule["radius_m"]:
+                self._end_public(change, "the road ahead was already warned in this trip")  # it came back the way it went
+            return
+        warned.append(centre)
+        area = {"lat": centre[0], "lon": centre[1], "radius_m": rule["radius_m"]}
+        text = words.fill(words.PUBLIC_ALERT, road=road or words.NO_ROAD)
+        if active:
+            other_road = road != active["road"]
+            active.update(area=area, road=road, text=text, moved_at=change.at, moves=active["moves"] + 1, nearest_m=None)
+            self.sender.move(active, warned[:-1])
+            self._tell_public(change, "public_alert_moved", alert, active, everybody=other_road)
+            return
+        p = {"id": "PA-" + secrets.token_urlsafe(6), "state": "active", "simulated": True, "label": "SIMULATED", "road": road, "area": area,
+             "text": text, "approved_by": alert["public_approval"]["approved_by"], "started_at": change.at, "moved_at": None, "moves": 0,
+             "ended_at": None, "end_reason": None, "nearest_m": None}
+        p["sent"] = self.sender.start(p, warned[:-1])
         alert["public"].append(p)
-        self.paths[p["id"]] = [here, *guide["path"]]
         self._tell_public(change, "public_alert_started", alert, p)
 
     def _follow(self, case, before, here):
-        """At each new position: end the area once the ambulance has passed it or left our estimated route, then make
-        the next one. After a restart of the server the route is not known, and only the distance is used."""
+        """At each new position: move the area on, start one if none is running, or end one that the ambulance has left behind."""
         alert = case["alert_id"] and self.store.alert(case["alert_id"])
         if not alert or alert["ended_at"] or alert["public_approval"]["state"] != "approved" or case["driver_step"] != "on_the_way":
             return
         change = Change(self, case, "system", "system")
         alert = self._alert_of(change)
         active = next((p for p in alert["public"] if p["state"] == "active"), None)
-        if active:
+        self._place_area(change, alert, active)
+        if active and active["state"] == "active" and not change.events:  # not moved: is it still ahead?
             centre, radius = (active["area"]["lat"], active["area"]["lon"]), active["area"]["radius_m"]
             far = arrival.metres(centre, here)
             steps = [arrival.along([before, here], arrival.metres(before, here) * k / 10) for k in range(11)] if before and before != here else [here]
-            nearest = min(active.get("nearest_m", 1e9), *(arrival.metres(centre, p) for p in steps))
-            active["nearest_m"] = round(nearest)
-            path = self.paths.get(active["id"])
+            nearest = round(min(active["nearest_m"] or 1e9, *(arrival.metres(centre, p) for p in steps)))
+            active["nearest_m"] = nearest
             if nearest <= radius < far:
                 self._end_public(change, "the ambulance has passed")
-            elif path and arrival.off_path(path, here) > self.cfg["public_alert"]["off_route_m"] or far > nearest + 2 * radius:
-                self._end_public(change, "the ambulance left the estimated route")
-        if not active or active["state"] == "ended":
-            self._start_area(change, alert)
+            elif far > nearest + 2 * radius:
+                self._end_public(change, "the ambulance went another way")
         if active or change.events:
             change.save()
 
@@ -967,9 +969,9 @@ class Workflow:
                 if active:
                     seen = self.store.position(alert["case_id"])
                     lost = not seen or now - datetime.fromisoformat(seen["at"]) >= timedelta(seconds=self.cfg["public_alert"]["lost_s"])
-                    if lost or now - datetime.fromisoformat(active["started_at"]) >= timedelta(minutes=self.cfg["public_alert"]["max_minutes"]):
+                    if lost or now - datetime.fromisoformat(active["moved_at"] or active["started_at"]) >= timedelta(minutes=self.cfg["public_alert"]["max_minutes"]):
                         change = Change(self, self.store.case(alert["case_id"]), "system", "system")
-                        self._end_public(change, "the ambulance position was lost" if lost else "it lasted too long")
+                        self._end_public(change, "the ambulance position was lost" if lost else "it has not moved for too long")
                         change.save()
         for case_id in list(self.sims):
             self._drive(case_id)

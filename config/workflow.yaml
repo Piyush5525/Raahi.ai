@@ -12,13 +12,17 @@ off_map:                   # outside our road map: straight line, made longer, a
   kmh: 20
   kmh_slow: 12
   kmh_fast: 32
-public_alert:              # one approval covers the trip; one small area at a time
-  ahead_m: 900             # centre of the alert area, this far ahead on our estimated route
+public_alert:              # one approval covers the trip; one small area ahead of the ambulance's REAL position moves with it
+  ahead_m: 600             # centre of the area, this far ahead on the road it is on
+  near_m: 300              # ... and this near at the start and after a turn, then it moves outwards
   radius_m: 300
-  max_minutes: 10          # one area never outlives this, whatever happens
-  off_route_m: 150         # further than this from our estimated route: end the area and work out the next again
+  min_new_share: 0.3       # move only when this much of the area has not been warned yet in this trip
+  min_move_m: 40           # the direction is taken from two positions at least this far apart
+  road_m: 40               # a road farther away than this is not the one the ambulance is on
+  doubt_m: 15              # roads that fit almost equally well (metres of misfit): wait, if they lead to different places
+  max_minutes: 10          # an area that has not moved for this long ends
   lost_s: 60               # no new ambulance position for this long: end the area until one comes
-  min_left_m: 500          # no new area when the hospital is nearer than this
+  min_left_m: 500          # no new area when the hospital is nearer than this, in a straight line
 ai:
   max_note: 600            # characters
   notes_per_minute: 10

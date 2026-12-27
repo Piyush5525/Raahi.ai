@@ -38,20 +38,6 @@ def along(path, distance):
     return tuple(path[-1])
 
 
-def off_path(path, point):
-    """Metres from a point to the nearest place on a path."""
-    wide = math.cos(math.radians(point[0]))
-    flat = [((lon - point[1]) * M_PER_DEG * wide, (lat - point[0]) * M_PER_DEG) for lat, lon in path]
-    best = min(math.hypot(x, y) for x, y in flat)
-    for (ax, ay), (bx, by) in zip(flat, flat[1:]):
-        dx, dy = bx - ax, by - ay
-        square = dx * dx + dy * dy
-        if square:
-            t = min(max(-(ax * dx + ay * dy) / square, 0), 1)
-            best = min(best, math.hypot(ax + t * dx, ay + t * dy))
-    return best
-
-
 def length(path):
     return sum(metres(a, b) for a, b in zip(path, path[1:]))
 

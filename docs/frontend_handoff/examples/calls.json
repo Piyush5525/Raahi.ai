@@ -19,7 +19,7 @@
    "response": {
     "alerts": [
      {
-      "id": "A-rPWAxB03fsM",
+      "id": "A-gh8R5GwZFd4",
       "ambulance": "AMB-01",
       "state": "informed",
       "route_area": {
@@ -38,7 +38,7 @@
        },
        "note": "our estimate of the route; the driver follows Google Maps and may take another"
       },
-      "informed_at": "2026-12-27T09:23:04.300462+00:00",
+      "informed_at": "2026-12-27T12:10:35.291254+00:00",
       "acknowledged_at": null,
       "clearing_at": null,
       "ended_at": null,
@@ -52,7 +52,7 @@
       "position": {
        "lat": 28.5995,
        "lon": 77.219,
-       "at": "2026-12-27T09:23:04.291482+00:00",
+       "at": "2026-12-27T12:10:35.281437+00:00",
        "age_s": 0,
        "stale": false,
        "simulated": false
@@ -63,8 +63,8 @@
        "minutes_low": 10.0,
        "minutes_high": 19.6,
        "distance_m": 4148,
-       "arrive_at": "2026-12-27T09:36:49.215527+00:00",
-       "calculated_at": "2026-12-27T09:23:04.170126+00:00",
+       "arrive_at": "2026-12-27T12:24:20.223255+00:00",
+       "calculated_at": "2026-12-27T12:10:35.177854+00:00",
        "method": "road_map",
        "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
        "speed_sources": {
@@ -72,7 +72,7 @@
        },
        "live_bus_age_min": null,
        "bus_data_until": "2026-12-23T16:00:00+00:00",
-       "bus_data_age_h": 89.4
+       "bus_data_age_h": 92.2
       }
      }
     ]
@@ -85,7 +85,7 @@
    "request": null,
    "status": 200,
    "response": {
-    "id": "A-rPWAxB03fsM",
+    "id": "A-gh8R5GwZFd4",
     "ambulance": "AMB-01",
     "state": "informed",
     "route_area": {
@@ -104,7 +104,7 @@
      },
      "note": "our estimate of the route; the driver follows Google Maps and may take another"
     },
-    "informed_at": "2026-12-27T09:23:04.300462+00:00",
+    "informed_at": "2026-12-27T12:10:35.291254+00:00",
     "acknowledged_at": null,
     "clearing_at": null,
     "ended_at": null,
@@ -118,7 +118,7 @@
     "position": {
      "lat": 28.5995,
      "lon": 77.219,
-     "at": "2026-12-27T09:23:04.291482+00:00",
+     "at": "2026-12-27T12:10:35.281437+00:00",
      "age_s": 0,
      "stale": false,
      "simulated": false
@@ -129,8 +129,8 @@
      "minutes_low": 10.0,
      "minutes_high": 19.6,
      "distance_m": 4148,
-     "arrive_at": "2026-12-27T09:36:49.215527+00:00",
-     "calculated_at": "2026-12-27T09:23:04.170126+00:00",
+     "arrive_at": "2026-12-27T12:24:20.223255+00:00",
+     "calculated_at": "2026-12-27T12:10:35.177854+00:00",
      "method": "road_map",
      "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
      "speed_sources": {
@@ -138,7 +138,7 @@
      },
      "live_bus_age_min": null,
      "bus_data_until": "2026-12-23T16:00:00+00:00",
-     "bus_data_age_h": 89.4
+     "bus_data_age_h": 92.2
     }
    }
   }
@@ -217,23 +217,23 @@
    "response": {
     "cases": [
      {
-      "id": "ExPsDlW3Oi0r",
+      "id": "yMLVZtbH0BW4",
       "status": "closed",
       "hospital_answer": {
        "state": "accepted_with_limits",
-       "asked_at": "2026-12-27T09:23:03.359820+00:00",
-       "answered_at": "2026-12-27T09:23:03.672730+00:00",
+       "asked_at": "2026-12-27T12:10:34.289446+00:00",
+       "answered_at": "2026-12-27T12:10:34.690656+00:00",
        "reason": null,
        "limits": "SIMULATED: ICU bed free in 30 minutes",
        "cannot_provide": [],
        "reminders": 0,
        "reminded_at": null
       },
-      "patient_code": "P-3W7TG",
+      "patient_code": "P-3CNF3",
       "simulated": true,
-      "created_at": "2026-12-27T09:22:57.940884+00:00",
-      "updated_at": "2026-12-27T09:23:42.168280+00:00",
-      "closed_at": "2026-12-27T09:23:42.168280+00:00",
+      "created_at": "2026-12-27T12:10:29.320602+00:00",
+      "updated_at": "2026-12-27T12:11:13.643381+00:00",
+      "closed_at": "2026-12-27T12:11:13.643381+00:00",
       "cancel_reason": null,
       "priority": "critical",
       "needs": [
@@ -280,7 +280,7 @@
          "lon": 77.209
         },
         "reason": "SIMULATED: cath lab is being repaired",
-        "at": "2026-12-27T09:23:02.643857+00:00"
+        "at": "2026-12-27T12:10:33.618192+00:00"
        }
       ],
       "ambulance": {
@@ -294,7 +294,7 @@
         "monitor",
         "blood_box"
        ],
-       "assigned_at": "2026-12-27T09:23:02.194602+00:00"
+       "assigned_at": "2026-12-27T12:10:33.155430+00:00"
       },
       "driver_step": "handover_done",
       "next_action": null,
@@ -307,18 +307,18 @@
        "missing": [
         "monitor"
        ],
-       "at": "2026-12-27T09:23:03.689930+00:00",
+       "at": "2026-12-27T12:10:34.701654+00:00",
        "blocks": false
       },
       "help": {
        "kind": "blocked",
-       "at": "2026-12-27T09:23:03.843910+00:00",
-       "seen_at": "2026-12-27T09:23:04.154566+00:00"
+       "at": "2026-12-27T12:10:34.847782+00:00",
+       "seen_at": "2026-12-27T12:10:35.158422+00:00"
       },
       "confirmation": {
        "state": "confirmed",
-       "driver_at": "2026-12-27T09:23:42.128837+00:00",
-       "hospital_at": "2026-12-27T09:23:42.168280+00:00",
+       "driver_at": "2026-12-27T12:11:13.611806+00:00",
+       "hospital_at": "2026-12-27T12:11:13.643381+00:00",
        "reminders": 0,
        "reminded_at": null,
        "not_arrived_at": null,
@@ -334,7 +334,7 @@
         },
         "status": "ready",
         "who": "ICU nurse in charge",
-        "updated_at": "2026-12-27T09:23:05.971352+00:00"
+        "updated_at": "2026-12-27T12:10:39.162088+00:00"
        },
        {
         "id": "cath_lab",
@@ -344,7 +344,7 @@
         },
         "status": "ready",
         "who": "ICU nurse in charge",
-        "updated_at": "2026-12-27T09:23:05.982654+00:00"
+        "updated_at": "2026-12-27T12:10:39.172297+00:00"
        },
        {
         "id": "oxygen",
@@ -354,7 +354,7 @@
         },
         "status": "ready",
         "who": "ICU nurse in charge",
-        "updated_at": "2026-12-27T09:23:05.993429+00:00"
+        "updated_at": "2026-12-27T12:10:39.186140+00:00"
        },
        {
         "id": "entry_gate",
@@ -364,7 +364,7 @@
         },
         "status": "ready",
         "who": null,
-        "updated_at": "2026-12-27T09:23:06.004118+00:00"
+        "updated_at": "2026-12-27T12:10:39.196363+00:00"
        }
       ],
       "readiness": {
@@ -402,11 +402,11 @@
    "request": null,
    "status": 200,
    "response": {
-    "id": "ExPsDlW3Oi0r",
+    "id": "yMLVZtbH0BW4",
     "status": "open",
     "hospital_answer": {
      "state": "waiting",
-     "asked_at": "2026-12-27T09:22:57.940884+00:00",
+     "asked_at": "2026-12-27T12:10:29.320602+00:00",
      "answered_at": null,
      "reason": null,
      "limits": null,
@@ -414,10 +414,10 @@
      "reminders": 0,
      "reminded_at": null
     },
-    "patient_code": "P-3W7TG",
+    "patient_code": "P-3CNF3",
     "simulated": true,
-    "created_at": "2026-12-27T09:22:57.940884+00:00",
-    "updated_at": "2026-12-27T09:22:57.940884+00:00",
+    "created_at": "2026-12-27T12:10:29.320602+00:00",
+    "updated_at": "2026-12-27T12:10:29.320602+00:00",
     "closed_at": null,
     "cancel_reason": null,
     "priority": "critical",
@@ -562,8 +562,8 @@
        "minutes_low": 7.5,
        "minutes_high": 13.0,
        "distance_m": 3249,
-       "arrive_at": "2026-12-27T09:32:41.950623+00:00",
-       "calculated_at": "2026-12-27T09:23:01.882931+00:00",
+       "arrive_at": "2026-12-27T12:20:12.927593+00:00",
+       "calculated_at": "2026-12-27T12:10:32.859901+00:00",
        "method": "road_map",
        "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
        "speed_sources": {
@@ -571,7 +571,7 @@
        },
        "live_bus_age_min": null,
        "bus_data_until": "2026-12-23T16:00:00+00:00",
-       "bus_data_age_h": 89.4
+       "bus_data_age_h": 92.2
       }
      },
      {
@@ -596,8 +596,8 @@
        "minutes_low": 16.0,
        "minutes_high": 31.2,
        "distance_m": 6598,
-       "arrive_at": "2026-12-27T09:44:29.315622+00:00",
-       "calculated_at": "2026-12-27T09:23:02.063141+00:00",
+       "arrive_at": "2026-12-27T12:32:00.287855+00:00",
+       "calculated_at": "2026-12-27T12:10:33.035374+00:00",
        "method": "road_map",
        "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
        "speed_sources": {
@@ -605,7 +605,7 @@
        },
        "live_bus_age_min": null,
        "bus_data_until": "2026-12-23T16:00:00+00:00",
-       "bus_data_age_h": 89.4
+       "bus_data_age_h": 92.2
       }
      },
      {
@@ -634,8 +634,8 @@
        "minutes_low": 2.9,
        "minutes_high": 7.4,
        "distance_m": 1140,
-       "arrive_at": "2026-12-27T09:27:59.125819+00:00",
-       "calculated_at": "2026-12-27T09:23:01.975296+00:00",
+       "arrive_at": "2026-12-27T12:15:30.101129+00:00",
+       "calculated_at": "2026-12-27T12:10:32.950606+00:00",
        "method": "road_map",
        "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
        "speed_sources": {
@@ -643,7 +643,7 @@
        },
        "live_bus_age_min": null,
        "bus_data_until": "2026-12-23T16:00:00+00:00",
-       "bus_data_age_h": 89.4
+       "bus_data_age_h": 92.2
       }
      },
      {
@@ -672,8 +672,8 @@
        "minutes_low": 15.1,
        "minutes_high": 40.1,
        "distance_m": 8027,
-       "arrive_at": "2026-12-27T09:47:07.108810+00:00",
-       "calculated_at": "2026-12-27T09:23:02.187711+00:00",
+       "arrive_at": "2026-12-27T12:34:38.066455+00:00",
+       "calculated_at": "2026-12-27T12:10:33.145356+00:00",
        "method": "straight_line",
        "how": "Outside our road map: straight line times 1.4 at an assumed 20 km/h. Very rough.",
        "speed_sources": {
@@ -696,154 +696,154 @@
    "response": {
     "entries": [
      {
-      "at": "2026-12-27T09:22:57.940884+00:00",
+      "at": "2026-12-27T12:10:29.320602+00:00",
       "actor": "sender",
       "role": "sending_hospital",
       "action": "referral_sent",
       "reason": ""
      },
      {
-      "at": "2026-12-27T09:23:01.622158+00:00",
+      "at": "2026-12-27T12:10:32.759315+00:00",
       "actor": "system",
       "role": "system",
       "action": "hospital_reminded",
       "reason": ""
      },
      {
-      "at": "2026-12-27T09:23:02.194602+00:00",
+      "at": "2026-12-27T12:10:33.155430+00:00",
       "actor": "dispatcher",
       "role": "ambulance_service",
       "action": "ambulance_assigned",
       "reason": "AMB-01"
      },
      {
-      "at": "2026-12-27T09:23:02.628759+00:00",
+      "at": "2026-12-27T12:10:33.601635+00:00",
       "actor": "driver",
       "role": "driver",
       "action": "accepted",
       "reason": ""
      },
      {
-      "at": "2026-12-27T09:23:02.643857+00:00",
+      "at": "2026-12-27T12:10:33.618192+00:00",
       "actor": "receiver",
       "role": "receiving_hospital",
       "action": "hospital_declined",
       "reason": "SIMULATED: cath lab is being repaired"
      },
      {
-      "at": "2026-12-27T09:23:03.359820+00:00",
+      "at": "2026-12-27T12:10:34.289446+00:00",
       "actor": "sender",
       "role": "sending_hospital",
       "action": "hospital_changed",
       "reason": "declined by the last one"
      },
      {
-      "at": "2026-12-27T09:23:03.672730+00:00",
+      "at": "2026-12-27T12:10:34.690656+00:00",
       "actor": "receiver2",
       "role": "receiving_hospital",
       "action": "hospital_accepted_with_limits",
       "reason": "SIMULATED: ICU bed free in 30 minutes"
      },
      {
-      "at": "2026-12-27T09:23:03.689930+00:00",
+      "at": "2026-12-27T12:10:34.701654+00:00",
       "actor": "driver",
       "role": "driver",
       "action": "equipment_check",
       "reason": "missing: monitor"
      },
      {
-      "at": "2026-12-27T09:23:03.807053+00:00",
+      "at": "2026-12-27T12:10:34.817359+00:00",
       "actor": "driver",
       "role": "driver",
       "action": "started",
       "reason": ""
      },
      {
-      "at": "2026-12-27T09:23:03.843910+00:00",
+      "at": "2026-12-27T12:10:34.847782+00:00",
       "actor": "driver",
       "role": "driver",
       "action": "help_needed",
       "reason": "blocked"
      },
      {
-      "at": "2026-12-27T09:23:04.154566+00:00",
+      "at": "2026-12-27T12:10:35.158422+00:00",
       "actor": "dispatcher",
       "role": "ambulance_service",
       "action": "help_seen",
       "reason": ""
      },
      {
-      "at": "2026-12-27T09:23:04.165092+00:00",
+      "at": "2026-12-27T12:10:35.171841+00:00",
       "actor": "driver",
       "role": "driver",
       "action": "reached_patient",
       "reason": ""
      },
      {
-      "at": "2026-12-27T09:23:04.300462+00:00",
+      "at": "2026-12-27T12:10:35.291254+00:00",
       "actor": "driver",
       "role": "driver",
       "action": "patient_on_board",
       "reason": ""
      },
      {
-      "at": "2026-12-27T09:23:04.952191+00:00",
+      "at": "2026-12-27T12:10:35.951644+00:00",
       "actor": "driver",
       "role": "driver",
       "action": "on_the_way",
       "reason": ""
      },
      {
-      "at": "2026-12-27T09:23:05.659601+00:00",
+      "at": "2026-12-27T12:10:39.050432+00:00",
       "actor": "receiver2",
       "role": "receiving_hospital",
       "action": "checklist_arranging",
       "reason": "icu_bed"
      },
      {
-      "at": "2026-12-27T09:23:05.971352+00:00",
+      "at": "2026-12-27T12:10:39.162088+00:00",
       "actor": "receiver2",
       "role": "receiving_hospital",
       "action": "checklist_ready",
       "reason": "icu_bed"
      },
      {
-      "at": "2026-12-27T09:23:05.982654+00:00",
+      "at": "2026-12-27T12:10:39.172297+00:00",
       "actor": "receiver2",
       "role": "receiving_hospital",
       "action": "checklist_ready",
       "reason": "cath_lab"
      },
      {
-      "at": "2026-12-27T09:23:05.993429+00:00",
+      "at": "2026-12-27T12:10:39.186140+00:00",
       "actor": "receiver2",
       "role": "receiving_hospital",
       "action": "checklist_ready",
       "reason": "oxygen"
      },
      {
-      "at": "2026-12-27T09:23:06.004118+00:00",
+      "at": "2026-12-27T12:10:39.196363+00:00",
       "actor": "receiver2",
       "role": "receiving_hospital",
       "action": "checklist_ready",
       "reason": "entry_gate Gate 1, Ambulance bay"
      },
      {
-      "at": "2026-12-27T09:23:42.009366+00:00",
+      "at": "2026-12-27T12:11:13.295058+00:00",
       "actor": "driver",
       "role": "driver",
       "action": "reached_hospital",
       "reason": ""
      },
      {
-      "at": "2026-12-27T09:23:42.128837+00:00",
+      "at": "2026-12-27T12:11:13.611806+00:00",
       "actor": "driver",
       "role": "driver",
       "action": "handover_done",
       "reason": ""
      },
      {
-      "at": "2026-12-27T09:23:42.168280+00:00",
+      "at": "2026-12-27T12:11:13.643381+00:00",
       "actor": "receiver2",
       "role": "receiving_hospital",
       "action": "patient_received",
@@ -878,98 +878,98 @@
    "request": null,
    "status": 200,
    "response": {
-    "case_id": "ExPsDlW3Oi0r",
-    "patient_code": "P-3W7TG",
+    "case_id": "yMLVZtbH0BW4",
+    "patient_code": "P-3CNF3",
     "simulated": true,
     "steps": [
      {
       "step": "referral_sent",
-      "at": "2026-12-27T09:22:57.940884+00:00",
+      "at": "2026-12-27T12:10:29.320602+00:00",
       "attempt": 1
      },
      {
       "step": "hospital_asked",
-      "at": "2026-12-27T09:22:57.940884+00:00",
+      "at": "2026-12-27T12:10:29.320602+00:00",
       "attempt": 1
      },
      {
       "step": "ambulance_assigned",
-      "at": "2026-12-27T09:23:02.194602+00:00",
+      "at": "2026-12-27T12:10:33.155430+00:00",
       "attempt": 1
      },
      {
       "step": "accepted",
-      "at": "2026-12-27T09:23:02.628759+00:00",
+      "at": "2026-12-27T12:10:33.601635+00:00",
       "attempt": 1
      },
      {
       "step": "hospital_declined",
-      "at": "2026-12-27T09:23:02.643857+00:00",
+      "at": "2026-12-27T12:10:33.618192+00:00",
       "attempt": 1
      },
      {
       "step": "hospital_asked",
-      "at": "2026-12-27T09:23:03.359820+00:00",
+      "at": "2026-12-27T12:10:34.289446+00:00",
       "attempt": 2
      },
      {
       "step": "hospital_accepted",
-      "at": "2026-12-27T09:23:03.672730+00:00",
+      "at": "2026-12-27T12:10:34.690656+00:00",
       "attempt": 2
      },
      {
       "step": "started",
-      "at": "2026-12-27T09:23:03.807053+00:00",
+      "at": "2026-12-27T12:10:34.817359+00:00",
       "attempt": 1
      },
      {
       "step": "reached_patient",
-      "at": "2026-12-27T09:23:04.165092+00:00",
+      "at": "2026-12-27T12:10:35.171841+00:00",
       "attempt": 1
      },
      {
       "step": "patient_on_board",
-      "at": "2026-12-27T09:23:04.300462+00:00",
+      "at": "2026-12-27T12:10:35.291254+00:00",
       "attempt": 1
      },
      {
       "step": "on_the_way",
-      "at": "2026-12-27T09:23:04.952191+00:00",
+      "at": "2026-12-27T12:10:35.951644+00:00",
       "attempt": 1
      },
      {
       "step": "reached_hospital",
-      "at": "2026-12-27T09:23:42.009366+00:00",
+      "at": "2026-12-27T12:11:13.295058+00:00",
       "attempt": 1
      },
      {
       "step": "handover_done",
-      "at": "2026-12-27T09:23:42.128837+00:00",
+      "at": "2026-12-27T12:11:13.611806+00:00",
       "attempt": 1
      },
      {
       "step": "hospital_confirmed",
-      "at": "2026-12-27T09:23:42.168280+00:00",
+      "at": "2026-12-27T12:11:13.643381+00:00",
       "attempt": 1
      }
     ],
     "minutes": {
      "waiting_for_hospital": 0.01,
-     "waiting_for_ambulance": 0.07,
+     "waiting_for_ambulance": 0.06,
      "driver_accepts": 0.01,
      "getting_ready_to_go": 0.02,
      "driving_to_patient": 0.01,
      "loading_patient": 0.0,
      "leaving": 0.01,
      "travel_to_hospital": 0.62,
-     "handover": 0.0,
+     "handover": 0.01,
      "hospital_confirms": 0.0
     },
     "total_minutes": 0.74,
     "slowest": "travel_to_hospital",
     "handover": {
-     "driver_at": "2026-12-27T09:23:42.128837+00:00",
-     "hospital_at": "2026-12-27T09:23:42.168280+00:00",
+     "driver_at": "2026-12-27T12:11:13.611806+00:00",
+     "hospital_at": "2026-12-27T12:11:13.643381+00:00",
      "state": "confirmed"
     },
     "note": "Waiting for the hospital and for the ambulance run at the same time, so the parts do not add up to the total. After a change, the last hospital and the last ambulance are counted. The total ends when the driver hands the patient over; the hospital's confirmation is shown apart.",
@@ -988,7 +988,7 @@
      {
       "id": 4,
       "type": "job_assigned",
-      "at": "2026-12-27T09:23:02.194602+00:00",
+      "at": "2026-12-27T12:10:33.155430+00:00",
       "urgent": true,
       "text": {
        "en": "New job. Pick up from Demo North Clinic (fictional).",
@@ -998,12 +998,12 @@
        "priority": "critical"
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 8,
       "type": "step_done",
-      "at": "2026-12-27T09:23:02.628759+00:00",
+      "at": "2026-12-27T12:10:33.601635+00:00",
       "urgent": false,
       "text": {
        "en": "The driver accepted the job.",
@@ -1013,12 +1013,12 @@
        "step": "accepted"
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 9,
       "type": "hospital_declined",
-      "at": "2026-12-27T09:23:02.643857+00:00",
+      "at": "2026-12-27T12:10:33.618192+00:00",
       "urgent": true,
       "text": {
        "en": "Demo South Hospital (fictional) cannot take the patient. Another hospital is being chosen.",
@@ -1026,12 +1026,12 @@
       },
       "data": {},
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 10,
       "type": "hospital_changed",
-      "at": "2026-12-27T09:23:03.359820+00:00",
+      "at": "2026-12-27T12:10:34.289446+00:00",
       "urgent": true,
       "text": {
        "en": "The hospital has changed. Go to Demo East Heart Centre (fictional).",
@@ -1041,12 +1041,12 @@
        "hospital_id": "demo-east"
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 12,
       "type": "hospital_accepted_with_limits",
-      "at": "2026-12-27T09:23:03.672730+00:00",
+      "at": "2026-12-27T12:10:34.690656+00:00",
       "urgent": false,
       "text": {
        "en": "Demo East Heart Centre (fictional) accepted with limits. Read them.",
@@ -1054,12 +1054,12 @@
       },
       "data": {},
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 14,
       "type": "step_done",
-      "at": "2026-12-27T09:23:03.807053+00:00",
+      "at": "2026-12-27T12:10:34.817359+00:00",
       "urgent": false,
       "text": {
        "en": "The ambulance started for the patient.",
@@ -1069,12 +1069,12 @@
        "step": "started"
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 16,
       "type": "help_seen",
-      "at": "2026-12-27T09:23:04.154566+00:00",
+      "at": "2026-12-27T12:10:35.158422+00:00",
       "urgent": false,
       "text": {
        "en": "The ambulance service has seen your call for help.",
@@ -1082,12 +1082,12 @@
       },
       "data": {},
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 17,
       "type": "step_done",
-      "at": "2026-12-27T09:23:04.165092+00:00",
+      "at": "2026-12-27T12:10:35.171841+00:00",
       "urgent": false,
       "text": {
        "en": "The ambulance reached the patient.",
@@ -1097,12 +1097,12 @@
        "step": "reached_patient"
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 19,
       "type": "step_done",
-      "at": "2026-12-27T09:23:04.300462+00:00",
+      "at": "2026-12-27T12:10:35.291254+00:00",
       "urgent": false,
       "text": {
        "en": "The patient is on board.",
@@ -1112,12 +1112,12 @@
        "step": "patient_on_board"
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 20,
       "type": "authority_acknowledged",
-      "at": "2026-12-27T09:23:04.620336+00:00",
+      "at": "2026-12-27T12:10:35.619934+00:00",
       "urgent": false,
       "text": {
        "en": "Traffic police have seen the emergency.",
@@ -1125,12 +1125,12 @@
       },
       "data": {},
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 21,
       "type": "authority_clearing",
-      "at": "2026-12-27T09:23:04.837607+00:00",
+      "at": "2026-12-27T12:10:35.839161+00:00",
       "urgent": false,
       "text": {
        "en": "Traffic police say they are clearing the way. Keep driving with care.",
@@ -1138,12 +1138,12 @@
       },
       "data": {},
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 22,
       "type": "step_done",
-      "at": "2026-12-27T09:23:04.952191+00:00",
+      "at": "2026-12-27T12:10:35.951644+00:00",
       "urgent": false,
       "text": {
        "en": "The ambulance left for the hospital.",
@@ -1153,37 +1153,40 @@
        "step": "on_the_way"
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 27,
       "type": "public_alert_started",
-      "at": "2026-12-27T09:23:05.331797+00:00",
+      "at": "2026-12-27T12:10:38.787754+00:00",
       "urgent": false,
       "text": {
-       "en": "SIMULATED public alert started on Max Mueller Marg.",
-       "hi": "Max Mueller Marg पर नकली (SIMULATED) सार्वजनिक सूचना शुरू।"
+       "en": "SIMULATED public alert started on Rajesh Pilot Lane.",
+       "hi": "Rajesh Pilot Lane पर नकली (SIMULATED) सार्वजनिक सूचना शुरू।"
       },
       "data": {
        "public_alert": {
-        "id": "PA-YToKBg5M",
+        "id": "PA-tDpLIFxz",
         "state": "active",
         "simulated": true,
         "label": "SIMULATED",
-        "road": "Max Mueller Marg",
+        "road": "Rajesh Pilot Lane",
         "area": {
-         "lat": 28.59545,
-         "lon": 77.22343,
+         "lat": 28.598,
+         "lon": 77.21589,
          "radius_m": 300
         },
         "text": {
-         "en": "Ambulance coming on Max Mueller Marg. Please keep left and give way.",
-         "hi": "Max Mueller Marg पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+         "en": "Ambulance coming on Rajesh Pilot Lane. Please keep left and give way.",
+         "hi": "Rajesh Pilot Lane पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
         },
         "approved_by": "authority",
-        "started_at": "2026-12-27T09:23:05.331797+00:00",
+        "started_at": "2026-12-27T12:10:38.787754+00:00",
+        "moved_at": null,
+        "moves": 0,
         "ended_at": null,
         "end_reason": null,
+        "nearest_m": null,
         "sent": {
          "channel": "SIMULATED",
          "simulated": true,
@@ -1192,12 +1195,12 @@
        }
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 28,
       "type": "readiness_changed",
-      "at": "2026-12-27T09:23:05.659601+00:00",
+      "at": "2026-12-27T12:10:39.050432+00:00",
       "urgent": false,
       "text": {
        "en": "Demo East Heart Centre (fictional) is still arranging: ICU bed, Cath lab, Oxygen, Entry gate.",
@@ -1232,12 +1235,12 @@
        "entry_gate": "Gate 1, Ambulance bay"
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 29,
       "type": "readiness_changed",
-      "at": "2026-12-27T09:23:05.971352+00:00",
+      "at": "2026-12-27T12:10:39.162088+00:00",
       "urgent": false,
       "text": {
        "en": "Demo East Heart Centre (fictional) is still arranging: Cath lab, Oxygen, Entry gate.",
@@ -1267,12 +1270,12 @@
        "entry_gate": "Gate 1, Ambulance bay"
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 30,
       "type": "readiness_changed",
-      "at": "2026-12-27T09:23:05.982654+00:00",
+      "at": "2026-12-27T12:10:39.172297+00:00",
       "urgent": false,
       "text": {
        "en": "Demo East Heart Centre (fictional) is still arranging: Oxygen, Entry gate.",
@@ -1297,12 +1300,12 @@
        "entry_gate": "Gate 1, Ambulance bay"
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 31,
       "type": "readiness_changed",
-      "at": "2026-12-27T09:23:05.993429+00:00",
+      "at": "2026-12-27T12:10:39.186140+00:00",
       "urgent": false,
       "text": {
        "en": "Demo East Heart Centre (fictional) is still arranging: Entry gate.",
@@ -1322,12 +1325,12 @@
        "entry_gate": "Gate 1, Ambulance bay"
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 32,
       "type": "hospital_ready",
-      "at": "2026-12-27T09:23:06.004118+00:00",
+      "at": "2026-12-27T12:10:39.196363+00:00",
       "urgent": false,
       "text": {
        "en": "Demo East Heart Centre (fictional) is ready. Use Gate 1, Ambulance bay.",
@@ -1340,27 +1343,111 @@
        "entry_gate": "Gate 1, Ambulance bay"
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 34,
       "type": "public_alert_ended",
-      "at": "2026-12-27T09:23:13.636452+00:00",
+      "at": "2026-12-27T12:10:39.897929+00:00",
       "urgent": false,
       "text": {
-       "en": "SIMULATED public alert ended on Max Mueller Marg.",
-       "hi": "Max Mueller Marg पर नकली (SIMULATED) सार्वजनिक सूचना समाप्त।"
+       "en": "SIMULATED public alert ended on Rajesh Pilot Lane.",
+       "hi": "Rajesh Pilot Lane पर नकली (SIMULATED) सार्वजनिक सूचना समाप्त।"
       },
       "data": {
        "public_alert": {
-        "id": "PA-YToKBg5M",
+        "id": "PA-tDpLIFxz",
         "state": "ended",
+        "simulated": true,
+        "label": "SIMULATED",
+        "road": "Rajesh Pilot Lane",
+        "area": {
+         "lat": 28.598,
+         "lon": 77.21589,
+         "radius_m": 300
+        },
+        "text": {
+         "en": "Ambulance coming on Rajesh Pilot Lane. Please keep left and give way.",
+         "hi": "Rajesh Pilot Lane पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+        },
+        "approved_by": "authority",
+        "started_at": "2026-12-27T12:10:38.787754+00:00",
+        "moved_at": null,
+        "moves": 0,
+        "ended_at": "2026-12-27T12:10:39.897929+00:00",
+        "end_reason": "the ambulance has passed",
+        "nearest_m": 299,
+        "sent": {
+         "channel": "SIMULATED",
+         "simulated": true,
+         "people_reached": 0
+        }
+       }
+      },
+      "simulated": true,
+      "case_id": "yMLVZtbH0BW4"
+     },
+     {
+      "id": 36,
+      "type": "public_alert_started",
+      "at": "2026-12-27T12:10:41.808314+00:00",
+      "urgent": false,
+      "text": {
+       "en": "SIMULATED public alert started on Subramaniyam Bharti Marg.",
+       "hi": "Subramaniyam Bharti Marg पर नकली (SIMULATED) सार्वजनिक सूचना शुरू।"
+      },
+      "data": {
+       "public_alert": {
+        "id": "PA-4sXT8bI9",
+        "state": "active",
+        "simulated": true,
+        "label": "SIMULATED",
+        "road": "Subramaniyam Bharti Marg",
+        "area": {
+         "lat": 28.59834,
+         "lon": 77.22485,
+         "radius_m": 300
+        },
+        "text": {
+         "en": "Ambulance coming on Subramaniyam Bharti Marg. Please keep left and give way.",
+         "hi": "Subramaniyam Bharti Marg पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+        },
+        "approved_by": "authority",
+        "started_at": "2026-12-27T12:10:41.808314+00:00",
+        "moved_at": null,
+        "moves": 0,
+        "ended_at": null,
+        "end_reason": null,
+        "nearest_m": null,
+        "sent": {
+         "channel": "SIMULATED",
+         "simulated": true,
+         "people_reached": 0
+        }
+       }
+      },
+      "simulated": true,
+      "case_id": "yMLVZtbH0BW4"
+     },
+     {
+      "id": 38,
+      "type": "public_alert_moved",
+      "at": "2026-12-27T12:10:42.787279+00:00",
+      "urgent": false,
+      "text": {
+       "en": "SIMULATED public alert moved on: Max Mueller Marg.",
+       "hi": "नकली (SIMULATED) सार्वजनिक सूचना आगे बढ़ी: Max Mueller Marg।"
+      },
+      "data": {
+       "public_alert": {
+        "id": "PA-4sXT8bI9",
+        "state": "active",
         "simulated": true,
         "label": "SIMULATED",
         "road": "Max Mueller Marg",
         "area": {
-         "lat": 28.59545,
-         "lon": 77.22343,
+         "lat": 28.59339,
+         "lon": 77.22354,
          "radius_m": 300
         },
         "text": {
@@ -1368,49 +1455,12 @@
          "hi": "Max Mueller Marg पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
         },
         "approved_by": "authority",
-        "started_at": "2026-12-27T09:23:05.331797+00:00",
-        "ended_at": "2026-12-27T09:23:13.636452+00:00",
-        "end_reason": "the ambulance has passed",
-        "sent": {
-         "channel": "SIMULATED",
-         "simulated": true,
-         "people_reached": 0
-        },
-        "nearest_m": 1
-       }
-      },
-      "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
-     },
-     {
-      "id": 36,
-      "type": "public_alert_started",
-      "at": "2026-12-27T09:23:13.636452+00:00",
-      "urgent": false,
-      "text": {
-       "en": "SIMULATED public alert started on Lodhi Road.",
-       "hi": "Lodhi Road पर नकली (SIMULATED) सार्वजनिक सूचना शुरू।"
-      },
-      "data": {
-       "public_alert": {
-        "id": "PA-9nLQXHpb",
-        "state": "active",
-        "simulated": true,
-        "label": "SIMULATED",
-        "road": "Lodhi Road",
-        "area": {
-         "lat": 28.59187,
-         "lon": 77.23195,
-         "radius_m": 300
-        },
-        "text": {
-         "en": "Ambulance coming on Lodhi Road. Please keep left and give way.",
-         "hi": "Lodhi Road पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
-        },
-        "approved_by": "authority",
-        "started_at": "2026-12-27T09:23:13.636452+00:00",
+        "started_at": "2026-12-27T12:10:41.808314+00:00",
+        "moved_at": "2026-12-27T12:10:42.787279+00:00",
+        "moves": 1,
         "ended_at": null,
         "end_reason": null,
+        "nearest_m": null,
         "sent": {
          "channel": "SIMULATED",
          "simulated": true,
@@ -1419,37 +1469,40 @@
        }
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
-      "id": 38,
+      "id": 40,
       "type": "public_alert_ended",
-      "at": "2026-12-27T09:23:13.896568+00:00",
+      "at": "2026-12-27T12:10:42.900700+00:00",
       "urgent": false,
       "text": {
-       "en": "SIMULATED public alert ended on Lodhi Road.",
-       "hi": "Lodhi Road पर नकली (SIMULATED) सार्वजनिक सूचना समाप्त।"
+       "en": "SIMULATED public alert ended on Max Mueller Marg.",
+       "hi": "Max Mueller Marg पर नकली (SIMULATED) सार्वजनिक सूचना समाप्त।"
       },
       "data": {
        "public_alert": {
-        "id": "PA-9nLQXHpb",
+        "id": "PA-4sXT8bI9",
         "state": "ended",
         "simulated": true,
         "label": "SIMULATED",
-        "road": "Lodhi Road",
+        "road": "Max Mueller Marg",
         "area": {
-         "lat": 28.59187,
-         "lon": 77.23195,
+         "lat": 28.59339,
+         "lon": 77.22354,
          "radius_m": 300
         },
         "text": {
-         "en": "Ambulance coming on Lodhi Road. Please keep left and give way.",
-         "hi": "Lodhi Road पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+         "en": "Ambulance coming on Max Mueller Marg. Please keep left and give way.",
+         "hi": "Max Mueller Marg पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
         },
         "approved_by": "authority",
-        "started_at": "2026-12-27T09:23:13.636452+00:00",
-        "ended_at": "2026-12-27T09:23:13.896568+00:00",
+        "started_at": "2026-12-27T12:10:41.808314+00:00",
+        "moved_at": "2026-12-27T12:10:42.787279+00:00",
+        "moves": 1,
+        "ended_at": "2026-12-27T12:10:42.900700+00:00",
         "end_reason": "paused by the authority",
+        "nearest_m": null,
         "sent": {
          "channel": "SIMULATED",
          "simulated": true,
@@ -1458,106 +1511,69 @@
        }
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
-     },
-     {
-      "id": 44,
-      "type": "public_alert_started",
-      "at": "2026-12-27T09:23:16.414017+00:00",
-      "urgent": false,
-      "text": {
-       "en": "SIMULATED public alert started on IV Avenue Road.",
-       "hi": "IV Avenue Road पर नकली (SIMULATED) सार्वजनिक सूचना शुरू।"
-      },
-      "data": {
-       "public_alert": {
-        "id": "PA-VbitJA9E",
-        "state": "active",
-        "simulated": true,
-        "label": "SIMULATED",
-        "road": "IV Avenue Road",
-        "area": {
-         "lat": 28.59105,
-         "lon": 77.2278,
-         "radius_m": 300
-        },
-        "text": {
-         "en": "Ambulance coming on IV Avenue Road. Please keep left and give way.",
-         "hi": "IV Avenue Road पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
-        },
-        "approved_by": "authority",
-        "started_at": "2026-12-27T09:23:16.414017+00:00",
-        "ended_at": null,
-        "end_reason": null,
-        "sent": {
-         "channel": "SIMULATED",
-         "simulated": true,
-         "people_reached": 0
-        }
-       }
-      },
-      "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 46,
-      "type": "public_alert_ended",
-      "at": "2026-12-27T09:23:18.736394+00:00",
+      "type": "public_alert_started",
+      "at": "2026-12-27T12:10:45.416398+00:00",
       "urgent": false,
       "text": {
-       "en": "SIMULATED public alert ended on IV Avenue Road.",
-       "hi": "IV Avenue Road पर नकली (SIMULATED) सार्वजनिक सूचना समाप्त।"
+       "en": "SIMULATED public alert started on Max Mueller Marg.",
+       "hi": "Max Mueller Marg पर नकली (SIMULATED) सार्वजनिक सूचना शुरू।"
       },
       "data": {
        "public_alert": {
-        "id": "PA-VbitJA9E",
-        "state": "ended",
+        "id": "PA-vQ71YPyH",
+        "state": "active",
         "simulated": true,
         "label": "SIMULATED",
-        "road": "IV Avenue Road",
+        "road": "Max Mueller Marg",
         "area": {
          "lat": 28.59105,
-         "lon": 77.2278,
+         "lon": 77.22367,
          "radius_m": 300
         },
         "text": {
-         "en": "Ambulance coming on IV Avenue Road. Please keep left and give way.",
-         "hi": "IV Avenue Road पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+         "en": "Ambulance coming on Max Mueller Marg. Please keep left and give way.",
+         "hi": "Max Mueller Marg पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
         },
         "approved_by": "authority",
-        "started_at": "2026-12-27T09:23:16.414017+00:00",
-        "ended_at": "2026-12-27T09:23:18.736394+00:00",
-        "end_reason": "the ambulance has passed",
+        "started_at": "2026-12-27T12:10:45.416398+00:00",
+        "moved_at": null,
+        "moves": 0,
+        "ended_at": null,
+        "end_reason": null,
+        "nearest_m": null,
         "sent": {
          "channel": "SIMULATED",
          "simulated": true,
          "people_reached": 0
-        },
-        "nearest_m": 1
+        }
        }
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
       "id": 48,
-      "type": "public_alert_started",
-      "at": "2026-12-27T09:23:18.736394+00:00",
+      "type": "public_alert_moved",
+      "at": "2026-12-27T12:10:47.830111+00:00",
       "urgent": false,
       "text": {
-       "en": "SIMULATED public alert started on Lodhi Road.",
-       "hi": "Lodhi Road पर नकली (SIMULATED) सार्वजनिक सूचना शुरू।"
+       "en": "SIMULATED public alert moved on: Lodhi Road.",
+       "hi": "नकली (SIMULATED) सार्वजनिक सूचना आगे बढ़ी: Lodhi Road।"
       },
       "data": {
        "public_alert": {
-        "id": "PA-KOC150PC",
+        "id": "PA-vQ71YPyH",
         "state": "active",
         "simulated": true,
         "label": "SIMULATED",
         "road": "Lodhi Road",
         "area": {
-         "lat": 28.59283,
-         "lon": 77.24004,
+         "lat": 28.59134,
+         "lon": 77.22959,
          "radius_m": 300
         },
         "text": {
@@ -1565,9 +1581,12 @@
          "hi": "Lodhi Road पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
         },
         "approved_by": "authority",
-        "started_at": "2026-12-27T09:23:18.736394+00:00",
+        "started_at": "2026-12-27T12:10:45.416398+00:00",
+        "moved_at": "2026-12-27T12:10:47.830111+00:00",
+        "moves": 1,
         "ended_at": null,
         "end_reason": null,
+        "nearest_m": null,
         "sent": {
          "channel": "SIMULATED",
          "simulated": true,
@@ -1576,146 +1595,27 @@
        }
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
-      "id": 51,
-      "type": "public_alert_ended",
-      "at": "2026-12-27T09:23:25.725341+00:00",
+      "id": 54,
+      "type": "public_alert_moved",
+      "at": "2026-12-27T12:10:56.817398+00:00",
       "urgent": false,
       "text": {
-       "en": "SIMULATED public alert ended on Lodhi Road.",
-       "hi": "Lodhi Road पर नकली (SIMULATED) सार्वजनिक सूचना समाप्त।"
+       "en": "SIMULATED public alert moved on: Lala Lajpat Rai Path.",
+       "hi": "नकली (SIMULATED) सार्वजनिक सूचना आगे बढ़ी: Lala Lajpat Rai Path।"
       },
       "data": {
        "public_alert": {
-        "id": "PA-KOC150PC",
-        "state": "ended",
-        "simulated": true,
-        "label": "SIMULATED",
-        "road": "Lodhi Road",
-        "area": {
-         "lat": 28.59283,
-         "lon": 77.24004,
-         "radius_m": 300
-        },
-        "text": {
-         "en": "Ambulance coming on Lodhi Road. Please keep left and give way.",
-         "hi": "Lodhi Road पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
-        },
-        "approved_by": "authority",
-        "started_at": "2026-12-27T09:23:18.736394+00:00",
-        "ended_at": "2026-12-27T09:23:25.725341+00:00",
-        "end_reason": "the ambulance has passed",
-        "sent": {
-         "channel": "SIMULATED",
-         "simulated": true,
-         "people_reached": 0
-        },
-        "nearest_m": 37
-       }
-      },
-      "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
-     },
-     {
-      "id": 53,
-      "type": "public_alert_started",
-      "at": "2026-12-27T09:23:25.725341+00:00",
-      "urgent": false,
-      "text": {
-       "en": "SIMULATED public alert started on Defence Colony Flyover.",
-       "hi": "Defence Colony Flyover पर नकली (SIMULATED) सार्वजनिक सूचना शुरू।"
-      },
-      "data": {
-       "public_alert": {
-        "id": "PA-KFuszQWk",
-        "state": "active",
-        "simulated": true,
-        "label": "SIMULATED",
-        "road": "Defence Colony Flyover",
-        "area": {
-         "lat": 28.58237,
-         "lon": 77.23978,
-         "radius_m": 300
-        },
-        "text": {
-         "en": "Ambulance coming on Defence Colony Flyover. Please keep left and give way.",
-         "hi": "Defence Colony Flyover पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
-        },
-        "approved_by": "authority",
-        "started_at": "2026-12-27T09:23:25.725341+00:00",
-        "ended_at": null,
-        "end_reason": null,
-        "sent": {
-         "channel": "SIMULATED",
-         "simulated": true,
-         "people_reached": 0
-        }
-       }
-      },
-      "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
-     },
-     {
-      "id": 55,
-      "type": "public_alert_ended",
-      "at": "2026-12-27T09:23:33.665111+00:00",
-      "urgent": false,
-      "text": {
-       "en": "SIMULATED public alert ended on Defence Colony Flyover.",
-       "hi": "Defence Colony Flyover पर नकली (SIMULATED) सार्वजनिक सूचना समाप्त।"
-      },
-      "data": {
-       "public_alert": {
-        "id": "PA-KFuszQWk",
-        "state": "ended",
-        "simulated": true,
-        "label": "SIMULATED",
-        "road": "Defence Colony Flyover",
-        "area": {
-         "lat": 28.58237,
-         "lon": 77.23978,
-         "radius_m": 300
-        },
-        "text": {
-         "en": "Ambulance coming on Defence Colony Flyover. Please keep left and give way.",
-         "hi": "Defence Colony Flyover पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
-        },
-        "approved_by": "authority",
-        "started_at": "2026-12-27T09:23:25.725341+00:00",
-        "ended_at": "2026-12-27T09:23:33.665111+00:00",
-        "end_reason": "the ambulance has passed",
-        "sent": {
-         "channel": "SIMULATED",
-         "simulated": true,
-         "people_reached": 0
-        },
-        "nearest_m": 3
-       }
-      },
-      "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
-     },
-     {
-      "id": 57,
-      "type": "public_alert_started",
-      "at": "2026-12-27T09:23:33.665111+00:00",
-      "urgent": false,
-      "text": {
-       "en": "SIMULATED public alert started on Lala Lajpat Rai Path.",
-       "hi": "Lala Lajpat Rai Path पर नकली (SIMULATED) सार्वजनिक सूचना शुरू।"
-      },
-      "data": {
-       "public_alert": {
-        "id": "PA-6Ui8sQ5I",
+        "id": "PA-vQ71YPyH",
         "state": "active",
         "simulated": true,
         "label": "SIMULATED",
         "road": "Lala Lajpat Rai Path",
         "area": {
-         "lat": 28.57285,
-         "lon": 77.23761,
+         "lat": 28.58791,
+         "lon": 77.2409,
          "radius_m": 300
         },
         "text": {
@@ -1723,9 +1623,12 @@
          "hi": "Lala Lajpat Rai Path पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
         },
         "approved_by": "authority",
-        "started_at": "2026-12-27T09:23:33.665111+00:00",
+        "started_at": "2026-12-27T12:10:45.416398+00:00",
+        "moved_at": "2026-12-27T12:10:56.817398+00:00",
+        "moves": 5,
         "ended_at": null,
         "end_reason": null,
+        "nearest_m": null,
         "sent": {
          "channel": "SIMULATED",
          "simulated": true,
@@ -1734,12 +1637,96 @@
        }
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
-      "id": 60,
+      "id": 57,
+      "type": "public_alert_moved",
+      "at": "2026-12-27T12:10:58.822779+00:00",
+      "urgent": false,
+      "text": {
+       "en": "SIMULATED public alert moved on: Defence Colony Flyover.",
+       "hi": "नकली (SIMULATED) सार्वजनिक सूचना आगे बढ़ी: Defence Colony Flyover।"
+      },
+      "data": {
+       "public_alert": {
+        "id": "PA-vQ71YPyH",
+        "state": "active",
+        "simulated": true,
+        "label": "SIMULATED",
+        "road": "Defence Colony Flyover",
+        "area": {
+         "lat": 28.5835,
+         "lon": 77.24047,
+         "radius_m": 300
+        },
+        "text": {
+         "en": "Ambulance coming on Defence Colony Flyover. Please keep left and give way.",
+         "hi": "Defence Colony Flyover पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+        },
+        "approved_by": "authority",
+        "started_at": "2026-12-27T12:10:45.416398+00:00",
+        "moved_at": "2026-12-27T12:10:58.822779+00:00",
+        "moves": 7,
+        "ended_at": null,
+        "end_reason": null,
+        "nearest_m": null,
+        "sent": {
+         "channel": "SIMULATED",
+         "simulated": true,
+         "people_reached": 0
+        }
+       }
+      },
+      "simulated": true,
+      "case_id": "yMLVZtbH0BW4"
+     },
+     {
+      "id": 65,
+      "type": "public_alert_moved",
+      "at": "2026-12-27T12:11:05.956161+00:00",
+      "urgent": false,
+      "text": {
+       "en": "SIMULATED public alert moved on: Lala Lajpat Rai Path.",
+       "hi": "नकली (SIMULATED) सार्वजनिक सूचना आगे बढ़ी: Lala Lajpat Rai Path।"
+      },
+      "data": {
+       "public_alert": {
+        "id": "PA-vQ71YPyH",
+        "state": "active",
+        "simulated": true,
+        "label": "SIMULATED",
+        "road": "Lala Lajpat Rai Path",
+        "area": {
+         "lat": 28.57306,
+         "lon": 77.23775,
+         "radius_m": 300
+        },
+        "text": {
+         "en": "Ambulance coming on Lala Lajpat Rai Path. Please keep left and give way.",
+         "hi": "Lala Lajpat Rai Path पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+        },
+        "approved_by": "authority",
+        "started_at": "2026-12-27T12:10:45.416398+00:00",
+        "moved_at": "2026-12-27T12:11:05.956161+00:00",
+        "moves": 14,
+        "ended_at": null,
+        "end_reason": null,
+        "nearest_m": null,
+        "sent": {
+         "channel": "SIMULATED",
+         "simulated": true,
+         "people_reached": 0
+        }
+       }
+      },
+      "simulated": true,
+      "case_id": "yMLVZtbH0BW4"
+     },
+     {
+      "id": 70,
       "type": "public_alert_ended",
-      "at": "2026-12-27T09:23:40.684004+00:00",
+      "at": "2026-12-27T12:11:12.865183+00:00",
       "urgent": false,
       "text": {
        "en": "SIMULATED public alert ended on Lala Lajpat Rai Path.",
@@ -1747,14 +1734,14 @@
       },
       "data": {
        "public_alert": {
-        "id": "PA-6Ui8sQ5I",
+        "id": "PA-vQ71YPyH",
         "state": "ended",
         "simulated": true,
         "label": "SIMULATED",
         "road": "Lala Lajpat Rai Path",
         "area": {
-         "lat": 28.57285,
-         "lon": 77.23761,
+         "lat": 28.5703,
+         "lon": 77.2361,
          "radius_m": 300
         },
         "text": {
@@ -1762,24 +1749,26 @@
          "hi": "Lala Lajpat Rai Path पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
         },
         "approved_by": "authority",
-        "started_at": "2026-12-27T09:23:33.665111+00:00",
-        "ended_at": "2026-12-27T09:23:40.684004+00:00",
+        "started_at": "2026-12-27T12:10:45.416398+00:00",
+        "moved_at": "2026-12-27T12:11:07.876156+00:00",
+        "moves": 16,
+        "ended_at": "2026-12-27T12:11:12.865183+00:00",
         "end_reason": "the ambulance has passed",
+        "nearest_m": 79,
         "sent": {
          "channel": "SIMULATED",
          "simulated": true,
          "people_reached": 0
-        },
-        "nearest_m": 4
+        }
        }
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
-      "id": 63,
+      "id": 73,
       "type": "step_done",
-      "at": "2026-12-27T09:23:42.009366+00:00",
+      "at": "2026-12-27T12:11:13.295058+00:00",
       "urgent": false,
       "text": {
        "en": "The ambulance reached the hospital.",
@@ -1789,12 +1778,12 @@
        "step": "reached_hospital"
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
-      "id": 66,
+      "id": 76,
       "type": "step_done",
-      "at": "2026-12-27T09:23:42.128837+00:00",
+      "at": "2026-12-27T12:11:13.611806+00:00",
       "urgent": false,
       "text": {
        "en": "The driver handed the patient over.",
@@ -1804,23 +1793,23 @@
        "step": "handover_done"
       },
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      },
      {
-      "id": 68,
+      "id": 78,
       "type": "case_closed",
-      "at": "2026-12-27T09:23:42.168280+00:00",
+      "at": "2026-12-27T12:11:13.643381+00:00",
       "urgent": false,
       "text": {
-       "en": "Transfer finished for patient P-3W7TG.",
-       "hi": "मरीज़ P-3W7TG का ट्रांसफ़र पूरा हुआ।"
+       "en": "Transfer finished for patient P-3CNF3.",
+       "hi": "मरीज़ P-3CNF3 का ट्रांसफ़र पूरा हुआ।"
       },
       "data": {},
       "simulated": true,
-      "case_id": "ExPsDlW3Oi0r"
+      "case_id": "yMLVZtbH0BW4"
      }
     ],
-    "last_id": 68
+    "last_id": 78
    }
   }
  ],
@@ -2298,14 +2287,14 @@
      "cases": 1,
      "average_minutes": {
       "waiting_for_hospital": 0.01,
-      "waiting_for_ambulance": 0.07,
+      "waiting_for_ambulance": 0.06,
       "driver_accepts": 0.01,
       "getting_ready_to_go": 0.02,
       "driving_to_patient": 0.01,
       "loading_patient": 0.0,
       "leaving": 0.01,
       "travel_to_hospital": 0.62,
-      "handover": 0.0,
+      "handover": 0.01,
       "hospital_confirms": 0.0,
       "total": 0.74
      },
@@ -2329,7 +2318,7 @@
    },
    "status": 200,
    "response": {
-    "id": "A-rPWAxB03fsM",
+    "id": "A-gh8R5GwZFd4",
     "ambulance": "AMB-01",
     "state": "acknowledged",
     "route_area": {
@@ -2348,8 +2337,8 @@
      },
      "note": "our estimate of the route; the driver follows Google Maps and may take another"
     },
-    "informed_at": "2026-12-27T09:23:04.300462+00:00",
-    "acknowledged_at": "2026-12-27T09:23:04.620336+00:00",
+    "informed_at": "2026-12-27T12:10:35.291254+00:00",
+    "acknowledged_at": "2026-12-27T12:10:35.619934+00:00",
     "clearing_at": null,
     "ended_at": null,
     "public_approval": {
@@ -2362,7 +2351,7 @@
     "position": {
      "lat": 28.5995,
      "lon": 77.219,
-     "at": "2026-12-27T09:23:04.291482+00:00",
+     "at": "2026-12-27T12:10:35.281437+00:00",
      "age_s": 0,
      "stale": false,
      "simulated": false
@@ -2373,8 +2362,8 @@
      "minutes_low": 10.0,
      "minutes_high": 19.6,
      "distance_m": 4148,
-     "arrive_at": "2026-12-27T09:36:49.215527+00:00",
-     "calculated_at": "2026-12-27T09:23:04.170126+00:00",
+     "arrive_at": "2026-12-27T12:24:20.223255+00:00",
+     "calculated_at": "2026-12-27T12:10:35.177854+00:00",
      "method": "road_map",
      "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
      "speed_sources": {
@@ -2382,7 +2371,7 @@
      },
      "live_bus_age_min": null,
      "bus_data_until": "2026-12-23T16:00:00+00:00",
-     "bus_data_age_h": 89.4
+     "bus_data_age_h": 92.2
     }
    }
   },
@@ -2415,7 +2404,7 @@
     "note": "Call the son on 98765 43210",
     "ai_filled": [],
     "staff_confirmed": true,
-    "request_id": "example-1798363377928328300"
+    "request_id": "example-1798373429305994300"
    },
    "status": 422,
    "response": {
@@ -2439,7 +2428,7 @@
     "note": "On oxygen, 4 litres",
     "ai_filled": [],
     "staff_confirmed": false,
-    "request_id": "example-1798363377928328300"
+    "request_id": "example-1798373429305994300"
    },
    "status": 422,
    "response": {
@@ -2463,7 +2452,7 @@
     "note": "On oxygen, 4 litres",
     "ai_filled": [],
     "staff_confirmed": true,
-    "request_id": "example-1798363377928328300"
+    "request_id": "example-1798373429305994300"
    },
    "status": 403,
    "response": {
@@ -2487,15 +2476,15 @@
     "note": "On oxygen, 4 litres",
     "ai_filled": [],
     "staff_confirmed": true,
-    "request_id": "example-1798363377928328300"
+    "request_id": "example-1798373429305994300"
    },
    "status": 201,
    "response": {
-    "id": "ExPsDlW3Oi0r",
+    "id": "yMLVZtbH0BW4",
     "status": "open",
     "hospital_answer": {
      "state": "waiting",
-     "asked_at": "2026-12-27T09:22:57.940884+00:00",
+     "asked_at": "2026-12-27T12:10:29.320602+00:00",
      "answered_at": null,
      "reason": null,
      "limits": null,
@@ -2503,10 +2492,10 @@
      "reminders": 0,
      "reminded_at": null
     },
-    "patient_code": "P-3W7TG",
+    "patient_code": "P-3CNF3",
     "simulated": true,
-    "created_at": "2026-12-27T09:22:57.940884+00:00",
-    "updated_at": "2026-12-27T09:22:57.940884+00:00",
+    "created_at": "2026-12-27T12:10:29.320602+00:00",
+    "updated_at": "2026-12-27T12:10:29.320602+00:00",
     "closed_at": null,
     "cancel_reason": null,
     "priority": "critical",
@@ -2665,7 +2654,7 @@
    },
    "status": 200,
    "response": {
-    "id": "ExPsDlW3Oi0r",
+    "id": "yMLVZtbH0BW4",
     "status": "open",
     "hospital_answer": {
      "state": "declined"
@@ -2681,22 +2670,22 @@
    },
    "status": 200,
    "response": {
-    "id": "ExPsDlW3Oi0r",
+    "id": "yMLVZtbH0BW4",
     "status": "open",
     "hospital_answer": {
      "state": "waiting",
-     "asked_at": "2026-12-27T09:22:57.940884+00:00",
+     "asked_at": "2026-12-27T12:10:29.320602+00:00",
      "answered_at": null,
      "reason": null,
      "limits": null,
      "cannot_provide": [],
      "reminders": 1,
-     "reminded_at": "2026-12-27T09:23:01.622158+00:00"
+     "reminded_at": "2026-12-27T12:10:32.759315+00:00"
     },
-    "patient_code": "P-3W7TG",
+    "patient_code": "P-3CNF3",
     "simulated": true,
-    "created_at": "2026-12-27T09:22:57.940884+00:00",
-    "updated_at": "2026-12-27T09:23:02.194602+00:00",
+    "created_at": "2026-12-27T12:10:29.320602+00:00",
+    "updated_at": "2026-12-27T12:10:33.155430+00:00",
     "closed_at": null,
     "cancel_reason": null,
     "priority": "critical",
@@ -2731,7 +2720,7 @@
       "monitor",
       "blood_box"
      ],
-     "assigned_at": "2026-12-27T09:23:02.194602+00:00"
+     "assigned_at": "2026-12-27T12:10:33.155430+00:00"
     },
     "driver_step": null,
     "next_action": null,
@@ -2824,8 +2813,8 @@
      "minutes_low": 7.5,
      "minutes_high": 13.0,
      "distance_m": 3249,
-     "arrive_at": "2026-12-27T09:32:42.268730+00:00",
-     "calculated_at": "2026-12-27T09:23:02.201038+00:00",
+     "arrive_at": "2026-12-27T12:20:13.232186+00:00",
+     "calculated_at": "2026-12-27T12:10:33.164494+00:00",
      "method": "road_map",
      "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
      "speed_sources": {
@@ -2833,7 +2822,7 @@
      },
      "live_bus_age_min": null,
      "bus_data_until": "2026-12-23T16:00:00+00:00",
-     "bus_data_age_h": 89.4,
+     "bus_data_age_h": 92.2,
      "to": "pickup"
     },
     "warnings": []
@@ -2885,11 +2874,11 @@
    },
    "status": 200,
    "response": {
-    "id": "loc_BBFTTZFQ",
+    "id": "Ljf9oX08AL0E",
     "status": "open",
     "hospital_answer": {
      "state": "waiting",
-     "asked_at": "2026-12-27T09:22:56.620186+00:00",
+     "asked_at": "2026-12-27T12:10:27.986488+00:00",
      "answered_at": null,
      "reason": null,
      "limits": null,
@@ -2897,10 +2886,10 @@
      "reminders": 0,
      "reminded_at": null
     },
-    "patient_code": "P-BP92S",
+    "patient_code": "P-2RPN4",
     "simulated": true,
-    "created_at": "2026-12-27T09:22:56.620186+00:00",
-    "updated_at": "2026-12-27T09:22:56.638841+00:00",
+    "created_at": "2026-12-27T12:10:27.985091+00:00",
+    "updated_at": "2026-12-27T12:10:28.005590+00:00",
     "closed_at": null,
     "cancel_reason": null,
     "priority": "critical",
@@ -2931,7 +2920,7 @@
       "stretcher",
       "oxygen"
      ],
-     "assigned_at": "2026-12-27T09:22:56.638841+00:00"
+     "assigned_at": "2026-12-27T12:10:28.005590+00:00"
     },
     "driver_step": null,
     "next_action": null,
@@ -2953,7 +2942,7 @@
       "ventilator"
      ],
      "confirmed_by": "dispatcher",
-     "at": "2026-12-27T09:22:56.638841+00:00"
+     "at": "2026-12-27T12:10:28.005590+00:00"
     },
     "checklist": [
      {
@@ -3017,8 +3006,8 @@
      "minutes_low": 2.9,
      "minutes_high": 7.4,
      "distance_m": 1140,
-     "arrive_at": "2026-12-27T09:27:53.795271+00:00",
-     "calculated_at": "2026-12-27T09:22:56.644748+00:00",
+     "arrive_at": "2026-12-27T12:15:25.161450+00:00",
+     "calculated_at": "2026-12-27T12:10:28.010927+00:00",
      "method": "road_map",
      "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
      "speed_sources": {
@@ -3026,7 +3015,7 @@
      },
      "live_bus_age_min": null,
      "bus_data_until": "2026-12-23T16:00:00+00:00",
-     "bus_data_age_h": 89.4,
+     "bus_data_age_h": 92.2,
      "to": "pickup"
     },
     "warnings": [
@@ -3044,11 +3033,11 @@
    },
    "status": 200,
    "response": {
-    "id": "4coNU76HpyJ3",
+    "id": "u87HLLIbVDn2",
     "status": "cancelled",
     "hospital_answer": {
      "state": "waiting",
-     "asked_at": "2026-12-27T09:23:02.596316+00:00",
+     "asked_at": "2026-12-27T12:10:33.566872+00:00",
      "answered_at": null,
      "reason": null,
      "limits": null,
@@ -3056,11 +3045,11 @@
      "reminders": 0,
      "reminded_at": null
     },
-    "patient_code": "P-MG4HE",
+    "patient_code": "P-64DPZ",
     "simulated": true,
-    "created_at": "2026-12-27T09:23:02.596316+00:00",
-    "updated_at": "2026-12-27T09:23:02.611399+00:00",
-    "closed_at": "2026-12-27T09:23:02.611399+00:00",
+    "created_at": "2026-12-27T12:10:33.566872+00:00",
+    "updated_at": "2026-12-27T12:10:33.584879+00:00",
+    "closed_at": "2026-12-27T12:10:33.584879+00:00",
     "cancel_reason": "SIMULATED: sent by mistake",
     "priority": "stable",
     "needs": [
@@ -3198,22 +3187,22 @@
    },
    "status": 200,
    "response": {
-    "id": "ExPsDlW3Oi0r",
+    "id": "yMLVZtbH0BW4",
     "status": "open",
     "hospital_answer": {
      "state": "accepted_with_limits",
-     "asked_at": "2026-12-27T09:23:03.359820+00:00",
-     "answered_at": "2026-12-27T09:23:03.672730+00:00",
+     "asked_at": "2026-12-27T12:10:34.289446+00:00",
+     "answered_at": "2026-12-27T12:10:34.690656+00:00",
      "reason": null,
      "limits": "SIMULATED: ICU bed free in 30 minutes",
      "cannot_provide": [],
      "reminders": 0,
      "reminded_at": null
     },
-    "patient_code": "P-3W7TG",
+    "patient_code": "P-3CNF3",
     "simulated": true,
-    "created_at": "2026-12-27T09:22:57.940884+00:00",
-    "updated_at": "2026-12-27T09:23:05.659601+00:00",
+    "created_at": "2026-12-27T12:10:29.320602+00:00",
+    "updated_at": "2026-12-27T12:10:39.050432+00:00",
     "closed_at": null,
     "cancel_reason": null,
     "priority": "critical",
@@ -3263,7 +3252,7 @@
       "monitor",
       "blood_box"
      ],
-     "assigned_at": "2026-12-27T09:23:02.194602+00:00"
+     "assigned_at": "2026-12-27T12:10:33.155430+00:00"
     },
     "driver_step": "on_the_way",
     "next_action": "get_ready",
@@ -3276,13 +3265,13 @@
      "missing": [
       "monitor"
      ],
-     "at": "2026-12-27T09:23:03.689930+00:00",
+     "at": "2026-12-27T12:10:34.701654+00:00",
      "blocks": false
     },
     "help": {
      "kind": "blocked",
-     "at": "2026-12-27T09:23:03.843910+00:00",
-     "seen_at": "2026-12-27T09:23:04.154566+00:00"
+     "at": "2026-12-27T12:10:34.847782+00:00",
+     "seen_at": "2026-12-27T12:10:35.158422+00:00"
     },
     "confirmation": {
      "state": null,
@@ -3303,7 +3292,7 @@
       },
       "status": "arranging",
       "who": "ICU nurse in charge",
-      "updated_at": "2026-12-27T09:23:05.659601+00:00"
+      "updated_at": "2026-12-27T12:10:39.050432+00:00"
      },
      {
       "id": "cath_lab",
@@ -3365,12 +3354,12 @@
      "entry_gate": "Gate 1, Ambulance bay"
     },
     "position": {
-     "lat": 28.5995,
-     "lon": 77.219,
-     "at": "2026-12-27T09:23:04.291482+00:00",
-     "age_s": 1,
+     "lat": 28.599259,
+     "lon": 77.218604,
+     "at": "2026-12-27T12:10:38.782746+00:00",
+     "age_s": 0,
      "stale": false,
-     "simulated": false
+     "simulated": true
     },
     "eta": {
      "label": "estimate, not validated for ambulances",
@@ -3378,8 +3367,8 @@
      "minutes_low": 14.2,
      "minutes_high": 24.9,
      "distance_m": 6094,
-     "arrive_at": "2026-12-27T09:41:20.191951+00:00",
-     "calculated_at": "2026-12-27T09:23:05.332969+00:00",
+     "arrive_at": "2026-12-27T12:28:53.122329+00:00",
+     "calculated_at": "2026-12-27T12:10:38.263347+00:00",
      "method": "road_map",
      "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
      "speed_sources": {
@@ -3387,7 +3376,7 @@
      },
      "live_bus_age_min": null,
      "bus_data_until": "2026-12-23T16:00:00+00:00",
-     "bus_data_age_h": 89.4,
+     "bus_data_age_h": 92.2,
      "to": "receiving_hospital"
     }
    }
@@ -3405,21 +3394,21 @@
    },
    "status": 200,
    "response": {
-    "id": "ExPsDlW3Oi0r",
+    "id": "yMLVZtbH0BW4",
     "status": "open",
     "hospital_answer": {
      "state": "accepted_with_limits",
-     "asked_at": "2026-12-27T09:23:03.359820+00:00",
-     "answered_at": "2026-12-27T09:23:03.672730+00:00",
+     "asked_at": "2026-12-27T12:10:34.289446+00:00",
+     "answered_at": "2026-12-27T12:10:34.690656+00:00",
      "limits": "SIMULATED: ICU bed free in 30 minutes",
      "cannot_provide": [],
      "reminders": 0,
      "reminded_at": null
     },
-    "patient_code": "P-3W7TG",
+    "patient_code": "P-3CNF3",
     "simulated": true,
-    "created_at": "2026-12-27T09:22:57.940884+00:00",
-    "updated_at": "2026-12-27T09:23:03.689930+00:00",
+    "created_at": "2026-12-27T12:10:29.320602+00:00",
+    "updated_at": "2026-12-27T12:10:34.701654+00:00",
     "closed_at": null,
     "cancel_reason": null,
     "priority": "critical",
@@ -3453,7 +3442,7 @@
       "monitor",
       "blood_box"
      ],
-     "assigned_at": "2026-12-27T09:23:02.194602+00:00"
+     "assigned_at": "2026-12-27T12:10:33.155430+00:00"
     },
     "driver_step": "accepted",
     "next_step": "started",
@@ -3490,7 +3479,7 @@
      "missing": [
       "monitor"
      ],
-     "at": "2026-12-27T09:23:03.689930+00:00",
+     "at": "2026-12-27T12:10:34.701654+00:00",
      "blocks": false
     },
     "help": null,
@@ -3580,8 +3569,8 @@
      "minutes_low": 7.5,
      "minutes_high": 13.0,
      "distance_m": 3249,
-     "arrive_at": "2026-12-27T09:32:43.438514+00:00",
-     "calculated_at": "2026-12-27T09:23:03.370822+00:00",
+     "arrive_at": "2026-12-27T12:20:14.366107+00:00",
+     "calculated_at": "2026-12-27T12:10:34.298415+00:00",
      "method": "road_map",
      "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
      "speed_sources": {
@@ -3589,7 +3578,7 @@
      },
      "live_bus_age_min": null,
      "bus_data_until": "2026-12-23T16:00:00+00:00",
-     "bus_data_age_h": 89.4,
+     "bus_data_age_h": 92.2,
      "to": "pickup"
     }
    }
@@ -3603,22 +3592,22 @@
    },
    "status": 200,
    "response": {
-    "id": "ExPsDlW3Oi0r",
+    "id": "yMLVZtbH0BW4",
     "status": "open",
     "hospital_answer": {
      "state": "accepted_with_limits",
-     "asked_at": "2026-12-27T09:23:03.359820+00:00",
-     "answered_at": "2026-12-27T09:23:03.672730+00:00",
+     "asked_at": "2026-12-27T12:10:34.289446+00:00",
+     "answered_at": "2026-12-27T12:10:34.690656+00:00",
      "reason": null,
      "limits": "SIMULATED: ICU bed free in 30 minutes",
      "cannot_provide": [],
      "reminders": 0,
      "reminded_at": null
     },
-    "patient_code": "P-3W7TG",
+    "patient_code": "P-3CNF3",
     "simulated": true,
-    "created_at": "2026-12-27T09:22:57.940884+00:00",
-    "updated_at": "2026-12-27T09:23:06.004118+00:00",
+    "created_at": "2026-12-27T12:10:29.320602+00:00",
+    "updated_at": "2026-12-27T12:10:39.196363+00:00",
     "closed_at": null,
     "cancel_reason": null,
     "priority": "critical",
@@ -3668,7 +3657,7 @@
       "monitor",
       "blood_box"
      ],
-     "assigned_at": "2026-12-27T09:23:02.194602+00:00"
+     "assigned_at": "2026-12-27T12:10:33.155430+00:00"
     },
     "driver_step": "on_the_way",
     "next_action": null,
@@ -3681,13 +3670,13 @@
      "missing": [
       "monitor"
      ],
-     "at": "2026-12-27T09:23:03.689930+00:00",
+     "at": "2026-12-27T12:10:34.701654+00:00",
      "blocks": false
     },
     "help": {
      "kind": "blocked",
-     "at": "2026-12-27T09:23:03.843910+00:00",
-     "seen_at": "2026-12-27T09:23:04.154566+00:00"
+     "at": "2026-12-27T12:10:34.847782+00:00",
+     "seen_at": "2026-12-27T12:10:35.158422+00:00"
     },
     "confirmation": {
      "state": null,
@@ -3708,7 +3697,7 @@
       },
       "status": "ready",
       "who": "ICU nurse in charge",
-      "updated_at": "2026-12-27T09:23:05.971352+00:00"
+      "updated_at": "2026-12-27T12:10:39.162088+00:00"
      },
      {
       "id": "cath_lab",
@@ -3718,7 +3707,7 @@
       },
       "status": "ready",
       "who": "ICU nurse in charge",
-      "updated_at": "2026-12-27T09:23:05.982654+00:00"
+      "updated_at": "2026-12-27T12:10:39.172297+00:00"
      },
      {
       "id": "oxygen",
@@ -3728,7 +3717,7 @@
       },
       "status": "ready",
       "who": "ICU nurse in charge",
-      "updated_at": "2026-12-27T09:23:05.993429+00:00"
+      "updated_at": "2026-12-27T12:10:39.186140+00:00"
      },
      {
       "id": "entry_gate",
@@ -3738,7 +3727,7 @@
       },
       "status": "ready",
       "who": null,
-      "updated_at": "2026-12-27T09:23:06.004118+00:00"
+      "updated_at": "2026-12-27T12:10:39.196363+00:00"
      }
     ],
     "readiness": {
@@ -3748,12 +3737,12 @@
      "entry_gate": "Gate 1, Ambulance bay"
     },
     "position": {
-     "lat": 28.5995,
-     "lon": 77.219,
-     "at": "2026-12-27T09:23:04.291482+00:00",
-     "age_s": 2,
+     "lat": 28.599259,
+     "lon": 77.218604,
+     "at": "2026-12-27T12:10:38.782746+00:00",
+     "age_s": 0,
      "stale": false,
-     "simulated": false
+     "simulated": true
     },
     "eta": {
      "label": "estimate, not validated for ambulances",
@@ -3761,8 +3750,8 @@
      "minutes_low": 14.2,
      "minutes_high": 24.9,
      "distance_m": 6094,
-     "arrive_at": "2026-12-27T09:41:20.191951+00:00",
-     "calculated_at": "2026-12-27T09:23:05.332969+00:00",
+     "arrive_at": "2026-12-27T12:28:53.122329+00:00",
+     "calculated_at": "2026-12-27T12:10:38.263347+00:00",
      "method": "road_map",
      "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
      "speed_sources": {
@@ -3770,7 +3759,7 @@
      },
      "live_bus_age_min": null,
      "bus_data_until": "2026-12-23T16:00:00+00:00",
-     "bus_data_age_h": 89.4,
+     "bus_data_age_h": 92.2,
      "to": "receiving_hospital"
     }
    }
@@ -3784,21 +3773,21 @@
    },
    "status": 200,
    "response": {
-    "id": "ExPsDlW3Oi0r",
+    "id": "yMLVZtbH0BW4",
     "status": "open",
     "hospital_answer": {
      "state": "accepted_with_limits",
-     "asked_at": "2026-12-27T09:23:03.359820+00:00",
-     "answered_at": "2026-12-27T09:23:03.672730+00:00",
+     "asked_at": "2026-12-27T12:10:34.289446+00:00",
+     "answered_at": "2026-12-27T12:10:34.690656+00:00",
      "limits": "SIMULATED: ICU bed free in 30 minutes",
      "cannot_provide": [],
      "reminders": 0,
      "reminded_at": null
     },
-    "patient_code": "P-3W7TG",
+    "patient_code": "P-3CNF3",
     "simulated": true,
-    "created_at": "2026-12-27T09:22:57.940884+00:00",
-    "updated_at": "2026-12-27T09:23:03.843910+00:00",
+    "created_at": "2026-12-27T12:10:29.320602+00:00",
+    "updated_at": "2026-12-27T12:10:34.847782+00:00",
     "closed_at": null,
     "cancel_reason": null,
     "priority": "critical",
@@ -3832,7 +3821,7 @@
       "monitor",
       "blood_box"
      ],
-     "assigned_at": "2026-12-27T09:23:02.194602+00:00"
+     "assigned_at": "2026-12-27T12:10:33.155430+00:00"
     },
     "driver_step": "started",
     "next_step": "reached_patient",
@@ -3869,12 +3858,12 @@
      "missing": [
       "monitor"
      ],
-     "at": "2026-12-27T09:23:03.689930+00:00",
+     "at": "2026-12-27T12:10:34.701654+00:00",
      "blocks": false
     },
     "help": {
      "kind": "blocked",
-     "at": "2026-12-27T09:23:03.843910+00:00",
+     "at": "2026-12-27T12:10:34.847782+00:00",
      "seen_at": null
     },
     "confirmation": {
@@ -3959,7 +3948,7 @@
     "position": {
      "lat": 28.593,
      "lon": 77.23,
-     "at": "2026-12-27T09:23:03.832557+00:00",
+     "at": "2026-12-27T12:10:34.838217+00:00",
      "age_s": 0,
      "stale": false,
      "simulated": false
@@ -3970,8 +3959,8 @@
      "minutes_low": 7.5,
      "minutes_high": 13.0,
      "distance_m": 3249,
-     "arrive_at": "2026-12-27T09:32:43.438514+00:00",
-     "calculated_at": "2026-12-27T09:23:03.370822+00:00",
+     "arrive_at": "2026-12-27T12:20:14.366107+00:00",
+     "calculated_at": "2026-12-27T12:10:34.298415+00:00",
      "method": "road_map",
      "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
      "speed_sources": {
@@ -3979,7 +3968,7 @@
      },
      "live_bus_age_min": null,
      "bus_data_until": "2026-12-23T16:00:00+00:00",
-     "bus_data_age_h": 89.4,
+     "bus_data_age_h": 92.2,
      "to": "pickup"
     }
    }
@@ -3991,22 +3980,22 @@
    "request": null,
    "status": 200,
    "response": {
-    "id": "ExPsDlW3Oi0r",
+    "id": "yMLVZtbH0BW4",
     "status": "open",
     "hospital_answer": {
      "state": "accepted_with_limits",
-     "asked_at": "2026-12-27T09:23:03.359820+00:00",
-     "answered_at": "2026-12-27T09:23:03.672730+00:00",
+     "asked_at": "2026-12-27T12:10:34.289446+00:00",
+     "answered_at": "2026-12-27T12:10:34.690656+00:00",
      "reason": null,
      "limits": "SIMULATED: ICU bed free in 30 minutes",
      "cannot_provide": [],
      "reminders": 0,
      "reminded_at": null
     },
-    "patient_code": "P-3W7TG",
+    "patient_code": "P-3CNF3",
     "simulated": true,
-    "created_at": "2026-12-27T09:22:57.940884+00:00",
-    "updated_at": "2026-12-27T09:23:04.154566+00:00",
+    "created_at": "2026-12-27T12:10:29.320602+00:00",
+    "updated_at": "2026-12-27T12:10:35.158422+00:00",
     "closed_at": null,
     "cancel_reason": null,
     "priority": "critical",
@@ -4038,7 +4027,7 @@
        "lon": 77.209
       },
       "reason": "SIMULATED: cath lab is being repaired",
-      "at": "2026-12-27T09:23:02.643857+00:00"
+      "at": "2026-12-27T12:10:33.618192+00:00"
      }
     ],
     "ambulance": {
@@ -4052,7 +4041,7 @@
       "monitor",
       "blood_box"
      ],
-     "assigned_at": "2026-12-27T09:23:02.194602+00:00"
+     "assigned_at": "2026-12-27T12:10:33.155430+00:00"
     },
     "driver_step": "started",
     "next_action": null,
@@ -4065,13 +4054,13 @@
      "missing": [
       "monitor"
      ],
-     "at": "2026-12-27T09:23:03.689930+00:00",
+     "at": "2026-12-27T12:10:34.701654+00:00",
      "blocks": false
     },
     "help": {
      "kind": "blocked",
-     "at": "2026-12-27T09:23:03.843910+00:00",
-     "seen_at": "2026-12-27T09:23:04.154566+00:00"
+     "at": "2026-12-27T12:10:34.847782+00:00",
+     "seen_at": "2026-12-27T12:10:35.158422+00:00"
     },
     "confirmation": {
      "state": null,
@@ -4156,7 +4145,7 @@
     "position": {
      "lat": 28.593,
      "lon": 77.23,
-     "at": "2026-12-27T09:23:03.832557+00:00",
+     "at": "2026-12-27T12:10:34.838217+00:00",
      "age_s": 0,
      "stale": false,
      "simulated": false
@@ -4167,8 +4156,8 @@
      "minutes_low": 7.5,
      "minutes_high": 13.0,
      "distance_m": 3249,
-     "arrive_at": "2026-12-27T09:32:43.438514+00:00",
-     "calculated_at": "2026-12-27T09:23:03.370822+00:00",
+     "arrive_at": "2026-12-27T12:20:14.366107+00:00",
+     "calculated_at": "2026-12-27T12:10:34.298415+00:00",
      "method": "road_map",
      "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
      "speed_sources": {
@@ -4176,7 +4165,7 @@
      },
      "live_bus_age_min": null,
      "bus_data_until": "2026-12-23T16:00:00+00:00",
-     "bus_data_age_h": 89.4,
+     "bus_data_age_h": 92.2,
      "to": "pickup"
     }
    }
@@ -4190,11 +4179,11 @@
    },
    "status": 200,
    "response": {
-    "id": "ExPsDlW3Oi0r",
+    "id": "yMLVZtbH0BW4",
     "status": "open",
     "hospital_answer": {
      "state": "waiting",
-     "asked_at": "2026-12-27T09:23:03.359820+00:00",
+     "asked_at": "2026-12-27T12:10:34.289446+00:00",
      "answered_at": null,
      "reason": null,
      "limits": null,
@@ -4202,10 +4191,10 @@
      "reminders": 0,
      "reminded_at": null
     },
-    "patient_code": "P-3W7TG",
+    "patient_code": "P-3CNF3",
     "simulated": true,
-    "created_at": "2026-12-27T09:22:57.940884+00:00",
-    "updated_at": "2026-12-27T09:23:03.359820+00:00",
+    "created_at": "2026-12-27T12:10:29.320602+00:00",
+    "updated_at": "2026-12-27T12:10:34.289446+00:00",
     "closed_at": null,
     "cancel_reason": null,
     "priority": "critical",
@@ -4253,7 +4242,7 @@
        "lon": 77.209
       },
       "reason": "SIMULATED: cath lab is being repaired",
-      "at": "2026-12-27T09:23:02.643857+00:00"
+      "at": "2026-12-27T12:10:33.618192+00:00"
      }
     ],
     "ambulance": {
@@ -4267,7 +4256,7 @@
       "monitor",
       "blood_box"
      ],
-     "assigned_at": "2026-12-27T09:23:02.194602+00:00"
+     "assigned_at": "2026-12-27T12:10:33.155430+00:00"
     },
     "driver_step": "accepted",
     "next_action": null,
@@ -4360,8 +4349,8 @@
      "minutes_low": 7.5,
      "minutes_high": 13.0,
      "distance_m": 3249,
-     "arrive_at": "2026-12-27T09:32:43.438514+00:00",
-     "calculated_at": "2026-12-27T09:23:03.370822+00:00",
+     "arrive_at": "2026-12-27T12:20:14.366107+00:00",
+     "calculated_at": "2026-12-27T12:10:34.298415+00:00",
      "method": "road_map",
      "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
      "speed_sources": {
@@ -4369,7 +4358,7 @@
      },
      "live_bus_age_min": null,
      "bus_data_until": "2026-12-23T16:00:00+00:00",
-     "bus_data_age_h": 89.4,
+     "bus_data_age_h": 92.2,
      "to": "pickup"
     }
    }
@@ -4391,22 +4380,22 @@
    },
    "status": 200,
    "response": {
-    "id": "6-pbRpkawSSG",
+    "id": "egUUhDCp0bYA",
     "status": "waiting_for_confirmation",
     "hospital_answer": {
      "state": "accepted",
-     "asked_at": "2026-12-27T09:22:57.649370+00:00",
-     "answered_at": "2026-12-27T09:22:57.657806+00:00",
+     "asked_at": "2026-12-27T12:10:29.092025+00:00",
+     "answered_at": "2026-12-27T12:10:29.103544+00:00",
      "reason": null,
      "limits": null,
      "cannot_provide": [],
      "reminders": 0,
      "reminded_at": null
     },
-    "patient_code": "P-S4YWJ",
+    "patient_code": "P-WBYXW",
     "simulated": true,
-    "created_at": "2026-12-27T09:22:57.649370+00:00",
-    "updated_at": "2026-12-27T09:22:57.984758+00:00",
+    "created_at": "2026-12-27T12:10:29.092025+00:00",
+    "updated_at": "2026-12-27T12:10:29.492192+00:00",
     "closed_at": null,
     "cancel_reason": null,
     "priority": "urgent",
@@ -4452,7 +4441,7 @@
       "monitor",
       "blood_box"
      ],
-     "assigned_at": "2026-12-27T09:22:57.667233+00:00"
+     "assigned_at": "2026-12-27T12:10:29.115634+00:00"
     },
     "driver_step": "handover_done",
     "next_action": "confirm_received",
@@ -4460,11 +4449,11 @@
     "help": null,
     "confirmation": {
      "state": "not_arrived",
-     "driver_at": "2026-12-27T09:22:57.976736+00:00",
+     "driver_at": "2026-12-27T12:10:29.480263+00:00",
      "hospital_at": null,
      "reminders": 0,
      "reminded_at": null,
-     "not_arrived_at": "2026-12-27T09:22:57.984758+00:00",
+     "not_arrived_at": "2026-12-27T12:10:29.492192+00:00",
      "note": "SIMULATED: nobody at the gate"
     },
     "basic_for_advanced": null,
@@ -4523,11 +4512,11 @@
    },
    "status": 200,
    "response": {
-    "case_id": "ExPsDlW3Oi0r",
+    "case_id": "yMLVZtbH0BW4",
     "position": {
      "lat": 28.593,
      "lon": 77.23,
-     "at": "2026-12-27T09:23:03.832557+00:00",
+     "at": "2026-12-27T12:10:34.838217+00:00",
      "age_s": 0,
      "stale": false,
      "simulated": false
@@ -4538,8 +4527,8 @@
      "minutes_low": 7.5,
      "minutes_high": 13.0,
      "distance_m": 3249,
-     "arrive_at": "2026-12-27T09:32:43.438514+00:00",
-     "calculated_at": "2026-12-27T09:23:03.370822+00:00",
+     "arrive_at": "2026-12-27T12:20:14.366107+00:00",
+     "calculated_at": "2026-12-27T12:10:34.298415+00:00",
      "method": "road_map",
      "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
      "speed_sources": {
@@ -4547,7 +4536,7 @@
      },
      "live_bus_age_min": null,
      "bus_data_until": "2026-12-23T16:00:00+00:00",
-     "bus_data_age_h": 89.4,
+     "bus_data_age_h": 92.2,
      "to": "pickup"
     }
    }
@@ -4578,23 +4567,23 @@
    "request": null,
    "status": 200,
    "response": {
-    "id": "ExPsDlW3Oi0r",
+    "id": "yMLVZtbH0BW4",
     "status": "closed",
     "hospital_answer": {
      "state": "accepted_with_limits",
-     "asked_at": "2026-12-27T09:23:03.359820+00:00",
-     "answered_at": "2026-12-27T09:23:03.672730+00:00",
+     "asked_at": "2026-12-27T12:10:34.289446+00:00",
+     "answered_at": "2026-12-27T12:10:34.690656+00:00",
      "reason": null,
      "limits": "SIMULATED: ICU bed free in 30 minutes",
      "cannot_provide": [],
      "reminders": 0,
      "reminded_at": null
     },
-    "patient_code": "P-3W7TG",
+    "patient_code": "P-3CNF3",
     "simulated": true,
-    "created_at": "2026-12-27T09:22:57.940884+00:00",
-    "updated_at": "2026-12-27T09:23:42.168280+00:00",
-    "closed_at": "2026-12-27T09:23:42.168280+00:00",
+    "created_at": "2026-12-27T12:10:29.320602+00:00",
+    "updated_at": "2026-12-27T12:11:13.643381+00:00",
+    "closed_at": "2026-12-27T12:11:13.643381+00:00",
     "cancel_reason": null,
     "priority": "critical",
     "needs": [
@@ -4643,7 +4632,7 @@
       "monitor",
       "blood_box"
      ],
-     "assigned_at": "2026-12-27T09:23:02.194602+00:00"
+     "assigned_at": "2026-12-27T12:10:33.155430+00:00"
     },
     "driver_step": "handover_done",
     "next_action": null,
@@ -4656,18 +4645,18 @@
      "missing": [
       "monitor"
      ],
-     "at": "2026-12-27T09:23:03.689930+00:00",
+     "at": "2026-12-27T12:10:34.701654+00:00",
      "blocks": false
     },
     "help": {
      "kind": "blocked",
-     "at": "2026-12-27T09:23:03.843910+00:00",
-     "seen_at": "2026-12-27T09:23:04.154566+00:00"
+     "at": "2026-12-27T12:10:34.847782+00:00",
+     "seen_at": "2026-12-27T12:10:35.158422+00:00"
     },
     "confirmation": {
      "state": "confirmed",
-     "driver_at": "2026-12-27T09:23:42.128837+00:00",
-     "hospital_at": "2026-12-27T09:23:42.168280+00:00",
+     "driver_at": "2026-12-27T12:11:13.611806+00:00",
+     "hospital_at": "2026-12-27T12:11:13.643381+00:00",
      "reminders": 0,
      "reminded_at": null,
      "not_arrived_at": null,
@@ -4683,7 +4672,7 @@
       },
       "status": "ready",
       "who": "ICU nurse in charge",
-      "updated_at": "2026-12-27T09:23:05.971352+00:00"
+      "updated_at": "2026-12-27T12:10:39.162088+00:00"
      },
      {
       "id": "cath_lab",
@@ -4693,7 +4682,7 @@
       },
       "status": "ready",
       "who": "ICU nurse in charge",
-      "updated_at": "2026-12-27T09:23:05.982654+00:00"
+      "updated_at": "2026-12-27T12:10:39.172297+00:00"
      },
      {
       "id": "oxygen",
@@ -4703,7 +4692,7 @@
       },
       "status": "ready",
       "who": "ICU nurse in charge",
-      "updated_at": "2026-12-27T09:23:05.993429+00:00"
+      "updated_at": "2026-12-27T12:10:39.186140+00:00"
      },
      {
       "id": "entry_gate",
@@ -4713,7 +4702,7 @@
       },
       "status": "ready",
       "who": null,
-      "updated_at": "2026-12-27T09:23:06.004118+00:00"
+      "updated_at": "2026-12-27T12:10:39.196363+00:00"
      }
     ],
     "readiness": {
@@ -4735,21 +4724,21 @@
    },
    "status": 200,
    "response": {
-    "id": "ExPsDlW3Oi0r",
+    "id": "yMLVZtbH0BW4",
     "status": "open",
     "hospital_answer": {
      "state": "waiting",
-     "asked_at": "2026-12-27T09:22:57.940884+00:00",
+     "asked_at": "2026-12-27T12:10:29.320602+00:00",
      "answered_at": null,
      "limits": null,
      "cannot_provide": [],
      "reminders": 1,
-     "reminded_at": "2026-12-27T09:23:01.622158+00:00"
+     "reminded_at": "2026-12-27T12:10:32.759315+00:00"
     },
-    "patient_code": "P-3W7TG",
+    "patient_code": "P-3CNF3",
     "simulated": true,
-    "created_at": "2026-12-27T09:22:57.940884+00:00",
-    "updated_at": "2026-12-27T09:23:02.628759+00:00",
+    "created_at": "2026-12-27T12:10:29.320602+00:00",
+    "updated_at": "2026-12-27T12:10:33.601635+00:00",
     "closed_at": null,
     "cancel_reason": null,
     "priority": "critical",
@@ -4783,7 +4772,7 @@
       "monitor",
       "blood_box"
      ],
-     "assigned_at": "2026-12-27T09:23:02.194602+00:00"
+     "assigned_at": "2026-12-27T12:10:33.155430+00:00"
     },
     "driver_step": "accepted",
     "next_step": "started",
@@ -4899,8 +4888,8 @@
      "minutes_low": 7.5,
      "minutes_high": 13.0,
      "distance_m": 3249,
-     "arrive_at": "2026-12-27T09:32:42.268730+00:00",
-     "calculated_at": "2026-12-27T09:23:02.201038+00:00",
+     "arrive_at": "2026-12-27T12:20:13.232186+00:00",
+     "calculated_at": "2026-12-27T12:10:33.164494+00:00",
      "method": "road_map",
      "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
      "speed_sources": {
@@ -4908,7 +4897,7 @@
      },
      "live_bus_age_min": null,
      "bus_data_until": "2026-12-23T16:00:00+00:00",
-     "bus_data_age_h": 89.4,
+     "bus_data_age_h": 92.2,
      "to": "pickup"
     },
     "repeated": false
@@ -4933,14 +4922,14 @@
    "user": "dispatcher",
    "request": {
     "action": "start",
-    "speed": 30,
+    "speed": 6,
     "auto_steps": false
    },
    "status": 200,
    "response": {
-    "case_id": "ExPsDlW3Oi0r",
+    "case_id": "yMLVZtbH0BW4",
     "running": true,
-    "speed": 30.0,
+    "speed": 6.0,
     "auto_steps": false,
     "simulated": true
    }
@@ -4983,8 +4972,8 @@
        "minutes_low": 14.2,
        "minutes_high": 24.9,
        "distance_m": 6094,
-       "arrive_at": "2026-12-27T09:41:12.386690+00:00",
-       "calculated_at": "2026-12-27T09:22:57.527708+00:00",
+       "arrive_at": "2026-12-27T12:28:43.712445+00:00",
+       "calculated_at": "2026-12-27T12:10:28.853463+00:00",
        "method": "road_map",
        "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
        "speed_sources": {
@@ -4992,7 +4981,7 @@
        },
        "live_bus_age_min": null,
        "bus_data_until": "2026-12-23T16:00:00+00:00",
-       "bus_data_age_h": 89.4
+       "bus_data_age_h": 92.2
       }
      },
      {
@@ -5020,8 +5009,8 @@
        "minutes_low": 20.3,
        "minutes_high": 37.9,
        "distance_m": 8483,
-       "arrive_at": "2026-12-27T09:50:13.624845+00:00",
-       "calculated_at": "2026-12-27T09:22:56.664074+00:00",
+       "arrive_at": "2026-12-27T12:37:44.866632+00:00",
+       "calculated_at": "2026-12-27T12:10:27.905861+00:00",
        "method": "road_map",
        "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
        "speed_sources": {
@@ -5029,7 +5018,7 @@
        },
        "live_bus_age_min": null,
        "bus_data_until": "2026-12-23T16:00:00+00:00",
-       "bus_data_age_h": 89.4
+       "bus_data_age_h": 92.2
       }
      },
      {
@@ -5063,8 +5052,8 @@
        "minutes_low": 19.8,
        "minutes_high": 33.6,
        "distance_m": 8569,
-       "arrive_at": "2026-12-27T09:47:26.877527+00:00",
-       "calculated_at": "2026-12-27T09:22:57.632957+00:00",
+       "arrive_at": "2026-12-27T12:34:58.195748+00:00",
+       "calculated_at": "2026-12-27T12:10:28.951178+00:00",
        "method": "road_map",
        "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
        "speed_sources": {
@@ -5072,7 +5061,7 @@
        },
        "live_bus_age_min": null,
        "bus_data_until": "2026-12-23T16:00:00+00:00",
-       "bus_data_age_h": 89.4
+       "bus_data_age_h": 92.2
       }
      },
      {
@@ -5110,8 +5099,8 @@
        "minutes_low": 23.0,
        "minutes_high": 42.1,
        "distance_m": 9826,
-       "arrive_at": "2026-12-27T09:53:55.264930+00:00",
-       "calculated_at": "2026-12-27T09:22:57.749433+00:00",
+       "arrive_at": "2026-12-27T12:41:26.593508+00:00",
+       "calculated_at": "2026-12-27T12:10:29.078011+00:00",
        "method": "road_map",
        "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
        "speed_sources": {
@@ -5119,7 +5108,7 @@
        },
        "live_bus_age_min": null,
        "bus_data_until": "2026-12-23T16:00:00+00:00",
-       "bus_data_age_h": 89.4
+       "bus_data_age_h": 92.2
       }
      }
     ],

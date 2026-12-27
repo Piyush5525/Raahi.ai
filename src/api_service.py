@@ -26,7 +26,8 @@ ROLES = ("driver", "operator", "authority", "sending_hospital", "receiving_hospi
 DECIDERS = ("operator", "authority")
 ACTIONS = ("request_evidence", "open", "partial", "closed", "close", "uncertain", "reopen")
 SESSION_S = 12 * 3600
-LOGIN_TRIES, LOGIN_WINDOW_S = 5, 60
+LOGIN_TRIES, LOGIN_WINDOW_S = 5, 60  # wrong passwords for one user name
+ADDRESS_TRIES = 20  # ... and from one device in the same time, whatever names it tries
 REPORTS_PER_MINUTE = 10
 READS_PER_MINUTE = 10
 NO_HELPER = "the AI helper is not available; fill the form yourself"
@@ -90,6 +91,7 @@ class Service:
         self.desk = Desk()
         self.decisions = []  # operator decisions: action, report_id, at, actor
         self.trips = {}
+        self.wrong_from = {}  # device address -> times of its wrong passwords
         self.failures, self.report_times, self.trip_times = {}, {}, {}
         # starts from the clock, so that after a restart a screen does not take new states for old ones
         self.revision, self.synced_at, self.road = int(clock().timestamp() * 1000), None, None
@@ -190,9 +192,12 @@ class Service:
         salt = secrets.token_bytes(16)
         self.store.save_user(username, role, salt, scrypt(password, salt))
 
-    def login(self, username, password):
+    def login(self, username, password, address=None):
         now = self.clock().timestamp()
         with self.lock:
+            self.wrong_from = {a: kept for a, times in self.wrong_from.items() if (kept := [t for t in times if now - t < LOGIN_WINDOW_S])}
+            if address and len(self.wrong_from.get(address, ())) >= ADDRESS_TRIES:
+                raise Refused(429, "too many failed tries from this device; wait a minute")
             self.failures = {name: times for name, times in self.failures.items() if now - times[-1] < LOGIN_WINDOW_S}
             recent = [t for t in self.failures.get(username, []) if now - t < LOGIN_WINDOW_S]
             if len(recent) >= LOGIN_TRIES:
@@ -202,6 +207,8 @@ class Service:
             digest = scrypt(password, salt)
             if not user or not hmac.compare_digest(digest, user["hash"]):
                 self.failures[username] = [*recent, now]
+                if address:
+                    self.wrong_from.setdefault(address, []).append(now)
                 raise Refused(401, "wrong name or password")
             token = secrets.token_urlsafe(32)
             self.store.save_token(hashlib.sha256(token.encode()).hexdigest(), username, now + SESSION_S)

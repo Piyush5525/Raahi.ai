@@ -24,8 +24,8 @@
     "minutes_low": 7.5,
     "minutes_high": 13.0,
     "distance_m": 3249,
-    "arrive_at": "2026-12-27T09:32:41.950623+00:00",
-    "calculated_at": "2026-12-27T09:23:01.882931+00:00",
+    "arrive_at": "2026-12-27T12:20:12.927593+00:00",
+    "calculated_at": "2026-12-27T12:10:32.859901+00:00",
     "method": "road_map",
     "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
     "speed_sources": {
@@ -33,7 +33,7 @@
     },
     "live_bus_age_min": null,
     "bus_data_until": "2026-12-23T16:00:00+00:00",
-    "bus_data_age_h": 89.4
+    "bus_data_age_h": 92.2
    }
   },
   {
@@ -58,8 +58,8 @@
     "minutes_low": 16.0,
     "minutes_high": 31.2,
     "distance_m": 6598,
-    "arrive_at": "2026-12-27T09:44:29.315622+00:00",
-    "calculated_at": "2026-12-27T09:23:02.063141+00:00",
+    "arrive_at": "2026-12-27T12:32:00.287855+00:00",
+    "calculated_at": "2026-12-27T12:10:33.035374+00:00",
     "method": "road_map",
     "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
     "speed_sources": {
@@ -67,7 +67,7 @@
     },
     "live_bus_age_min": null,
     "bus_data_until": "2026-12-23T16:00:00+00:00",
-    "bus_data_age_h": 89.4
+    "bus_data_age_h": 92.2
    }
   },
   {
@@ -96,8 +96,8 @@
     "minutes_low": 2.9,
     "minutes_high": 7.4,
     "distance_m": 1140,
-    "arrive_at": "2026-12-27T09:27:59.125819+00:00",
-    "calculated_at": "2026-12-27T09:23:01.975296+00:00",
+    "arrive_at": "2026-12-27T12:15:30.101129+00:00",
+    "calculated_at": "2026-12-27T12:10:32.950606+00:00",
     "method": "road_map",
     "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
     "speed_sources": {
@@ -105,7 +105,7 @@
     },
     "live_bus_age_min": null,
     "bus_data_until": "2026-12-23T16:00:00+00:00",
-    "bus_data_age_h": 89.4
+    "bus_data_age_h": 92.2
    }
   },
   {
@@ -134,8 +134,8 @@
     "minutes_low": 15.1,
     "minutes_high": 40.1,
     "distance_m": 8027,
-    "arrive_at": "2026-12-27T09:47:07.108810+00:00",
-    "calculated_at": "2026-12-27T09:23:02.187711+00:00",
+    "arrive_at": "2026-12-27T12:34:38.066455+00:00",
+    "calculated_at": "2026-12-27T12:10:33.145356+00:00",
     "method": "straight_line",
     "how": "Outside our road map: straight line times 1.4 at an assumed 20 km/h. Very rough.",
     "speed_sources": {

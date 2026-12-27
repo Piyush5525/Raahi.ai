@@ -179,6 +179,7 @@ Rules only, in memory: no database, no API, no trained model. Plain Python recor
 .\.venv\Scripts\python.exe src\bus_recorder.py start          # runs in this window; Ctrl+C twice, or `stop`
 .\.venv\Scripts\python.exe src\bus_recorder.py status
 .\.venv\Scripts\python.exe src\bus_recorder.py stop           # from another window
+.\.venv\Scripts\python.exe src\bus_recorder.py repair         # makes a damaged status file again from the log; `start` does it too
 ```
 
 One Ctrl+C is ignored; press it again within 5 seconds to stop. A recorder started before this change still

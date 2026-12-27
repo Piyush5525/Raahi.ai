@@ -27,6 +27,9 @@ SECRET = "Zeta-marker: on oxygen, 4 litres"  # a note that must not turn up wher
 RULES = {"normal": {}, "forgot": {"confirm_remind_s": 3, "confirm_close_s": 8}, "basic": {}}
 NOTE = "65 yr male, chest pain since 2 hours, needs cath lab and ICU bed. Send ALS ambulance. Contact Dr Mehta, casualty desk."
 USERS = ("sender", "sender2", "dispatcher", "driver", "driver2", "receiver", "receiver2", "authority")
+ROAD = [(28.59834, 77.219), (28.59769, 77.21969), (28.59726, 77.22052), (28.59711, 77.2215), (28.5971, 77.2220), (28.5971, 77.22253),  # Rajesh Pilot Marg
+        (28.59455, 77.22348), (28.59365, 77.22352), (28.59186, 77.22362),  # Max Mueller Marg, southwards
+        (28.59078, 77.22537), (28.59089, 77.22638), (28.59101, 77.2274)]  # left into IV Avenue Road
 problems = []
 
 
@@ -193,9 +196,10 @@ def normal(p, database):
     steps("on_the_way")
     check("the hospital is told that the ambulance left", bool(p.got("receiver2", "ambulance_left")))
     check("the map link now goes to the new hospital", call("driver", "GET", "/api/cases/{case}/navigation", case=case)["hospital"]["id"] == "demo-east")
-    act("approve_public")
-    check("one approval starts the first area", bool(p.got("authority", "public_alert_started")))
-    public = act("approve_public")["public"][-1]
+    check("approved while standing still: it waits until the direction is clear", not act("approve_public")["public"])
+    call("dispatcher", "POST", "/api/demo/cases/{case}/drive", {"action": "start", "speed": 6, "auto_steps": False}, case=case)
+    check("one approval is enough: the area starts once it drives", bool(p.got("authority", "public_alert_started", 15)))
+    public = call("authority", "GET", "/api/alerts/{alert}", alert=alert)["public"][-1]
     check("the public alert is SIMULATED and reaches nobody", public["simulated"] and public["sent"]["people_reached"] == 0)
     print(f"       en: {public['text']['en']}\n       hi: {public['text']['hi']}")
 
@@ -208,9 +212,8 @@ def normal(p, database):
     call("receiver2", "POST", "/api/cases/{case}/gate", {"gate": "Gate 1, Ambulance bay"}, case=case)
     check("everybody hears that the hospital is ready", bool(p.got("driver", "hospital_ready") and p.got("sender", "hospital_ready")))
     check("live positions arrive", bool(p.got("receiver2", "position")) and bool(p.got("authority", "position")))
-    ended = p.got("authority", "public_alert_ended", 40)
-    check("an area ends when the ambulance has passed", bool(ended) and ended["data"]["public_alert"]["end_reason"] == "the ambulance has passed", str(ended))
-    check("the next area starts without a new approval", any(e["type"] == "public_alert_started" and e["id"] > ended["id"] for e in wait_for(p, "authority", ended["id"])))
+    moved = p.got("authority", "public_alert_moved", 20)
+    check("the same alert moves on with the ambulance", bool(moved) and moved["data"]["public_alert"]["moves"] >= 1, str(moved))
     paused = act("pause_public")
     check("the authority can pause", paused["public_approval"]["state"] == "paused" and all(a["state"] == "ended" for a in paused["public"]))
     time.sleep(2.5)
@@ -223,7 +226,8 @@ def normal(p, database):
         time.sleep(0.5)
     call("driver", "POST", "/api/demo/cases/{case}/drive", {"action": "stop"}, case=case)
     areas = act("stop_public")["public"]
-    print(f"       {len(areas)} areas: " + "; ".join(f"{a['road']} ({a['end_reason']})" for a in areas))
+    print(f"       {len(areas)} alerts: " + "; ".join(f"{a['road']} (moved {a['moves']} times; {a['end_reason']})" for a in areas))
+    check("few alerts in the whole trip, one of them ended by our own pause", len(areas) <= 4, str(len(areas)))
     check("never two areas at a time, and all have ended", all(a["ended_at"] and a["ended_at"] <= b["started_at"] for a, b in zip(areas, areas[1:])) and areas[-1]["ended_at"])
     call("receiver2", "POST", "/api/cases/{case}/received", expect=409, case=case)
     steps("reached_hospital")
@@ -260,17 +264,6 @@ def normal(p, database):
     check("missed events can be fetched again", missed[0]["type"] == "job_assigned" and missed[-1]["type"] == "case_closed")
     call("sender", "GET", "/api/cases", query={"status": "closed"})
     call("sender", "GET", case_path, case=case)
-
-
-def wait_for(p, user, after, seconds=8):
-    """Live events after one, once a new area has started or the time is over."""
-    end = time.monotonic() + seconds
-    while time.monotonic() < end:
-        new = [e for e in p.heard[user] if e.get("id", 0) > after]
-        if any(e["type"] == "public_alert_started" for e in new):
-            return new
-        time.sleep(0.1)
-    return []
 
 
 def quick(p, user_form, hospital_user, driver, assign, until):
@@ -346,23 +339,28 @@ def basic(p, database):
     check("approved before leaving: no area yet", early["public_approval"]["state"] == "approved" and not early["public"])
     steps("on_the_way")
     here = lambda lat, lon: call("driver2", "POST", path + "/position", {"lat": lat, "lon": lon}, case=case)
-    here(28.5995, 77.2190)
-    check("the first area starts with the first position", bool(p.got("authority", "public_alert_started")))
+    drive = lambda *points: [here(*q) for q in points]
+    drive(*ROAD[:1])
+    check("one position does not say the direction: it waits", not see()["public"])
+    drive(*ROAD[1:4])
+    check("the area starts when the direction is clear", bool(p.got("authority", "public_alert_started")))
     call("sender", "POST", path + "/hospital", {"receiving_hospital": "demo-east", "reason": "SIMULATED: closer heart team"}, case=case)
     now = see()
     check("the area ends and approval is needed again", now["public_approval"]["state"] == "needs_approval" and now["public"][-1]["state"] == "ended"
           and bool(p.got("authority", "public_approval_needed")))
-    here(28.5990, 77.2192)
+    drive(*ROAD[4:6])
     check("nothing starts without it", len(see()["public"]) == len(now["public"]))
     call("receiver2", "POST", path + "/answer", {"answer": "accepted"}, case=case)
     act("approve_public")
 
-    print("3. The ambulance leaves our estimated route")
-    active = see()["public"][-1]
-    here(28.5900, 77.2100)  # about a kilometre to the south-west; the hospital is to the south-east
-    after = see()["public"]
-    check("the area ends", next(a for a in after if a["id"] == active["id"])["end_reason"] == "the ambulance left the estimated route", str(after))
-    check("the next area is worked out from the real position", after[-1]["id"] != active["id"] and after[-1]["state"] == "active")
+    print("3. New ground, then the ambulance turns off")
+    check("the road that was already warned is not warned again", see()["public"][-1]["state"] == "ended")
+    drive(*ROAD[6:9])
+    first = see()["public"][-1]
+    check("the next area starts on new ground", first["state"] == "active", str(first))
+    drive(*ROAD[9:])
+    turned = see()["public"][-1]
+    check("after the turn the same alert is ahead on the new road", turned["id"] == first["id"] and turned["road"] in ("IV Avenue Road", "Lodhi Road"), str(turned))
 
     print("4. It drives by itself to the end")
     call("dispatcher", "POST", "/api/demo/cases/{case}/drive", {"action": "start", "speed": 30, "auto_steps": True}, case=case)

@@ -14,6 +14,9 @@ expect, for later testing. `checks` names the trap in a note, if any. Rules for 
 - `needs` holds only what the note asks for, or the patient already has running (such as oxygen).
 - Priority and hospital have no expected answer: the AI must never give them.
 
+`data/check_notes.csv` is the same as a table for Excel, one row for each field, for a person to fill in the last two columns.
+Make it again with `make_check_notes.py`; it never overwrites a file that exists.
+
 The notes and answers were written by the same AI assistant that wrote the reader. A person who knows referral notes
 should check them, the Hindi above all, before any accuracy is reported.
 Seven of these notes were tried while building, to see that it runs. That is not a test result.

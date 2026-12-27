@@ -1,6 +1,7 @@
 """The backend on the real pilot map, on 127.0.0.1 only.
 
-    python src/api_run.py            # http://127.0.0.1:8000
+    python src/api_run.py                # http://127.0.0.1:8000
+    python src/api_run.py --same-wifi    # also for phones in the same Wi-Fi (same_wifi.py); off unless asked for
 
 Demo accounts (see ACCOUNTS) get random passwords, written once to .env and never
 printed. Needs the map (roads.py, route_map.py fetch) and System 4 results (system4.py update).
@@ -21,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 
 import bus_recorder
 import live_bus
+import same_wifi
 import workflow_api
 from shapely.geometry import LineString, MultiLineString, mapping
 from shapely.ops import linemerge
@@ -217,7 +219,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--db", default=str(DB))
+    parser.add_argument("--same-wifi", action="store_true", help="also answer phones in the same Wi-Fi. Only in a network you trust")
+    parser.add_argument("--wifi-address", help="this computer's address in the Wi-Fi, if the wrong one is found")
     args = parser.parse_args()
+    hosts = ["127.0.0.1"] + ([same_wifi.address(args.wifi_address)] if args.same_wifi else [])
+    sockets = same_wifi.listen(hosts, args.port)
 
     app, _ = build(Path(args.db))
     base = f"http://127.0.0.1:{args.port}"
@@ -229,7 +235,15 @@ def main():
           f"Passwords are in .env (RAAHI_DEMO_PASSWORD_...). Stop with Ctrl+C.", flush=True)
     recorder = bus_recorder.status().splitlines()
     print("Bus recorder: " + " ".join(line for line in recorder[:2] if not line.startswith("last good")), flush=True)
-    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning", ws_max_size=16_384)
+    if args.same_wifi:
+        allowed = frontend_origins()
+        app = same_wifi.OnlyOrigins(app, [*allowed, *(f"http://{h}:{args.port}" for h in (*hosts, "localhost"))])
+        print(f"SAME WI-FI MODE IS ON: http://{hosts[1]}:{args.port}/api/  Only in a network you trust: this is not encrypted.\n"
+              f"  screens on a phone need their address in RAAHI_FRONTEND_ORIGINS, for example http://{hosts[1]}:5173"
+              + ("" if any(hosts[1] in o for o in allowed) else "  <- NOT THERE YET, so they will be refused") +
+              "\n  Turn it off: Ctrl+C, then start without --same-wifi.", flush=True)
+    # proxy_headers off: a caller could write any address there and get round the limit on wrong passwords
+    uvicorn.Server(uvicorn.Config(app, log_level="warning", ws_max_size=16_384, proxy_headers=False)).run(sockets=sockets)
 
 
 if __name__ == "__main__":

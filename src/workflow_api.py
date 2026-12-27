@@ -5,7 +5,7 @@ After a change here run:  python scripts/make_handoff.py  (and note it in docs/f
 import asyncio
 from typing import Annotated, Any, Literal
 
-from fastapi import Depends, Query, WebSocket, WebSocketDisconnect
+from fastapi import Depends, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -495,6 +495,8 @@ class PublicAlert(Out):
     text: Text
     approved_by: str
     started_at: str
+    moved_at: str | None = Field(None, description="when the area last moved on")
+    moves: int = Field(0, description="how often this alert has moved on with the ambulance")
     ended_at: str | None
     end_reason: str | None
     sent: Sent
@@ -518,7 +520,7 @@ class AlertOut(Out):
     clearing_at: str | None
     ended_at: str | None
     public_approval: PublicApproval
-    public: list[PublicAlert] = Field(description="one for each area, the newest last; at most one is active")
+    public: list[PublicAlert] = Field(description="the newest last; at most one is active, and its area moves with the ambulance")
     simulated: bool
     position: PositionInfo | None
     eta: Estimate | None
@@ -576,8 +578,8 @@ def add(app, flow, user):
         return getattr(app, method)("/api" + where, response_model=reply, response_model_exclude_unset=True, **more)
 
     @path("post", "/login", LoginOut)
-    def login(body: LoginIn):
-        return service.login(body.username, body.password)
+    def login(body: LoginIn, request: Request):
+        return service.login(body.username, body.password, request.client and request.client.host)
 
     @path("get", "/me", MeOut)
     def me(who=anyone):

@@ -3,6 +3,7 @@
     python src/bus_recorder.py start [--minutes 10]   # Ctrl+C twice, or `stop` from another window, ends it
     python src/bus_recorder.py stop
     python src/bus_recorder.py status
+    python src/bus_recorder.py repair                 # makes a damaged status file again from recorder.log
     python src/bus_recorder.py test-request           # ONE request; prints counts and fields, saves nothing
 
 Data: Delhi Transport Stack (https://delhi.transportstack.in). The key is DELHI_GTFS_RT_KEY in .env and is
@@ -113,14 +114,77 @@ def utc(seconds):
     return None if seconds is None else datetime.fromtimestamp(int(seconds), timezone.utc)
 
 
+def to_disk(temporary, path, tries=5):
+    """Puts a finished file in the place of the old one. First its contents are really written to the disk: without that,
+    a power cut can leave the new name with empty contents, which is what happened on 24 December 2026."""
+    with open(temporary, "rb+") as f:
+        os.fsync(f.fileno())
+    for left in range(tries - 1, -1, -1):
+        try:
+            return temporary.replace(path)
+        except PermissionError:  # Windows: another program is reading the old file at this moment
+            if not left:
+                raise
+            time.sleep(0.05)
+
+
 def write_json(path, data):
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(data), encoding="utf-8")
-    temporary.replace(path)
+    to_disk(temporary, path)
+
+
+def from_log(folder):
+    """The status as recorder.log tells it, for when the status file is lost. {} if the log says nothing. Counts are of
+    the last start, as in the status file; what the log does not hold (repeats, outside) is 0."""
+    try:
+        lines = (Path(folder) / "recorder.log").read_bytes().splitlines()
+    except OSError:
+        return {}
+    out = {}
+    for line in lines:
+        try:
+            entry = json.loads(line)
+            at, what = datetime.fromisoformat(entry["time"]).timestamp(), entry["what"]
+        except (ValueError, KeyError, TypeError):  # half a line after a power cut
+            continue
+        if what == "start":
+            out = {"last_ok": out.get("last_ok"), "stopped_because": "",
+                   **dict.fromkeys(("requests", "good", "errors", "rows", "repeats", "outside", "gaps", "ids_blanked"), 0)}
+        if not out:
+            continue
+        out["heartbeat"] = at
+        if what == "poll":
+            out.update(last_ok=at, requests=out["requests"] + 1, good=out["good"] + 1, rows=out["rows"] + entry.get("saved", 0),
+                       hour=utc(at).strftime("%Y%m%dT%HZ"))
+        elif what == "error":
+            out.update(requests=out["requests"] + 1, errors=out["errors"] + 1)
+        elif what == "gap":
+            out["gaps"] += 1
+        elif what == "stop":
+            out["stopped_because"] = entry.get("reason", "")
+    if out:
+        out.update(running=False, pid=None, hour=out.get("hour"), from_log=True,
+                   stopped_because=out["stopped_because"] or "it was cut off (a power cut or a crash)")
+    return out
+
+
+def repair(folder=LIVE):
+    """Makes a damaged status file again from the log. The damaged one is kept beside it. No recorded data is touched."""
+    path = Path(folder) / "status.json"
+    if not path.exists() or read_state(path):
+        return "the status file is fine: nothing to repair" if path.exists() else "there is no status file to repair"
+    found = from_log(folder)
+    if not found:
+        return "the status file is damaged and the log does not help; the next start writes a new one"
+    kept = path.with_name(f"status.damaged-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.json")
+    shutil.copy2(path, kept)
+    write_json(path, found)
+    return f"the status file was made again from recorder.log; the damaged one is kept as {kept.name}"
 
 
 def read_state(path):
-    """The last status written; {} if there is none or it cannot be read (a power cut can leave it blank)."""
+    """The last status written; {} if there is none or it cannot be read."""
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -139,7 +203,7 @@ class Recorder:
         self.last_seen = {}  # bus -> what identifies its last saved position
         self.hour, self.rows = None, []
         self.recent = []  # the rows of the last ROLLING_S seconds
-        previous = read_state(self.state_path)
+        previous = read_state(self.state_path) or from_log(self.folder)
         self.last_ok = previous.get("last_ok")
         self.stats = {"requests": 0, "good": 0, "errors": 0, "rows": 0, "repeats": 0, "outside": 0, "gaps": 0, "ids_blanked": 0}
         for path in sorted(self.folder.glob("buses_*.parquet"))[-2:]:  # so a restart does not save repeats
@@ -192,7 +256,7 @@ class Recorder:
         self.rows += rows
         temporary = path.with_suffix(".tmp")
         pq.write_table(pa.Table.from_pylist(self.rows, schema=SCHEMA), temporary, compression="zstd")
-        temporary.replace(path)
+        to_disk(temporary, path)
 
     def roll(self, rows, fetched):
         """A small file of the newest rows, so that the app need not touch the hourly files. A failure here
@@ -223,6 +287,13 @@ class Recorder:
         return feed_time, positions
 
     def write_state(self, running, reason=""):
+        """The status is for people and for the app to look at: if it cannot be written just now, recording goes on."""
+        try:
+            self._write_state(running, reason)
+        except OSError as error:
+            self.log("status not written", error=type(error).__name__)
+
+    def _write_state(self, running, reason):
         write_json(self.state_path, {"running": running, "stopped_because": reason, "heartbeat": self.now(),
                                      "pid": os.getpid(), "last_ok": self.last_ok, "hour": self.hour, **self.stats})
 
@@ -309,11 +380,14 @@ def status(folder=LIVE, now=None):
 
 def main(argv=None, env=ENV, folder=LIVE):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["start", "stop", "status", "test-request"])
+    parser.add_argument("command", choices=["start", "stop", "status", "repair", "test-request"])
     parser.add_argument("--minutes", type=float)
     args = parser.parse_args(argv)
     if args.command == "status":
         print(status(folder))
+        return 0
+    if args.command == "repair":
+        print(repair(folder))
         return 0
     if args.command == "stop":
         Path(folder).mkdir(parents=True, exist_ok=True)
@@ -338,6 +412,8 @@ def main(argv=None, env=ENV, folder=LIVE):
     if status(folder).startswith("RUNNING"):
         print("a recorder is already running here")
         return 1
+    if (Path(folder) / "status.json").exists() and not read_state(Path(folder) / "status.json"):
+        print(repair(folder))
     print(f"recording to {folder}; stop with Ctrl+C or `python src/bus_recorder.py stop`")
     reason = recorder.run(None if args.minutes is None else args.minutes * 60)
     print(f"ended: {reason}\n{status(folder)}")
