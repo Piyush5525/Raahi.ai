@@ -93,6 +93,7 @@ class Workflow:
         self.seen = None  # (version of the data, when, every running case and emergency) for `moving`
         self.jumps = {}  # case id -> a position that was too far away to believe, until a second one agrees
         self.help_at = {}
+        self.notes = None  # the AI note reader, given by who builds the app
         if store.empty():
             store.load_demo(demo)
 
@@ -1061,6 +1062,8 @@ class Workflow:
                 self._alone(self._confirming, case, now)
             for alert in self.store.alerts(open_only=True):
                 self._alone(self._outlived, alert, now)
+        if self.notes:
+            self.notes.forget()
         for case_id in list(self.sims):
             self._alone(self._drive, case_id)
 

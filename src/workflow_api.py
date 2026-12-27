@@ -22,6 +22,7 @@ Role = Literal["sending_hospital", "ambulance_service", "driver", "receiving_hos
 Step = Literal["accepted", "started", "reached_patient", "patient_on_board", "on_the_way", "reached_hospital", "handover_done"]
 CheckState = Literal["not_started", "arranging", "ready"]
 CaseStatus = Literal["open", "waiting_for_confirmation", "closed", "closed_unconfirmed", "cancelled"]
+AiFieldName = Literal["reason", "needs", "other_need", "ambulance_type", "age_group", "contact_person", "note"]
 TYPED = PRIVACY["en"]  # said with every field a person types freely in
 Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
@@ -42,6 +43,10 @@ class NoteIn(In):
     text: str = Field(max_length=2000, description=TYPED)
 
 
+class ReadingIn(NoteIn):
+    typed: list[AiFieldName] = Field([], max_length=20, description="fields that a person has already touched, also if they emptied them")
+
+
 class ShortlistIn(In):
     needs: list[Need] = Field(max_length=8)
     case_id: str | None = Field(None, description="leaves out hospitals that declined this case")
@@ -57,7 +62,7 @@ class ReferralIn(In):
     receiving_hospital: str = Field(max_length=64)
     contact_person: Short = Field(description="hospital staff or desk. " + TYPED)
     note: str | None = Field(None, max_length=600, description=TYPED)
-    ai_filled: list[Literal["reason", "needs", "other_need", "ambulance_type", "age_group", "contact_person", "note"]] = []
+    ai_filled: list[AiFieldName] = []
     staff_confirmed: bool = Field(description="true once a member of staff has checked the form")
     request_id: str | None = Field(None, min_length=8, max_length=64, description="made by the screen; the same one never makes two cases")
 
@@ -208,6 +213,19 @@ class NoteOut(Out):
     ai: Literal["ready", "loading", "off"]
     message: str
     fields: dict[str, AiField] | None
+    staff_must_choose: list[str]
+    staff_must_confirm: bool
+    model: str | None
+
+
+class NoteReading(Out):
+    id: str | None = Field(description="ask with this; null when the AI is not there")
+    ai: Literal["reading", "ready", "loading", "off"]
+    message: str
+    seconds: float = Field(description="since the reading began")
+    limit_s: int
+    fields: dict[str, AiField] | None = Field(description="only fields that no person has touched")
+    not_filled: dict[str, AiField] = Field(description="what the AI found for fields that a person has touched. Show it beside them, never fill it in")
     staff_must_choose: list[str]
     staff_must_confirm: bool
     model: str | None
@@ -616,6 +634,14 @@ def add(app, flow, user):
     @path("post", "/referrals/from-note", NoteOut)
     def from_note(body: NoteIn, who=sender):
         return flow.notes.read(who[0], body.text)
+
+    @path("post", "/referrals/note-readings", NoteReading)
+    def start_reading(body: ReadingIn, who=sender):
+        return flow.notes.start(who[0], body.text, body.typed)
+
+    @path("get", "/referrals/note-readings/{reading_id}", NoteReading)
+    def look_at_reading(reading_id: str, typed: list[AiFieldName] = Query([], max_length=20), who=sender):
+        return flow.notes.look(who[0], reading_id, typed)
 
     @path("post", "/hospitals/shortlist", ShortlistOut)
     def shortlist(body: ShortlistIn, who=sender):

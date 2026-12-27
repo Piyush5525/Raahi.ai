@@ -5,8 +5,11 @@ checked against the note, so a need, a reason or an ambulance type that the note
 The age group is worked out by rule from the age that is written. The note itself is not stored.
 """
 import re
+import secrets
+import threading
 
 from api_service import Refused
+from report_reader import MAX_SECONDS
 from road_match import normal
 from workflow import private
 
@@ -57,10 +60,16 @@ EXAMPLES = [
       "note": UNKNOWN}),
 ]
 
+# Blood and what is made from it, in English, Hindi and Hinglish spellings. A test, a report or the pressure is not a need for blood.
+PRODUCT = (r"(?:\bpl[aei]{1,2}te?l[aei]{1,2}t\w*+|\bpla[sz]ma\b|\bf\W?f\W?p\b|\bp\W?r\W?b\W?c(?:'?s)?\b|\bpack(?:ed)?\s+(?:red\s+)?(?:blood\s+)?(?:cells?|rbcs?)\b|"
+           r"प्लेट[िे]?ल[ेै]ट[\w\u0900-\u0963]*+|प्ला(?:ज|\u095b|स)\u093c?्?मा|एफ\W?एफ\W?पी|पी\W?आर\W?बी\W?सी|पैक(?:्ड|्ट|ड|ेड)?\s+(?:रेड\s+)?(?:ब्लड\s+)?(?:सेल|आरबीसी))")
+BLOOD = r"(?:\bblood\b|\bkhoon\b|(?:ख|\u0959)\u093c?ून|ब्लड|रक्त(?!चाप))"
+NOT_BLOOD = (r"(?!(?:\s+|-)(?:(?:ki|ka|ke|की|का|के)\s+)?(?:pressure|sugar|glucose|tests?\b|report|sample|investigation|culture|count|jaa?n?ch|"
+             r"प्रेशर|शुगर|शर्करा|ग्लूकोज|टेस्ट|रिपोर्ट|सैंपल|सैम्पल|काउंट|जाँच|जांच|परीक्षण))")
 # words that must be in the note before a need is believed
 SAYS = {
     "icu_bed": r"\bicu\b|\bi c u\b|intensive|(?<!एन)आईसीयू|(?<!एन)आइसीयू|आई सी यू", "ventilator": r"ventil|\bvent\b|वेंटि|वेन्टि",
-    "oxygen": r"oxygen|\bo2\b|ऑक्सी|आक्सी", "blood": r"\bblood\b(?! (?:pressure|sugar))|khoon|\bprbc\b|platelet|खून|ख़ून|रक्त(?!चाप)",
+    "oxygen": r"oxygen|\bo2\b|ऑक्सी|आक्सी", "blood": rf"(?:{PRODUCT}|{BLOOD}){NOT_BLOOD}",
     "specialist": r"specialist|surgeon|surgery|\w+ologist|\w+iatrician|\w+iatrist|physician|doctor|\bdr\b|विशेषज्ञ|सर्जन|डॉक्टर|डाक्टर",
     "cath_lab": r"\bcath\b|कैथ", "operation_theatre": r"\bot\b|\bo t\b|operat|theatre|surgery|ऑपरेशन|आपरेशन|सर्जरी|थिएटर",
 }
@@ -68,10 +77,17 @@ SAYS = {
 # that is missing may not be noticed. Longer instructions for the model were tried and made it miss more.
 NET = {
     "icu_bed": SAYS["icu_bed"], "ventilator": SAYS["ventilator"] + r"|intubated", "oxygen": rf"(?:{SAYS['oxygen']})(?!\s*(?:level|saturation|लेवल|का स्तर))",
-    "blood": r"\bprbc\b|\bunits? (?:of )?(?:blood|khoon)|\b(?:blood|khoon) (?:is |ki |ka )?(?:\d|needed|required|units?|transfusion|arrange|chahiye|chadh)|"
-             r"यूनिट (?:खून|ख़ून|रक्त)|(?:खून|ख़ून|रक्त) (?:की \d|चाहिए|चढ़|और)",
+    # a product by its name; blood itself only where the words around it ask for it ("khoon ki ulti" does not)
+    "blood": rf"{PRODUCT}{NOT_BLOOD}|(?:\b(?:units?|bottles?|botal)|यूनिट|बोतल)\s+(?:of\s+)?{BLOOD}{NOT_BLOOD}|"
+             rf"\b(?:needs?|requires?|arrange|give|transfuse)\s+(?:\w+,?\s+){{0,3}}?blood\b{NOT_BLOOD}(?!\s+(?:loss|bank|group|in|stain|clot))|"
+             rf"{BLOOD}(?=\s+(?:(?:is|ki|ka|की|का)\s+)?(?:[\w\u0900-\u0963]+\s+)?(?:units?|bottles?|botal|यूनिट|बोतल))|"
+             rf"{BLOOD}(?=\s+(?:(?:is|ki|ka|की|का)\s+)?(?:\d|needed|required|transfusion|arrange|chahiye|chahie|chadh|lagega|zaroorat|zarurat|jarurat|"
+             rf"चाहिए|चाहिये|चढ़|चढ\u093c|लगेगा|और|ज़रूरत|ज\u093cरूरत|जरूरत))",
     "cath_lab": SAYS["cath_lab"], "operation_theatre": r"\bot\b|operation theatre|ऑपरेशन थि|आपरेशन थि",
 }
+# what may stand beside a blood product in "other need" without being a need of its own
+BESIDE = (r"\b(?:\d+|units?|bottles?|botal|bags?|of|and|aur|for|the|please|arrange|send|give|needs?|needed|requires?|required|transfusion|chahiye|chadhana|"
+          r"hai|hain|ki|ka)\b|यूनिट|बोतल|और|चाहिए|चाहिये|चढ़ाना|चढ़ाने|हैं|है|की|का|\W")
 UNITS = (r"\b(?:nicu|picu|dialysis|(?:burns?|isolation|stroke|trauma) (?:unit|ward|centre|center))\b|एनआईसीयू|पीआईसीयू|डायलिसिस|"
          r"(?:बर्न|आइसोलेशन|ट्रॉमा|स्ट्रोक) (?:यूनिट|वार्ड|सेंटर)")
 LETTER = r"[\w\u0900-\u0963]"  # \w alone leaves out the vowel signs of Hindi
@@ -140,6 +156,8 @@ def clean(raw, text):
     asked = raw.get("needs") if isinstance(raw.get("needs"), list) else []
     needs = [n for n in NEEDS if n in asked and (out["other_need"] != UNKNOWN if n == "other" else asked_for(n, low))]
     needs = [n for n in NEEDS if n in needs or n in NET and asked_for(n, low, NET, bare_no=True)]
+    if "blood" in needs and "other" in needs and not re.sub(BESIDE, "", re.sub(rf"{PRODUCT}{NOT_BLOOD}|{BLOOD}{NOT_BLOOD}", "", out["other_need"].lower())):
+        needs.remove("other")  # platelets are blood, not another need
     unit = re.search(rf"(?:{UNITS})(?!\s+(?:nahi|nahin|not|नहीं))", low)
     if "other" not in needs and unit and asked_for("unit", low, {"unit": re.escape(unit.group())}):
         needs, out["other_need"] = [*needs, "other"], text[unit.start():unit.end()]
@@ -214,8 +232,12 @@ class NoteReader:
            "low_memory": "AI is off: this computer has too little free memory. Fill in the form by hand.",
            "loading": "AI is starting. Try again in about a minute, or fill in the form by hand."}
 
+    LIMIT_S = MAX_SECONDS  # one reading; it may first wait as long for somebody else's note
+    GIVE_UP_S, KEEP_S = 45, 120
+
     def __init__(self, reader, cfg, clock):
         self.reader, self.cfg, self.clock, self.times = reader, cfg, clock, {}
+        self.readings, self.lock = {}, threading.Lock()
 
     def status(self):
         state = self.reader.state
@@ -224,6 +246,52 @@ class NoteReader:
 
     def read(self, username, text):
         """{"ai": ready / loading / off, "fields": ... or None}. Never an error only because the AI is not there."""
+        text = self._allowed(username, text)
+        return self._not_there() or self._fill(text)
+
+    def start(self, username, text, typed=()):
+        """The same without waiting: an id to ask with (`look`), so that staff can fill in the form meanwhile."""
+        text = self._allowed(username, text)
+        gone = self._not_there()
+        if gone:
+            return {"id": None, "seconds": 0, "limit_s": self.LIMIT_S, "not_filled": {}, **gone}
+        key, one = secrets.token_urlsafe(9), {"user": username, "at": self.clock().timestamp(), "typed": set(typed), "answer": None}
+        with self.lock:
+            self.readings[key] = one
+        threading.Thread(target=lambda: one.update(answer=self._fill(text)), daemon=True).start()
+        return self._so_far(key, one)
+
+    def look(self, username, key, typed=()):
+        """typed: the fields a person has touched. They stay on the list, and the AI's values for them are never among `fields`."""
+        self.forget()
+        with self.lock:
+            one = self.readings.get(key)
+            if one is None or one["user"] != username:
+                raise Refused(404, "no such reading, or it is too old. Fill in the form by hand or start again")
+            one["typed"] |= set(typed)
+            if one["answer"] is None and self.clock().timestamp() - one["at"] > self.GIVE_UP_S:
+                one["user"] = None  # an answer that comes even later is not used
+                return {**self._so_far(key, one), **self._empty("off", "AI took too long. Fill in the form by hand.")}
+            return self._so_far(key, one)
+
+    def forget(self):
+        """Readings are kept in memory only, and not for long."""
+        now = self.clock().timestamp()
+        with self.lock:
+            self.readings = {k: one for k, one in self.readings.items() if now - one["at"] <= self.KEEP_S}
+
+    def _so_far(self, key, one):
+        answer, about = one["answer"], {"id": key, "seconds": round(self.clock().timestamp() - one["at"], 1), "limit_s": self.LIMIT_S, "not_filled": {}}
+        if answer is None:
+            return {**about, **self._empty("reading", "AI is reading the note. You can fill in the form meanwhile; what you type is kept.")}
+        if not answer["fields"]:
+            return {**about, **answer}
+        typed = one["typed"] | ({"other_need"} if "needs" in one["typed"] else set())  # they belong together
+        mine = {k: f for k, f in answer["fields"].items() if k in typed and f["known"]}
+        return {**about, **answer, "fields": {k: f for k, f in answer["fields"].items() if k not in typed}, "not_filled": mine,
+                "message": answer["message"] + (" What you typed was kept." if typed else "")}
+
+    def _allowed(self, username, text):
         text = (text or "").strip()
         if not text or len(text) > self.cfg["max_note"]:
             raise Refused(422, f"write between 1 and {self.cfg['max_note']} characters")
@@ -232,11 +300,16 @@ class NoteReader:
         if len(recent) >= self.cfg["notes_per_minute"]:
             raise Refused(429, "too many notes; wait a minute or fill in the form by hand")
         self.times[username] = [*recent, now]
+        return text
+
+    def _not_there(self):
         if hasattr(self.reader, "wake"):
             self.reader.wake()
         if self.reader.state != "ready":
             said = self.status()
             return self._empty(said["state"], said["message"])
+
+    def _fill(self, text):
         try:
             raw = self.reader.fill(SYSTEM, EXAMPLES, "Note", text, SCHEMA, 300)
             found = clean(raw, text)

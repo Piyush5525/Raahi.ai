@@ -10,7 +10,7 @@ S, A, D, R, P = "sender", "dispatcher", "driver", "receiver", "authority"
 FIVE = {S, A, D, R, P}
 # who may use what, from the plan of the product, not read from the code
 MAY = {
-    "GET /me": FIVE, "GET /options": FIVE, "GET /events": FIVE, "GET /ai": {S}, "POST /referrals/from-note": {S}, "POST /hospitals/shortlist": {S},
+    "GET /me": FIVE, "GET /options": FIVE, "GET /events": FIVE, "GET /ai": {S}, "POST /referrals/from-note": {S}, "POST /referrals/note-readings": {S}, "GET /referrals/note-readings/{n}": {S}, "POST /hospitals/shortlist": {S},
     "POST /cases": {S}, "GET /cases": {S, A, D, R}, "GET /cases/{c}": {S, A, D, R}, "POST /cases/{c}/answer": {R}, "POST /cases/{c}/hospital": {S},
     "POST /cases/{c}/cancel": {S}, "GET /ambulances": {A}, "GET /cases/{c}/ambulances": {A}, "POST /cases/{c}/assign": {A},
     "POST /cases/{c}/help/seen": {A}, "POST /cases/{c}/free-ambulance": {A}, "POST /cases/{c}/steps": {D}, "POST /cases/{c}/equipment-check": {D}, "POST /cases/{c}/help": {D},
@@ -20,7 +20,7 @@ MAY = {
 BODY = {"/answer": {"answer": "declined", "reason": "full"}, "/hospital": {"receiving_hospital": "demo-east", "reason": "nearer"}, "/cancel": {"reason": "sent twice"},
         "/assign": {"ambulance_id": "AMB-03", "reason": "nearer"}, "/steps": {"step": "reached_hospital"}, "/equipment-check": {"items": {"oxygen": True}},
         "/help": {"kind": "medical"}, "/position": at(0, 0), "/checklist/icu_bed": {"status": "ready"}, "/gate": {"gate": "Gate 9"}, "/not-arrived": {}, "/free-ambulance": {"reason": "crew called"},
-        "/drive": {"action": "start"}, "/action": {"action": "stop_public"}, "/from-note": {"text": "a note"}, "/shortlist": {"needs": []}}
+        "/drive": {"action": "start"}, "/action": {"action": "stop_public"}, "/from-note": {"text": "a note"}, "/note-readings": {"text": "a note"}, "/shortlist": {"needs": []}}
 
 
 def body(path):
@@ -36,7 +36,8 @@ def test_the_list_above_holds_every_endpoint(w):
 def test_who_may_use_it(w, call):
     case = w.case("on_the_way")
     method, path = call.split()
-    path = path.format(c=case, a=w.flow.store.case(case)["alert_id"])
+    w.flow.notes.readings["n1"] = {"user": S, "at": w.clock.now.timestamp(), "typed": set(), "answer": None}
+    path = path.format(c=case, a=w.flow.store.case(case)["alert_id"], n="n1")
     before = w.saved(case)
     for user in (None, "operator", *sorted(FIVE - MAY[call])):
         reply = w.raw(user, method, path, body(path) if method == "POST" else None)
