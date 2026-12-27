@@ -34,7 +34,7 @@ Everywhere:
 - `please_check`: a clear mark, "Please check", and the cause from `why`: `medical` "Medical need: always check", `not_found` "The AI
   found nothing. Read the note", `not_in_note` "The AI's words are not in the note, so it was left empty", `unclear` "The note is not clear here",
   `orders_in_note` "Check everything: this note has unusual sentences".
-- `sure`: a quiet mark, "Found in the note". Do not write "correct" or show a percentage: how often the AI is right is not measured.
+- `sure`: a quiet mark, "Found in the note". Do not write "correct" or show a percentage: it was tested on very few notes, and "sure" was sometimes wrong.
 - What is needed (`needs`) stays marked also when it is empty: a missed ventilator, oxygen, ICU bed or blood is the worst mistake.
 - Keep the note visible beside the form. Never send by itself, and never tick "I have checked this" for the user (`staff_confirmed`).
 

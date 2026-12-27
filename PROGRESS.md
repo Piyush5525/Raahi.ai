@@ -271,13 +271,14 @@ Resume from here. Screens are built by somebody else: do not touch `web/`.
 | part | status |
 |---|---|
 | Backend: referral to handover, live events, SIMULATED alerts, times, audit | works in `scripts/run_workflow.py`, scenarios normal, forgot and basic |
-| Note to form, arrival estimate, shortlist | work; accuracy not measured |
+| Note to form | measured on few, made-up notes: `results/notes/README.md` |
+| Arrival estimate, shortlist | work; accuracy not measured |
 | Step delay prediction | not trained, plan in `ml/STEP_DELAY_PLAN.md` |
 | Handoff in `docs/frontend_handoff/` | written; API.md, EVENTS.md, types and openapi.json come from `scripts/make_handoff.py` |
 | Round 2: alerts from the real position, `--same-wifi`, recorder status repaired, `ml/data/check_notes.csv` | done; no real phone tried, recorder not started, notes not checked yet |
 | Backend testing, 11 areas (`tests/test_wf_*.py`, `scripts/load_transfers.py`) | done, results in `docs/backend_test_plan.md`; handoff 1.3.0 |
 | Ambulance stuck as busy; "sure" or "please check" on AI fields | done; handoff 1.4.0; 1033 tests and the 3 workflow runs passed (27 Dec 2026) |
-| Measuring the AI on the 30 notes | **stopped**: the correction columns of `ml/data/check_notes.csv` are empty. Then: run once, compare with keywords, no tuning on these notes |
-| Open | slowest answer with 20 cases at once is 1.8 to 4.0 s (own limit 3 s); Hindi not checked by a person (`docs/hindi_review.md`); AI accuracy not measured; no real phone tried |
+| Measuring the AI on the 30 notes | done: 173 of 180 fields right; then improved on 40 new notes, 106 of 120 on 20 unseen ones; handoff 1.4.1 |
+| Open | slowest answer with 20 cases at once is 1.8 to 4.0 s (own limit 3 s); Hindi not checked by a person (`docs/hindi_review.md`); AI measured on few made-up notes, misses "platelets" as blood (F04), slowest reading 18.9 s of 20 s; no real phone tried |
 
 After changing `src/workflow_api.py` or the events: `run_workflow.py --save-examples` for all three scenarios, `make_handoff.py`, and a line in CHANGELOG.md.

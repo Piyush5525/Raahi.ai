@@ -2,7 +2,7 @@
 
 | part | where | state |
 |---|---|---|
-| Note to form | `src/note_reader.py`, one shared model in `src/report_reader.py` | works; accuracy **not measured** |
+| Note to form | `src/note_reader.py`, one shared model in `src/report_reader.py` | measured on few, made-up notes: [results](../results/notes/README.md) |
 | Arrival time | `src/arrival.py`, using the old routing engine | works; **not validated for ambulances** |
 | Hospital shortlist | `src/arrival.py` | plain rules, not AI |
 | Step delay prediction | [STEP_DELAY_PLAN.md](STEP_DELAY_PLAN.md) | not trained, no data |
@@ -19,8 +19,9 @@ Make it again with `make_check_notes.py`; it never overwrites a file that exists
 
 The notes and answers were written by the same AI assistant that wrote the reader. A person who knows referral notes
 should check them, the Hindi above all, before any accuracy is reported.
-**Not done yet (27 December 2026): the last two columns of `check_notes.csv` are still empty, so the AI has not been measured.**
+Done on 27 December 2026 for the 30 notes: 179 answers confirmed, 1 corrected (N23, reason). Never tune the reader on them.
+`data/practice_notes.jsonl` (40, for improving) and `data/final_notes.jsonl` (20, used up by one test) are **not checked by a person**.
 Each field the AI fills is marked `sure` or `please_check` by simple rules (`marks` in `src/note_reader.py`). `sure` means only that
-the note plainly says so. How often it is right is not measured either.
+the note plainly says so. How often it is right: [results](../results/notes/README.md).
 
 Seven of these notes were tried while building, to see that it runs. That is not a test result.

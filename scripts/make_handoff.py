@@ -326,7 +326,7 @@ def examples():
 def openapi(made):
     """What the server says about itself, without the old app, and with our words."""
     whole = json.loads(json.dumps(made.openapi()))
-    whole["info"] = {"title": "Raahi.ai transfer API", "version": "1.4.0", "description": "SIMULATED demo. See API.md."}
+    whole["info"] = {"title": "Raahi.ai transfer API", "version": "1.4.1", "description": "SIMULATED demo. See API.md."}
     whole["paths"] = {k: v for k, v in whole["paths"].items() if k.startswith("/api/")}
     used, new = set(), set(re.findall(r"#/components/schemas/(\w+)", json.dumps(whole["paths"]))) | {"PositionInfo", "Estimate", "LiveEvent"}
     while new - used:

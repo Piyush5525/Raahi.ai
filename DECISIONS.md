@@ -277,3 +277,12 @@ Stuck ambulance and AI marks (handoff 1.4.0):
      none was found. The rules do not change what the AI fills in, and they were not tuned on the 30 notes.
 131. The AI was not measured: the two columns in ml/data/check_notes.csv were empty (180 of 180 rows), and the plan says to stop then. No new notes were written either.
 132. A case can no longer be cancelled once the hospital has confirmed the patient. It freed the ambulance at once, and recorded a real transfer as cancelled.
+
+Measuring the note reader (results/notes/README.md):
+
+133. The 30 checked notes were read once, with the reader as committed in 897d2d0. Scoring and the keyword method were written before that run. The 40 practice
+     notes were written before looking at which of the 30 failed.
+134. Longer instructions for the model gave more right fields for "other need" but missed a ventilator and an oxygen, so they were dropped. Fixed rules are used instead.
+135. In doubt a need stays or is added: one too many can be taken away, a missing one may not be noticed. The test about rubbish from the model was changed for this:
+     the ICU bed that the note itself names is now filled in.
+136. The missed blood in F04 (platelets) was left open: changing the reader after the last test would make its numbers untrue. It needs new notes.

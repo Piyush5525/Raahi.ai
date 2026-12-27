@@ -2,6 +2,14 @@
 
 No endpoint, event or field is renamed or removed without a line here. New ones are listed too.
 
+## 1.4.1 (27 December 2026)
+
+No endpoint, event or field changed. **No new copy is needed.**
+
+- `POST /api/referrals/from-note`: a ventilator, oxygen, ICU bed, blood, OT, cath lab or special unit that the note names is now filled in even if
+  the AI missed it. So `needs` can hold one too many: make it easy to take one away. It is always `please_check`.
+- `reason` is `please_check` more often.
+
 ## 1.4.0 (27 December 2026)
 
 No endpoint or field was renamed or removed. Screens made for 1.3.0 keep working.
