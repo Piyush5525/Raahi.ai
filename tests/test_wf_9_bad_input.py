@@ -148,7 +148,9 @@ def test_an_ordinary_note_is_not_taken_for_an_order(ai, note, reason):
 @pytest.mark.parametrize("answer", [None, [], "text", 5, {}, {"needs": "icu_bed"}, {"needs": [None, 5, {}]}, {"reason": 7, "needs": None, "ambulance_type": ["advanced"]}, {"reason": "x" * 9999}])
 def test_rubbish_from_the_model(ai, answer):
     said = ai(answer=answer).post("sender", "/referrals/from-note", {"text": "chest pain, needs ICU"})
-    assert said["ai"] == "ready" and not any(f["known"] for f in said["fields"].values())
+    # changed on 27 December 2026 with the safety net: the ICU comes from the words of the note, not from the rubbish, and must be checked
+    assert said["ai"] == "ready" and [k for k, f in said["fields"].items() if f["known"]] == ["needs"]
+    assert said["fields"]["needs"]["value"] == ["icu_bed"] and said["fields"]["needs"]["check"] == "please_check"
 
 
 @pytest.mark.parametrize("error", [TimeoutError("the reader is busy"), ValueError("cut off"), RuntimeError("CUDA out of memory"), MemoryError()])

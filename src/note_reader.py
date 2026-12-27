@@ -59,14 +59,29 @@ EXAMPLES = [
 
 # words that must be in the note before a need is believed
 SAYS = {
-    "icu_bed": r"\bicu\b|\bi c u\b|intensive|आईसीयू|आइसीयू|आई सी यू", "ventilator": r"ventil|\bvent\b|वेंटि|वेन्टि",
+    "icu_bed": r"\bicu\b|\bi c u\b|intensive|(?<!एन)आईसीयू|(?<!एन)आइसीयू|आई सी यू", "ventilator": r"ventil|\bvent\b|वेंटि|वेन्टि",
     "oxygen": r"oxygen|\bo2\b|ऑक्सी|आक्सी", "blood": r"\bblood\b(?! (?:pressure|sugar))|khoon|\bprbc\b|platelet|खून|ख़ून|रक्त(?!चाप)",
-    "specialist": r"specialist|surgeon|surgery|\w+ologist|doctor|\bdr\b|विशेषज्ञ|सर्जन|डॉक्टर|डाक्टर",
+    "specialist": r"specialist|surgeon|surgery|\w+ologist|\w+iatrician|\w+iatrist|physician|doctor|\bdr\b|विशेषज्ञ|सर्जन|डॉक्टर|डाक्टर",
     "cath_lab": r"\bcath\b|कैथ", "operation_theatre": r"\bot\b|\bo t\b|operat|theatre|surgery|ऑपरेशन|आपरेशन|सर्जरी|थिएटर",
 }
-NOT_AFTER = r"(?:\W+\w+){0,3}?\W+(?:nahi|nahin|not|no longer|नहीं)\b"
-BEFORE_NOT = r"\b(?:no|not|without|bina|बिना)(?:\s+\w+){0,2}\s+$"
-TYPES = {"advanced": r"\bals\b|advanced|cardiac ambulance|एडवांस", "basic": r"\bbls\b|\bbasic\b|बेसिक"}
+# The safety net: named in the note, so it is filled in even if the model missed it. Staff can take one too many away; one
+# that is missing may not be noticed. Longer instructions for the model were tried and made it miss more.
+NET = {
+    "icu_bed": SAYS["icu_bed"], "ventilator": SAYS["ventilator"] + r"|intubated", "oxygen": rf"(?:{SAYS['oxygen']})(?!\s*(?:level|saturation|लेवल|का स्तर))",
+    "blood": r"\bprbc\b|\bunits? (?:of )?(?:blood|khoon)|\b(?:blood|khoon) (?:is |ki |ka )?(?:\d|needed|required|units?|transfusion|arrange|chahiye|chadh)|"
+             r"यूनिट (?:खून|ख़ून|रक्त)|(?:खून|ख़ून|रक्त) (?:की \d|चाहिए|चढ़|और)",
+    "cath_lab": SAYS["cath_lab"], "operation_theatre": r"\bot\b|operation theatre|ऑपरेशन थि|आपरेशन थि",
+}
+UNITS = (r"\b(?:nicu|picu|dialysis|(?:burns?|isolation|stroke|trauma) (?:unit|ward|centre|center))\b|एनआईसीयू|पीआईसीयू|डायलिसिस|"
+         r"(?:बर्न|आइसोलेशन|ट्रॉमा|स्ट्रोक) (?:यूनिट|वार्ड|सेंटर)")
+LETTER = r"[\w\u0900-\u0963]"  # \w alone leaves out the vowel signs of Hindi
+WORDS = rf"(?:\W+{LETTER}+)"
+WANTED = r"(?:needed|required|necessary|need|chahiye|chahie|chaiye|lagega|lagegi|चाहिए|चाहिये)"
+# Only "not needed" takes a need away. "Not available here" does not: then it is needed somewhere else.
+NOT_AFTER = (rf"{LETTER}*(?:{WORDS}{{0,3}}?\W+(?:nahi|nahin|not|नहीं)\W+(?:be\W+)?{WANTED}|{WORDS}{{0,3}}?\W+no longer|"
+             rf"{WORDS}{{0,2}}?\W+(?:zaroorat|zarurat|jarurat|ज़रूरत|जरूरत)\W+(?:nahi|nahin|नहीं))(?!{LETTER})")
+BEFORE_NOT = rf"(?<!{LETTER})(?:no|not|na|न)(?:\s+{LETTER}+){{0,2}}\s+{LETTER}*$"
+TYPES = {"advanced": r"\bals\b|advanced|cardiac ambulance|एडवांस|एएलएस", "basic": r"\bbls\b|\bbasic\b|बेसिक|बीएलएस"}
 YEARS = r"(\d{1,3})\s*(?:-|–)?\s*(?:years?|yrs?|y/?o\b|yo\b|y\b|saal|sal\b|varsh|साल|वर्ष|बरस)"
 SMALL = r"(\d{1,3})\s*(?:-|–)?\s*(days?|din\b|दिन|months?|mahine|mahina|महीने|महीना|माह|weeks?|hafte|हफ्ते)"
 AGE_WORDS = [("newborn", r"newborn|neonate|navjaat|नवजात"), ("child", r"\bchild\b|\bbaby\b|infant|bachch?[aie]|बच्च"),
@@ -83,12 +98,15 @@ def reported(text):
     return "".join(p for p in re.split(r"(?<=[.!?।;\n])", text) if not re.search(ORDERS, p, re.IGNORECASE))
 
 
-def asked_for(need, text):
-    """The note names this need, at least once without saying it is not needed."""
-    for found in re.finditer(SAYS[need], text):
+def asked_for(need, text, words=SAYS, bare_no=False):
+    """The note names this need, at least once without saying plainly that it is not needed. In doubt it stays: a missed need is worse."""
+    for found in re.finditer(words[need], text):
         clause = re.split(r"[.,;।\n]", text[found.end():])[0]
         before = re.split(r"[.,;।\n]", text[:found.start()])[-1]
-        if not re.match(NOT_AFTER, clause) and not re.search(BEFORE_NOT, before):
+        # "no oxygen, no ICU": with bare_no this counts as not needed too, but "no ventilator here" never does
+        no = re.search(BEFORE_NOT, before) and (re.search(WANTED, clause) or bare_no and not re.search(r"here|available|yahan|यहाँ|यहां", clause))
+        denied = re.match(NOT_AFTER, clause) or no
+        if not denied:
             return True
     return False
 
@@ -121,6 +139,10 @@ def clean(raw, text):
     out = {k: copied(k) for k in ("reason", "contact_person", "note", "other_need")}
     asked = raw.get("needs") if isinstance(raw.get("needs"), list) else []
     needs = [n for n in NEEDS if n in asked and (out["other_need"] != UNKNOWN if n == "other" else asked_for(n, low))]
+    needs = [n for n in NEEDS if n in needs or n in NET and asked_for(n, low, NET, bare_no=True)]
+    unit = re.search(rf"(?:{UNITS})(?!\s+(?:nahi|nahin|not|नहीं))", low)
+    if "other" not in needs and unit and asked_for("unit", low, {"unit": re.escape(unit.group())}):
+        needs, out["other_need"] = [*needs, "other"], text[unit.start():unit.end()]
     if "other" not in needs:
         out["other_need"] = UNKNOWN
     kind = raw.get("ambulance_type")
@@ -132,6 +154,7 @@ def clean(raw, text):
 NO = r"\b(?:no|not|without|denies|nahi|nahin|bina|unavailable)\b|नहीं|बिना"
 UNSURE = r"\?|\b(?:suspect\w*|query|probabl[ey]|possibl[ey]|maybe|likely|r/o|rule out|shayad|lagta|lag raha)\b|शायद|लगता|लग रहा"
 CALL = r"\b(?:contact|call|speak|talk|phone|ask for|sampark|baat)\b|संपर्क|सम्पर्क|बात|फ़ोन|फोन"
+UNLIKE_REASON = r"ambulance|एम्बुलेंस|\bstable\b|स्थिर|\bbed\b|\bready\b|\bplease\b|कृपया|\bmale\b|\bfemale\b|patient ko|मरीज़ को"
 LASTING = (r"\b(?:for|since|from|last|past)\s*$", r"\s*(?:se\b|से|ago\b|pehle|पहले|back\b)")  # around a number of years that is no age
 
 
@@ -148,6 +171,16 @@ def marks(raw, found, text):
         inside = lambda pieces: next((p for p in pieces if f" {normal(value)} " in f" {normal(p)} "), None)
         whole = inside(parts) or text.lower()
         return whole, inside(whole.split(",")) or whole
+
+    def left_over(reason):
+        """A piece of the note that no field explains: it may be the other half of the reason."""
+        known = "|".join([*SAYS.values(), *TYPES.values(), YEARS, SMALL, *(p for _, p in AGE_WORDS), CALL, UNLIKE_REASON])
+        taken = [normal(found[f]) for f in ("reason", "other_need", "contact_person") if found[f] != UNKNOWN]
+        for piece in re.split(r"[.,;।\n]", text.lower()):
+            words = normal(piece)
+            if words and not any(t in words or words in t for t in taken) and not re.search(known, piece):
+                return True
+        return False
 
     def look(field):
         value = found[field]
@@ -171,7 +204,7 @@ def marks(raw, found, text):
         sentence, piece = around(value)
         if field == "contact_person":
             return None if re.search(CALL, sentence) else "unclear"
-        return "unclear" if re.search(NO, piece) or re.search(UNSURE, sentence) else None
+        return "unclear" if re.search(NO, piece) or re.search(UNSURE, sentence) or left_over(value) else None
 
     return {f: ("please_check", why) if (why := look(f)) else ("sure", None) for f in FIELDS}
 
