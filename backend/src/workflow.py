@@ -189,8 +189,9 @@ class Workflow:
                 return "free_ambulance"
             return None if case["ambulance"] else "assign_ambulance"
         if role == "receiving_hospital":
-            if answer == WAITING:
-                return "answer_referral"
+            if answer == WAITING:  # an answer is refused once the ambulance is there: then only the patient is left to confirm
+                there = case["driver_step"] == "reached_hospital"
+                return "answer_referral" if not there else None if case["confirmation"]["hospital_at"] else "confirm_received"
             return None if case["confirmation"]["hospital_at"] or self._readiness(case)["ready"] else "get_ready"
         if role == "driver":
             step = self._next(case)
@@ -1089,7 +1090,7 @@ class Workflow:
     def _remind(self, case, now):
         answer = case["answer"]
         since = datetime.fromisoformat(answer["reminded_at"] or answer["asked_at"])
-        if answer["state"] != WAITING or answer["reminders"] >= self.cfg["max_reminders"] \
+        if answer["state"] != WAITING or case["driver_step"] == "reached_hospital" or answer["reminders"] >= self.cfg["max_reminders"] \
                 or (now - since).total_seconds() < self.cfg["hospital_answer_s"]:
             return
         change = Change(self, case, "system", "system")

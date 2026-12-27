@@ -130,7 +130,7 @@ class WorkflowStore:
                 self._run("INSERT OR IGNORE INTO wf_steps (case_id, attempt, step, at, actor) VALUES (?,?,?,?,?)",
                           case["id"], attempt, step, at, actor)
             for alert in alerts:
-                self._run("INSERT OR REPLACE INTO wf_alerts VALUES (?,?,?,?)", alert["id"], alert["case_id"],
+                self._run("INSERT INTO wf_alerts VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET open=excluded.open, data=excluded.data", alert["id"], alert["case_id"],
                           int(alert["ended_at"] is None), json.dumps(alert))
             for at, actor, role, action, target, reason in audits:
                 self._run("INSERT INTO audit (at, actor, role, action, target, reason) VALUES (?,?,?,?,?,?)",
@@ -172,6 +172,7 @@ class WorkflowStore:
         return json.loads(rows[0]["data"]) if rows else None
 
     def cases(self, column=None, value=None, status=None, limit=200):
+        """Newest first: every case that is still running, and of the finished ones the last `limit`."""
         assert column in (None, "sending", "receiving", "driver")
         where, values = ["1=1"], []
         if column:
@@ -181,8 +182,9 @@ class WorkflowStore:
             wanted = [status] if isinstance(status, str) else list(status)
             where.append(f"status IN ({','.join('?' * len(wanted))})")
             values += wanted
-        rows = self._run(f"SELECT data FROM wf_cases WHERE {' AND '.join(where)} ORDER BY created_at DESC LIMIT ?",
-                         *values, limit)
+        where, running = " AND ".join(where), "status IN ('open', 'waiting_for_confirmation')"
+        rows = self._run(f"SELECT data FROM wf_cases WHERE {where} AND ({running} OR id IN (SELECT id FROM wf_cases WHERE {where} "
+                         f"AND NOT {running} ORDER BY created_at DESC LIMIT ?)) ORDER BY created_at DESC", *values, *values, limit)
         return [json.loads(r["data"]) for r in rows]
 
     def steps(self, case_id):

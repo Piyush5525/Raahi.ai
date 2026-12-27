@@ -804,7 +804,7 @@ def add(app, flow, user):
                     await asyncio.wait_for(socket.receive_text(), timeout=0.3)  # notices a closed connection
                 except TimeoutError:
                     pass
-        except (Refused, TimeoutError, ValueError, TypeError, AttributeError, KeyError):
+        except (Refused, TimeoutError, ValueError, OverflowError, TypeError, AttributeError, KeyError):
             await socket.close(code=1008)
         except WebSocketDisconnect:
             pass

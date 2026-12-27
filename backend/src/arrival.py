@@ -13,6 +13,7 @@ SOURCES = {"a recent bus": "recent_bus", "b usual bus": "usual_bus", "c road-typ
            "d assumption": "assumption"}
 M_PER_DEG = 111_320
 KEEP_S = 30
+OUTSIDE = "Outside our road map"
 
 
 def metres(a, b):
@@ -68,7 +69,8 @@ class Arrivals:
             if origin is not None and goal is not None:
                 plan = engine.route(goal, origin=origin, alternatives=False)
             if plan is None or not plan.ok or not plan.path:
-                return self._straight(a, b, now)
+                why = OUTSIDE if origin is None or goal is None else "Very near" if plan.ok else "No open way found on our road map"
+                return self._straight(a, b, now, why)
             edges, speeds = engine.router.net.edges, engine.router.speeds
             ages = [speeds[i].age_s for i in plan.path if speeds[i].source == "a recent bus"]
             roads = [(edges[i].name, float(edges[i].length)) for i in plan.path]
@@ -88,15 +90,15 @@ class Arrivals:
     def rough(self, a, b):
         """Without the road map, at once."""
         out = self._straight(a, b, self.service.clock())["estimate"]
-        return {**out, "how": out["how"].replace("Outside our road map", "Not the nearest ones, so not worked out on the road map")}
+        return {**out, "how": out["how"].replace(OUTSIDE, "Not the nearest ones, so not worked out on the road map")}
 
-    def _straight(self, a, b, now):
+    def _straight(self, a, b, now, why=OUTSIDE):
         rule = self.cfg["off_map"]
         far = metres(a, b) * rule["detour"]
         seconds = {k: far / (rule[k] / 3.6) for k in ("kmh", "kmh_fast", "kmh_slow")}
         out = self._numbers(now, seconds["kmh"], seconds["kmh_fast"], seconds["kmh_slow"], far)
         out.update(method="straight_line", speed_sources={"assumption": 1.0}, live_bus_age_min=None, bus_data_until=None,
-                   bus_data_age_h=None, how=f"Outside our road map: straight line times {rule['detour']} at an assumed "
+                   bus_data_age_h=None, how=f"{why}: straight line times {rule['detour']} at an assumed "
                                             f"{rule['kmh']} km/h. Very rough.")
         return {"estimate": out, "path": [tuple(a), tuple(b)], "roads": []}
 
