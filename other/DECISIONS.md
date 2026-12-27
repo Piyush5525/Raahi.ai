@@ -307,3 +307,6 @@ Four folders (28 December 2026):
 145. Vehicle detection, road access from cameras, and the AI readers with their tests, settings and results are ML. Routes, bus speeds and arrival times are plain rules: backend.
 146. The bus recorder was running, and it was not stopped or changed. It keeps writing to `data/delhi_bus`; `backend/data/delhi_bus` is a link to it. After it is stopped,
      `backend/scripts/move_bus_data.py` moves the recordings and the old `data` folder is gone.
+147. `.gitattributes` makes Git give every computer the same line ends (LF). A change of branch on 27 Dec 2026 had rewritten the files with Windows line ends. The bus speed tables
+     carry a fingerprint of the code that made them, so the app refused its own tables and did not start on this laptop. The code and the tables were right and were not changed;
+     only the line ends were put back. A test in `backend/tests/test_road_names.py` watches this. A fresh copy from GitHub was not affected, because it has no saved tables.

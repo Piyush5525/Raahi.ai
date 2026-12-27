@@ -29,3 +29,11 @@ def test_renaming_for_display_leaves_bus_speeds_on_the_same_roads():
     them from the names as the map file has them, exactly as system4.py did when it filed the speeds."""
     pilot = PilotMap()
     assert pilot.links == build_links(from_graphml(system4.MAP, pilot.project))
+
+
+def test_line_ends_stay_the_same_so_the_bus_speed_tables_are_not_refused():
+    """Git for Windows once rewrote them, and the app said that its tables were "from older code"."""
+    root = Path(__file__).resolve().parents[2]
+    made_by = [root / "backend/config/eta.yaml", root / "backend/src/system4.py", *(root / "backend/src").glob("eta_*.py")]
+    assert len(made_by) > 4 and not [p.name for p in made_by if b"\r\n" in p.read_bytes()]
+    assert "* text=auto eol=lf" in (root / ".gitattributes").read_text(encoding="utf-8").splitlines()
