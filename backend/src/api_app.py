@@ -254,7 +254,7 @@ def create_app(service, extra=None):
         return service.mark_gate(*who, gate_id, body.state, body.reason, body.expected_version)
 
     @app.get("/hospitals")
-    def hospitals(who=Depends(user), lat: float | None = None, lon: float | None = None):
+    def hospitals(who=Depends(user), lat: float | None = Query(None, ge=-90, le=90), lon: float | None = Query(None, ge=-180, le=180)):
         return service.hospitals(None if lat is None or lon is None else (lat, lon))
 
     @app.get("/ops/trips")

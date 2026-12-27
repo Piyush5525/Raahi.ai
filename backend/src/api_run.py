@@ -53,7 +53,7 @@ ATTRIBUTION = "Road map (c) OpenStreetMap contributors, ODbL. Bus speeds: Delhi 
 
 def demo_passwords(path=ENV):
     """{username: password}. Missing ones are made and appended to .env; other lines are not read or changed."""
-    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    text = path.read_text(encoding="utf-8-sig") if path.exists() else ""
     out, new = {}, []
     for name in ACCOUNTS:
         key = f"RAAHI_DEMO_PASSWORD_{name.upper()}"
@@ -71,7 +71,7 @@ def setting(name, default="", path=ENV):
     """A setting from the environment, else from .env."""
     if name in os.environ:
         return os.environ[name]
-    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    text = path.read_text(encoding="utf-8-sig") if path.exists() else ""
     found = re.search(rf"^{name}=(.*)$", text, re.MULTILINE)
     return found.group(1).strip() if found else default
 
