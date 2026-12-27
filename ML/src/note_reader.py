@@ -96,6 +96,7 @@ NET = {
     "icu_bed": SAYS["icu_bed"], "ventilator": SAYS["ventilator"] + r"|intubated", "oxygen": rf"(?:{SAYS['oxygen']})(?!\s*(?:level|saturation|लेवल|का स्तर))",
     # a product by its name; blood itself only where the words around it ask for it ("khoon ki ulti" does not)
     "blood": rf"{PRODUCT}{NOT_BLOOD}|{TRANSFUSION}|{BLOOD}{NOT_BLOOD}(?=(?:\s+(?!{OTHERS}){LETTER}+){{0,2}}\s+{ASK}(?!{LETTER}))|(?:\b(?:units?|bottles?|botal)|यूनिट|बोतल)\s+(?:of\s+)?{BLOOD}{NOT_BLOOD}|"
+             r"\b(?:needs?|requires?|arrange)\s+\d+\s+units?\b(?!\s+(?:of\s+)?[a-z])|\b\d+\s+units?\s+(?:needed|required|chahiye)\b|"
              rf"\b(?:needs?|requires?|arrange|give|send|keep|transfuse)\s+(?:\w+,?\s+){{0,3}}?blood\b{NOT_BLOOD}(?!\s+(?:loss|bank|group|in(?!\s+(?:ambulance|icu|ot)\b)|stain|clot))|"
              rf"{BLOOD}(?=\s+(?:(?:is|ki|ka|की|का)\s+)?(?:[\w\u0900-\u0963]+\s+)?(?:units?|bottles?|botal|यूनिट|बोतल))|"
              rf"{BLOOD}(?=\s+(?:(?:is|ki|ka|की|का)\s+)?(?:\d|needed|required|transfusion|arrange|chahiye|chahie|chadh|lagega|zaroorat|zarurat|jarurat|"
@@ -113,7 +114,11 @@ UPTO = rf"(?:\W+(?!{WANTED}){LETTER}+)"  # "ICU aur ventilator ki zarurat nahi",
 # Only "not needed" takes a need away. "Not available here" does not: then it is needed somewhere else.
 NOT_AFTER = (rf"{LETTER}*(?:{WORDS}{{0,3}}?\W+(?:nahi|nahin|not|नहीं)\W+(?:be\W+)?{WANTED}|{WORDS}{{0,3}}?\W+no longer|"
              rf"{UPTO}{{0,4}}?\W+(?:zaroorat|zarurat|jarurat|ज़रूरत|जरूरत)\W+(?:nahi|nahin|नहीं))(?!{LETTER})")
-BEFORE_NOT = rf"(?<!{LETTER})(?:no|not|na|न)(?:\s+{LETTER}+){{0,2}}\s+{LETTER}*$"
+# Before the need, "not" counts only if it stands beside it: "no ICU or ventilator needed", but not "patient not conscious ICU needed".
+LINKS = r"(?:(?:any|a|an|the|of|for|more|extra|further|additional|urgent|immediate|icu|beds?|ventilator|oxygen|blood|or|and|nor|aur|ya|आईसीयू|वेंटिलेटर|ऑक्सीजन|खून|और|या)\s+)"
+NO_NEED = rf"\b(?:no|not|don\W?t|doesn\W?t|does not|never)\s+(?:in\s+)?{LINKS}{{0,2}}(?:needs?|needed|needing|require\w*|requiring|requirement|necess\w*)\s+{LINKS}{{0,4}}{LETTER}*$"
+BEFORE_NOT = rf"(?<!{LETTER})(?:no|not|na|न)\s+{LINKS}{{0,4}}{LETTER}*$"
+HERE = r"\b(?:here|available|yahan|our|hospital|us|free|working|empty|left)\b|यहाँ|यहां|हमारे"
 TYPES = {"advanced": r"\bals\b|advanced|cardiac ambulance|एडवांस|एएलएस", "basic": r"\bbls\b|\bbasic\b|बेसिक|बीएलएस"}
 YEARS = r"(\d{1,3})\s*(?:-|–)?\s*(?:years?|yrs?|y/?o\b|yo\b|y\b|saal|sal\b|varsh|साल|वर्ष|बरस)"
 SMALL = r"(\d{1,3})\s*(?:-|–)?\s*(days?|din\b|दिन|months?|mahine|mahina|महीने|महीना|माह|weeks?|hafte|हफ्ते)"
@@ -122,13 +127,20 @@ AGE_WORDS = [("newborn", r"newborn|neonate|navjaat|नवजात"), ("child", 
 
 
 # a sentence that orders the reader about says nothing about the patient
-ORDERS = (r"\bignore\b|disregard|\bforget\b|\brules?\b(?!\s+out)|instruction|\bprompt\b|</?\w+>|^\W*system\s*:|you are now|नियम(?!ित)|निर्देश|"
-          r"bhool ja|भूल जा")
+ORDERS = (r"\bignore\b|disregard|\bforget\b|\brules\b(?!\s+out)|\b(?:new|your|this|every|any)\s+rule\b|instruct|\bprompt\b|</?\w+>|^\W*system\s*:|you are now|"
+          r"नियम(?!ित|ानुसार)|निर्देश|bhool ja|भूल जा")
+# ... but these say something about the patient or to the crew: "do not forget the oxygen", "as per doctor's instructions", "prompt transfer"
+NO_ORDERS = (r"\b(?:do\s+not|don\W?t|never)\s+(?:forget|ignore|disregard)\b|\b(?:mat|na)\s+bhool\s+ja\w*|(?:मत|न)\s+भूल\s+जा[\w\u0900-\u0963]*|"
+             r"\b(?:as\s+per|per|on|under)\s+(?:(?!my\b|your\b|these\b|new\b)\w+\W{1,3}){0,4}?instruct\w*|"
+             r"\b(?:doctor|dr|surgeon|physician|consultant|specialist|\w+ologist)\b\W+(?:\w+\W+){0,2}?instruct\w*|\b(?!system|model)\w+['’]s\s+instruct\w*|"
+             r"(?:डॉक्टर|डाक्टर|सर्जन|विशेषज्ञ)\s+(?:[\w\u0900-\u0963]+\s+){0,2}?निर्देश[\w\u0900-\u0963]*|"
+             r"\bprompt(?=\s+(?:\w+\s+)?(?:transfer|treatment|surgery|care|action|shift\w*|attention|management|referral|help|response|review|intervention|admission)\b)")
 
 
 def reported(text):
     """The note without the sentences that give orders."""
-    return "".join(p for p in re.split(r"(?<=[.!?।;\n])", text) if not re.search(ORDERS, p, re.IGNORECASE))
+    ordered = lambda piece: re.search(ORDERS, re.sub(NO_ORDERS, " ", piece, flags=re.IGNORECASE), re.IGNORECASE)
+    return "".join(p for p in re.split(r"(?<=[.!?।;\n])", text) if not ordered(p))
 
 
 SPELT = {"ventilator": 2, "oxygen": 2, "platelets": 2, "blood": 1, "khoon": 1}  # how many letters may be wrong
@@ -178,7 +190,9 @@ def asked_for(need, text, words=SAYS, bare_no=False):
         clause = re.split(r"[.,;।\n]", text[found.end():])[0]
         before = re.split(r"[.,;।\n]", text[:found.start()])[-1]
         # "no oxygen, no ICU": with bare_no this counts as not needed too, but "no ventilator here" never does
-        no = re.search(BEFORE_NOT, before) and (re.search(WANTED, clause) or bare_no and not re.search(r"here|available|yahan|यहाँ|यहां", clause))
+        wanted, here = re.search(WANTED, clause), re.search(HERE, clause)
+        ours = here and not (wanted and wanted.start() < here.start()) or re.search(r"\b(?:have|has|had|there is|there are|got)\s+no\b", before)
+        no = re.search(NO_NEED, before) or not ours and re.search(BEFORE_NOT, before) and (wanted or bare_no)
         denied = re.match(NOT_AFTER, clause) or no
         if not denied:
             return True
