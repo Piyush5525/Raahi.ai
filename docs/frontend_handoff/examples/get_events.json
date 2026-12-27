@@ -3,7 +3,7 @@
   {
    "id": 4,
    "type": "job_assigned",
-   "at": "2026-12-27T08:24:21.041106+00:00",
+   "at": "2026-12-27T09:23:02.194602+00:00",
    "urgent": true,
    "text": {
     "en": "New job. Pick up from Demo North Clinic (fictional).",
@@ -13,12 +13,12 @@
     "priority": "critical"
    },
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
    "id": 8,
    "type": "step_done",
-   "at": "2026-12-27T08:24:21.487794+00:00",
+   "at": "2026-12-27T09:23:02.628759+00:00",
    "urgent": false,
    "text": {
     "en": "The driver accepted the job.",
@@ -28,12 +28,12 @@
     "step": "accepted"
    },
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
    "id": 9,
    "type": "hospital_declined",
-   "at": "2026-12-27T08:24:21.505786+00:00",
+   "at": "2026-12-27T09:23:02.643857+00:00",
    "urgent": true,
    "text": {
     "en": "Demo South Hospital (fictional) cannot take the patient. Another hospital is being chosen.",
@@ -41,12 +41,12 @@
    },
    "data": {},
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
    "id": 10,
    "type": "hospital_changed",
-   "at": "2026-12-27T08:24:22.298223+00:00",
+   "at": "2026-12-27T09:23:03.359820+00:00",
    "urgent": true,
    "text": {
     "en": "The hospital has changed. Go to Demo East Heart Centre (fictional).",
@@ -56,12 +56,12 @@
     "hospital_id": "demo-east"
    },
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
    "id": 12,
    "type": "hospital_accepted_with_limits",
-   "at": "2026-12-27T08:24:22.605408+00:00",
+   "at": "2026-12-27T09:23:03.672730+00:00",
    "urgent": false,
    "text": {
     "en": "Demo East Heart Centre (fictional) accepted with limits. Read them.",
@@ -69,12 +69,12 @@
    },
    "data": {},
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
    "id": 14,
    "type": "step_done",
-   "at": "2026-12-27T08:24:22.935933+00:00",
+   "at": "2026-12-27T09:23:03.807053+00:00",
    "urgent": false,
    "text": {
     "en": "The ambulance started for the patient.",
@@ -84,12 +84,12 @@
     "step": "started"
    },
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
    "id": 16,
    "type": "help_seen",
-   "at": "2026-12-27T08:24:23.284244+00:00",
+   "at": "2026-12-27T09:23:04.154566+00:00",
    "urgent": false,
    "text": {
     "en": "The ambulance service has seen your call for help.",
@@ -97,12 +97,12 @@
    },
    "data": {},
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
    "id": 17,
    "type": "step_done",
-   "at": "2026-12-27T08:24:23.294336+00:00",
+   "at": "2026-12-27T09:23:04.165092+00:00",
    "urgent": false,
    "text": {
     "en": "The ambulance reached the patient.",
@@ -112,12 +112,12 @@
     "step": "reached_patient"
    },
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
    "id": 19,
    "type": "step_done",
-   "at": "2026-12-27T08:24:23.416481+00:00",
+   "at": "2026-12-27T09:23:04.300462+00:00",
    "urgent": false,
    "text": {
     "en": "The patient is on board.",
@@ -127,12 +127,12 @@
     "step": "patient_on_board"
    },
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
    "id": 20,
    "type": "authority_acknowledged",
-   "at": "2026-12-27T08:24:23.636596+00:00",
+   "at": "2026-12-27T09:23:04.620336+00:00",
    "urgent": false,
    "text": {
     "en": "Traffic police have seen the emergency.",
@@ -140,12 +140,12 @@
    },
    "data": {},
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
    "id": 21,
    "type": "authority_clearing",
-   "at": "2026-12-27T08:24:23.855773+00:00",
+   "at": "2026-12-27T09:23:04.837607+00:00",
    "urgent": false,
    "text": {
     "en": "Traffic police say they are clearing the way. Keep driving with care.",
@@ -153,12 +153,12 @@
    },
    "data": {},
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
    "id": 22,
    "type": "step_done",
-   "at": "2026-12-27T08:24:24.172139+00:00",
+   "at": "2026-12-27T09:23:04.952191+00:00",
    "urgent": false,
    "text": {
     "en": "The ambulance left for the hospital.",
@@ -168,12 +168,12 @@
     "step": "on_the_way"
    },
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
-   "id": 25,
+   "id": 27,
    "type": "public_alert_started",
-   "at": "2026-12-27T08:24:24.390596+00:00",
+   "at": "2026-12-27T09:23:05.331797+00:00",
    "urgent": false,
    "text": {
     "en": "SIMULATED public alert started on Max Mueller Marg.",
@@ -181,7 +181,7 @@
    },
    "data": {
     "public_alert": {
-     "id": "PA-5O3eHYSZ",
+     "id": "PA-YToKBg5M",
      "state": "active",
      "simulated": true,
      "label": "SIMULATED",
@@ -196,7 +196,7 @@
       "hi": "Max Mueller Marg पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
      },
      "approved_by": "authority",
-     "started_at": "2026-12-27T08:24:24.390596+00:00",
+     "started_at": "2026-12-27T09:23:05.331797+00:00",
      "ended_at": null,
      "end_reason": null,
      "sent": {
@@ -207,12 +207,12 @@
     }
    },
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
-   "id": 26,
+   "id": 28,
    "type": "readiness_changed",
-   "at": "2026-12-27T08:24:24.517992+00:00",
+   "at": "2026-12-27T09:23:05.659601+00:00",
    "urgent": false,
    "text": {
     "en": "Demo East Heart Centre (fictional) is still arranging: ICU bed, Cath lab, Oxygen, Entry gate.",
@@ -247,12 +247,12 @@
     "entry_gate": "Gate 1, Ambulance bay"
    },
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
-   "id": 27,
+   "id": 29,
    "type": "readiness_changed",
-   "at": "2026-12-27T08:24:24.828182+00:00",
+   "at": "2026-12-27T09:23:05.971352+00:00",
    "urgent": false,
    "text": {
     "en": "Demo East Heart Centre (fictional) is still arranging: Cath lab, Oxygen, Entry gate.",
@@ -282,12 +282,12 @@
     "entry_gate": "Gate 1, Ambulance bay"
    },
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
-   "id": 28,
+   "id": 30,
    "type": "readiness_changed",
-   "at": "2026-12-27T08:24:24.843084+00:00",
+   "at": "2026-12-27T09:23:05.982654+00:00",
    "urgent": false,
    "text": {
     "en": "Demo East Heart Centre (fictional) is still arranging: Oxygen, Entry gate.",
@@ -312,12 +312,12 @@
     "entry_gate": "Gate 1, Ambulance bay"
    },
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
-   "id": 29,
+   "id": 31,
    "type": "readiness_changed",
-   "at": "2026-12-27T08:24:24.852379+00:00",
+   "at": "2026-12-27T09:23:05.993429+00:00",
    "urgent": false,
    "text": {
     "en": "Demo East Heart Centre (fictional) is still arranging: Entry gate.",
@@ -337,12 +337,12 @@
     "entry_gate": "Gate 1, Ambulance bay"
    },
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
-   "id": 30,
+   "id": 32,
    "type": "hospital_ready",
-   "at": "2026-12-27T08:24:24.861484+00:00",
+   "at": "2026-12-27T09:23:06.004118+00:00",
    "urgent": false,
    "text": {
     "en": "Demo East Heart Centre (fictional) is ready. Use Gate 1, Ambulance bay.",
@@ -355,12 +355,12 @@
     "entry_gate": "Gate 1, Ambulance bay"
    },
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
-   "id": 32,
+   "id": 34,
    "type": "public_alert_ended",
-   "at": "2026-12-27T08:24:32.532455+00:00",
+   "at": "2026-12-27T09:23:13.636452+00:00",
    "urgent": false,
    "text": {
     "en": "SIMULATED public alert ended on Max Mueller Marg.",
@@ -368,7 +368,7 @@
    },
    "data": {
     "public_alert": {
-     "id": "PA-5O3eHYSZ",
+     "id": "PA-YToKBg5M",
      "state": "ended",
      "simulated": true,
      "label": "SIMULATED",
@@ -383,8 +383,323 @@
       "hi": "Max Mueller Marg पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
      },
      "approved_by": "authority",
-     "started_at": "2026-12-27T08:24:24.390596+00:00",
-     "ended_at": "2026-12-27T08:24:32.532455+00:00",
+     "started_at": "2026-12-27T09:23:05.331797+00:00",
+     "ended_at": "2026-12-27T09:23:13.636452+00:00",
+     "end_reason": "the ambulance has passed",
+     "sent": {
+      "channel": "SIMULATED",
+      "simulated": true,
+      "people_reached": 0
+     },
+     "nearest_m": 1
+    }
+   },
+   "simulated": true,
+   "case_id": "ExPsDlW3Oi0r"
+  },
+  {
+   "id": 36,
+   "type": "public_alert_started",
+   "at": "2026-12-27T09:23:13.636452+00:00",
+   "urgent": false,
+   "text": {
+    "en": "SIMULATED public alert started on Lodhi Road.",
+    "hi": "Lodhi Road पर नकली (SIMULATED) सार्वजनिक सूचना शुरू।"
+   },
+   "data": {
+    "public_alert": {
+     "id": "PA-9nLQXHpb",
+     "state": "active",
+     "simulated": true,
+     "label": "SIMULATED",
+     "road": "Lodhi Road",
+     "area": {
+      "lat": 28.59187,
+      "lon": 77.23195,
+      "radius_m": 300
+     },
+     "text": {
+      "en": "Ambulance coming on Lodhi Road. Please keep left and give way.",
+      "hi": "Lodhi Road पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+     },
+     "approved_by": "authority",
+     "started_at": "2026-12-27T09:23:13.636452+00:00",
+     "ended_at": null,
+     "end_reason": null,
+     "sent": {
+      "channel": "SIMULATED",
+      "simulated": true,
+      "people_reached": 0
+     }
+    }
+   },
+   "simulated": true,
+   "case_id": "ExPsDlW3Oi0r"
+  },
+  {
+   "id": 38,
+   "type": "public_alert_ended",
+   "at": "2026-12-27T09:23:13.896568+00:00",
+   "urgent": false,
+   "text": {
+    "en": "SIMULATED public alert ended on Lodhi Road.",
+    "hi": "Lodhi Road पर नकली (SIMULATED) सार्वजनिक सूचना समाप्त।"
+   },
+   "data": {
+    "public_alert": {
+     "id": "PA-9nLQXHpb",
+     "state": "ended",
+     "simulated": true,
+     "label": "SIMULATED",
+     "road": "Lodhi Road",
+     "area": {
+      "lat": 28.59187,
+      "lon": 77.23195,
+      "radius_m": 300
+     },
+     "text": {
+      "en": "Ambulance coming on Lodhi Road. Please keep left and give way.",
+      "hi": "Lodhi Road पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+     },
+     "approved_by": "authority",
+     "started_at": "2026-12-27T09:23:13.636452+00:00",
+     "ended_at": "2026-12-27T09:23:13.896568+00:00",
+     "end_reason": "paused by the authority",
+     "sent": {
+      "channel": "SIMULATED",
+      "simulated": true,
+      "people_reached": 0
+     }
+    }
+   },
+   "simulated": true,
+   "case_id": "ExPsDlW3Oi0r"
+  },
+  {
+   "id": 44,
+   "type": "public_alert_started",
+   "at": "2026-12-27T09:23:16.414017+00:00",
+   "urgent": false,
+   "text": {
+    "en": "SIMULATED public alert started on IV Avenue Road.",
+    "hi": "IV Avenue Road पर नकली (SIMULATED) सार्वजनिक सूचना शुरू।"
+   },
+   "data": {
+    "public_alert": {
+     "id": "PA-VbitJA9E",
+     "state": "active",
+     "simulated": true,
+     "label": "SIMULATED",
+     "road": "IV Avenue Road",
+     "area": {
+      "lat": 28.59105,
+      "lon": 77.2278,
+      "radius_m": 300
+     },
+     "text": {
+      "en": "Ambulance coming on IV Avenue Road. Please keep left and give way.",
+      "hi": "IV Avenue Road पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+     },
+     "approved_by": "authority",
+     "started_at": "2026-12-27T09:23:16.414017+00:00",
+     "ended_at": null,
+     "end_reason": null,
+     "sent": {
+      "channel": "SIMULATED",
+      "simulated": true,
+      "people_reached": 0
+     }
+    }
+   },
+   "simulated": true,
+   "case_id": "ExPsDlW3Oi0r"
+  },
+  {
+   "id": 46,
+   "type": "public_alert_ended",
+   "at": "2026-12-27T09:23:18.736394+00:00",
+   "urgent": false,
+   "text": {
+    "en": "SIMULATED public alert ended on IV Avenue Road.",
+    "hi": "IV Avenue Road पर नकली (SIMULATED) सार्वजनिक सूचना समाप्त।"
+   },
+   "data": {
+    "public_alert": {
+     "id": "PA-VbitJA9E",
+     "state": "ended",
+     "simulated": true,
+     "label": "SIMULATED",
+     "road": "IV Avenue Road",
+     "area": {
+      "lat": 28.59105,
+      "lon": 77.2278,
+      "radius_m": 300
+     },
+     "text": {
+      "en": "Ambulance coming on IV Avenue Road. Please keep left and give way.",
+      "hi": "IV Avenue Road पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+     },
+     "approved_by": "authority",
+     "started_at": "2026-12-27T09:23:16.414017+00:00",
+     "ended_at": "2026-12-27T09:23:18.736394+00:00",
+     "end_reason": "the ambulance has passed",
+     "sent": {
+      "channel": "SIMULATED",
+      "simulated": true,
+      "people_reached": 0
+     },
+     "nearest_m": 1
+    }
+   },
+   "simulated": true,
+   "case_id": "ExPsDlW3Oi0r"
+  },
+  {
+   "id": 48,
+   "type": "public_alert_started",
+   "at": "2026-12-27T09:23:18.736394+00:00",
+   "urgent": false,
+   "text": {
+    "en": "SIMULATED public alert started on Lodhi Road.",
+    "hi": "Lodhi Road पर नकली (SIMULATED) सार्वजनिक सूचना शुरू।"
+   },
+   "data": {
+    "public_alert": {
+     "id": "PA-KOC150PC",
+     "state": "active",
+     "simulated": true,
+     "label": "SIMULATED",
+     "road": "Lodhi Road",
+     "area": {
+      "lat": 28.59283,
+      "lon": 77.24004,
+      "radius_m": 300
+     },
+     "text": {
+      "en": "Ambulance coming on Lodhi Road. Please keep left and give way.",
+      "hi": "Lodhi Road पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+     },
+     "approved_by": "authority",
+     "started_at": "2026-12-27T09:23:18.736394+00:00",
+     "ended_at": null,
+     "end_reason": null,
+     "sent": {
+      "channel": "SIMULATED",
+      "simulated": true,
+      "people_reached": 0
+     }
+    }
+   },
+   "simulated": true,
+   "case_id": "ExPsDlW3Oi0r"
+  },
+  {
+   "id": 51,
+   "type": "public_alert_ended",
+   "at": "2026-12-27T09:23:25.725341+00:00",
+   "urgent": false,
+   "text": {
+    "en": "SIMULATED public alert ended on Lodhi Road.",
+    "hi": "Lodhi Road पर नकली (SIMULATED) सार्वजनिक सूचना समाप्त।"
+   },
+   "data": {
+    "public_alert": {
+     "id": "PA-KOC150PC",
+     "state": "ended",
+     "simulated": true,
+     "label": "SIMULATED",
+     "road": "Lodhi Road",
+     "area": {
+      "lat": 28.59283,
+      "lon": 77.24004,
+      "radius_m": 300
+     },
+     "text": {
+      "en": "Ambulance coming on Lodhi Road. Please keep left and give way.",
+      "hi": "Lodhi Road पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+     },
+     "approved_by": "authority",
+     "started_at": "2026-12-27T09:23:18.736394+00:00",
+     "ended_at": "2026-12-27T09:23:25.725341+00:00",
+     "end_reason": "the ambulance has passed",
+     "sent": {
+      "channel": "SIMULATED",
+      "simulated": true,
+      "people_reached": 0
+     },
+     "nearest_m": 37
+    }
+   },
+   "simulated": true,
+   "case_id": "ExPsDlW3Oi0r"
+  },
+  {
+   "id": 53,
+   "type": "public_alert_started",
+   "at": "2026-12-27T09:23:25.725341+00:00",
+   "urgent": false,
+   "text": {
+    "en": "SIMULATED public alert started on Defence Colony Flyover.",
+    "hi": "Defence Colony Flyover पर नकली (SIMULATED) सार्वजनिक सूचना शुरू।"
+   },
+   "data": {
+    "public_alert": {
+     "id": "PA-KFuszQWk",
+     "state": "active",
+     "simulated": true,
+     "label": "SIMULATED",
+     "road": "Defence Colony Flyover",
+     "area": {
+      "lat": 28.58237,
+      "lon": 77.23978,
+      "radius_m": 300
+     },
+     "text": {
+      "en": "Ambulance coming on Defence Colony Flyover. Please keep left and give way.",
+      "hi": "Defence Colony Flyover पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+     },
+     "approved_by": "authority",
+     "started_at": "2026-12-27T09:23:25.725341+00:00",
+     "ended_at": null,
+     "end_reason": null,
+     "sent": {
+      "channel": "SIMULATED",
+      "simulated": true,
+      "people_reached": 0
+     }
+    }
+   },
+   "simulated": true,
+   "case_id": "ExPsDlW3Oi0r"
+  },
+  {
+   "id": 55,
+   "type": "public_alert_ended",
+   "at": "2026-12-27T09:23:33.665111+00:00",
+   "urgent": false,
+   "text": {
+    "en": "SIMULATED public alert ended on Defence Colony Flyover.",
+    "hi": "Defence Colony Flyover पर नकली (SIMULATED) सार्वजनिक सूचना समाप्त।"
+   },
+   "data": {
+    "public_alert": {
+     "id": "PA-KFuszQWk",
+     "state": "ended",
+     "simulated": true,
+     "label": "SIMULATED",
+     "road": "Defence Colony Flyover",
+     "area": {
+      "lat": 28.58237,
+      "lon": 77.23978,
+      "radius_m": 300
+     },
+     "text": {
+      "en": "Ambulance coming on Defence Colony Flyover. Please keep left and give way.",
+      "hi": "Defence Colony Flyover पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+     },
+     "approved_by": "authority",
+     "started_at": "2026-12-27T09:23:25.725341+00:00",
+     "ended_at": "2026-12-27T09:23:33.665111+00:00",
      "end_reason": "the ambulance has passed",
      "sent": {
       "channel": "SIMULATED",
@@ -395,12 +710,91 @@
     }
    },
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
-   "id": 35,
+   "id": 57,
+   "type": "public_alert_started",
+   "at": "2026-12-27T09:23:33.665111+00:00",
+   "urgent": false,
+   "text": {
+    "en": "SIMULATED public alert started on Lala Lajpat Rai Path.",
+    "hi": "Lala Lajpat Rai Path पर नकली (SIMULATED) सार्वजनिक सूचना शुरू।"
+   },
+   "data": {
+    "public_alert": {
+     "id": "PA-6Ui8sQ5I",
+     "state": "active",
+     "simulated": true,
+     "label": "SIMULATED",
+     "road": "Lala Lajpat Rai Path",
+     "area": {
+      "lat": 28.57285,
+      "lon": 77.23761,
+      "radius_m": 300
+     },
+     "text": {
+      "en": "Ambulance coming on Lala Lajpat Rai Path. Please keep left and give way.",
+      "hi": "Lala Lajpat Rai Path पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+     },
+     "approved_by": "authority",
+     "started_at": "2026-12-27T09:23:33.665111+00:00",
+     "ended_at": null,
+     "end_reason": null,
+     "sent": {
+      "channel": "SIMULATED",
+      "simulated": true,
+      "people_reached": 0
+     }
+    }
+   },
+   "simulated": true,
+   "case_id": "ExPsDlW3Oi0r"
+  },
+  {
+   "id": 60,
+   "type": "public_alert_ended",
+   "at": "2026-12-27T09:23:40.684004+00:00",
+   "urgent": false,
+   "text": {
+    "en": "SIMULATED public alert ended on Lala Lajpat Rai Path.",
+    "hi": "Lala Lajpat Rai Path पर नकली (SIMULATED) सार्वजनिक सूचना समाप्त।"
+   },
+   "data": {
+    "public_alert": {
+     "id": "PA-6Ui8sQ5I",
+     "state": "ended",
+     "simulated": true,
+     "label": "SIMULATED",
+     "road": "Lala Lajpat Rai Path",
+     "area": {
+      "lat": 28.57285,
+      "lon": 77.23761,
+      "radius_m": 300
+     },
+     "text": {
+      "en": "Ambulance coming on Lala Lajpat Rai Path. Please keep left and give way.",
+      "hi": "Lala Lajpat Rai Path पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
+     },
+     "approved_by": "authority",
+     "started_at": "2026-12-27T09:23:33.665111+00:00",
+     "ended_at": "2026-12-27T09:23:40.684004+00:00",
+     "end_reason": "the ambulance has passed",
+     "sent": {
+      "channel": "SIMULATED",
+      "simulated": true,
+      "people_reached": 0
+     },
+     "nearest_m": 4
+    }
+   },
+   "simulated": true,
+   "case_id": "ExPsDlW3Oi0r"
+  },
+  {
+   "id": 63,
    "type": "step_done",
-   "at": "2026-12-27T08:25:00.129853+00:00",
+   "at": "2026-12-27T09:23:42.009366+00:00",
    "urgent": false,
    "text": {
     "en": "The ambulance reached the hospital.",
@@ -410,36 +804,36 @@
     "step": "reached_hospital"
    },
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
-   "id": 38,
+   "id": 66,
    "type": "step_done",
-   "at": "2026-12-27T08:25:00.448203+00:00",
+   "at": "2026-12-27T09:23:42.128837+00:00",
    "urgent": false,
    "text": {
-    "en": "Handover is done.",
-    "hi": "मरीज़ सौंप दिया गया।"
+    "en": "The driver handed the patient over.",
+    "hi": "चालक ने मरीज़ सौंप दिया।"
    },
    "data": {
     "step": "handover_done"
    },
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   },
   {
-   "id": 39,
+   "id": 68,
    "type": "case_closed",
-   "at": "2026-12-27T08:25:00.448203+00:00",
+   "at": "2026-12-27T09:23:42.168280+00:00",
    "urgent": false,
    "text": {
-    "en": "Transfer finished for patient P-2ZPPR.",
-    "hi": "मरीज़ P-2ZPPR का ट्रांसफ़र पूरा हुआ।"
+    "en": "Transfer finished for patient P-3W7TG.",
+    "hi": "मरीज़ P-3W7TG का ट्रांसफ़र पूरा हुआ।"
    },
    "data": {},
    "simulated": true,
-   "case_id": "_Fp5L6E9SUM7"
+   "case_id": "ExPsDlW3Oi0r"
   }
  ],
- "last_id": 39
+ "last_id": 68
 }

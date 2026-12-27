@@ -10,6 +10,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from api_service import Refused
+from workflow_text import PRIVACY
 
 Priority = Literal["critical", "urgent", "stable"]
 Need = Literal["icu_bed", "ventilator", "oxygen", "blood", "specialist", "cath_lab", "operation_theatre", "other"]
@@ -19,7 +20,8 @@ Equipment = Literal["stretcher", "oxygen", "ventilator", "monitor", "blood_box"]
 Role = Literal["sending_hospital", "ambulance_service", "driver", "receiving_hospital", "authority", "operator"]
 Step = Literal["accepted", "started", "reached_patient", "patient_on_board", "on_the_way", "reached_hospital", "handover_done"]
 CheckState = Literal["not_started", "arranging", "ready"]
-CaseStatus = Literal["open", "closed", "cancelled"]
+CaseStatus = Literal["open", "waiting_for_confirmation", "closed", "closed_unconfirmed", "cancelled"]
+TYPED = PRIVACY["en"]  # said with every field a person types freely in
 Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 
@@ -36,7 +38,7 @@ class LoginIn(In):
 
 
 class NoteIn(In):
-    text: str = Field(max_length=2000)
+    text: str = Field(max_length=2000, description=TYPED)
 
 
 class ShortlistIn(In):
@@ -46,14 +48,14 @@ class ShortlistIn(In):
 
 class ReferralIn(In):
     priority: Priority
-    reason: Line
+    reason: Line = Field(description=TYPED)
     needs: list[Need] = Field(max_length=8)
-    other_need: Short | None = None
+    other_need: Short | None = Field(None, description=TYPED)
     age_group: AgeGroup
     ambulance_type: AmbulanceType
     receiving_hospital: str = Field(max_length=64)
-    contact_person: Short
-    note: str | None = Field(None, max_length=600)
+    contact_person: Short = Field(description="hospital staff or desk. " + TYPED)
+    note: str | None = Field(None, max_length=600, description=TYPED)
     ai_filled: list[Literal["reason", "needs", "other_need", "ambulance_type", "age_group", "contact_person", "note"]] = []
     staff_confirmed: bool = Field(description="true once a member of staff has checked the form")
     request_id: str | None = Field(None, min_length=8, max_length=64, description="made by the screen; the same one never makes two cases")
@@ -61,23 +63,28 @@ class ReferralIn(In):
 
 class AnswerIn(In):
     answer: Literal["accepted", "accepted_with_limits", "declined"]
-    reason: str | None = Field(None, max_length=300)
-    limits: str | None = Field(None, max_length=300)
+    reason: str | None = Field(None, max_length=300, description=TYPED)
+    limits: str | None = Field(None, max_length=300, description=TYPED)
     cannot_provide: list[Need] = []
 
 
 class HospitalIn(In):
     receiving_hospital: str = Field(max_length=64)
-    reason: str | None = Field(None, max_length=300)
+    reason: str | None = Field(None, max_length=300, description=TYPED)
 
 
 class ReasonIn(In):
-    reason: Line
+    reason: Line = Field(description=TYPED)
+
+
+class NotArrivedIn(In):
+    note: str | None = Field(None, max_length=300, description=TYPED)
 
 
 class AssignIn(In):
     ambulance_id: str = Field(max_length=32)
-    reason: str | None = Field(None, max_length=300, description="needed only to replace an ambulance")
+    reason: str | None = Field(None, max_length=300, description="needed only to replace an ambulance. " + TYPED)
+    basic_reason: str | None = Field(None, max_length=300, description="needed only to give a basic ambulance to a case that asked for an advanced one. " + TYPED)
 
 
 class StepIn(In):
@@ -100,15 +107,15 @@ class PositionIn(In):
 
 class ChecklistIn(In):
     status: CheckState
-    who: Short | None = None
+    who: Short | None = Field(None, description="hospital staff or team. " + TYPED)
 
 
 class GateIn(In):
-    gate: Short
+    gate: Short = Field(description=TYPED)
 
 
 class AlertIn(In):
-    action: Literal["acknowledge", "clearing", "approve_public", "stop_public"]
+    action: Literal["acknowledge", "clearing", "approve_public", "pause_public", "resume_public", "stop_public"]
 
 
 class SimulateIn(In):
@@ -153,6 +160,12 @@ class Option(Out):
     label: Text
 
 
+class TextHelp(Out):
+    form: str
+    field: str
+    text: Text
+
+
 class OptionsOut(Out):
     priorities: list[Option]
     needs: list[Option]
@@ -166,6 +179,9 @@ class OptionsOut(Out):
     hospital_answer_s: int
     demo_mode: bool
     sample_referrals: list[dict[str, Any]]
+    text_help: list[TextHelp] = Field(description="show it beside every field that a person types in")
+    confirm_remind_s: int
+    confirm_close_s: int
     hindi_checked: bool
 
 
@@ -297,6 +313,30 @@ class PositionInfo(Out):
     simulated: bool
 
 
+class Confirmation(Out):
+    """The two taps of a handover."""
+    state: Literal["waiting", "confirmed", "confirmed_late", "not_confirmed", "not_arrived"] | None = Field(description="null before the driver's tap")
+    driver_at: str | None = Field(description="Handover done")
+    hospital_at: str | None = Field(description="Patient received")
+    reminders: int
+    reminded_at: str | None
+    not_arrived_at: str | None
+    note: str | None
+
+
+class BasicForAdvanced(Out):
+    reason: str
+    missing_equipment: list[Equipment]
+    confirmed_by: str
+    at: str
+
+
+class HandoverTimes(Out):
+    driver_at: str | None
+    hospital_at: str | None
+    state: str | None
+
+
 class CaseOut(Out):
     """Fields a role may not see are left out, not null."""
     id: str
@@ -323,6 +363,8 @@ class CaseOut(Out):
     equipment_needed: list[Option] | None = Field(None, description="driver only")
     equipment_check: EquipmentCheck | None = None
     help: HelpCall | None = None
+    confirmation: Confirmation | None = None
+    basic_for_advanced: BasicForAdvanced | None = Field(None, description="not for the driver")
     checklist: list[CheckItem] | None = None
     readiness: Readiness | None = None
     position: PositionInfo | None = None
@@ -389,6 +431,7 @@ class TimelineOut(Out):
     minutes: dict[str, float]
     total_minutes: float | None
     slowest: str | None
+    handover: HandoverTimes
     note: str
     time_saved: None
     time_saved_note: str
@@ -458,6 +501,12 @@ class PublicAlert(Out):
     nearest_m: int | None = None
 
 
+class PublicApproval(Out):
+    state: Literal["not_approved", "approved", "paused", "stopped", "needs_approval"]
+    approved_at: str | None
+    approved_by: str | None
+
+
 class AlertOut(Out):
     """What the authority sees: nothing about the patient."""
     id: str
@@ -468,7 +517,8 @@ class AlertOut(Out):
     acknowledged_at: str | None
     clearing_at: str | None
     ended_at: str | None
-    public: list[PublicAlert]
+    public_approval: PublicApproval
+    public: list[PublicAlert] = Field(description="one for each area, the newest last; at most one is active")
     simulated: bool
     position: PositionInfo | None
     eta: Estimate | None
@@ -584,7 +634,7 @@ def add(app, flow, user):
 
     @path("post", "/cases/{case_id}/assign", CaseOut)
     def assign(case_id: str, body: AssignIn, who=ambulances):
-        return flow.assign(*who, case_id, body.ambulance_id, body.reason)
+        return flow.assign(*who, case_id, body.ambulance_id, body.reason, body.basic_reason)
 
     @path("post", "/cases/{case_id}/help/seen", CaseOut)
     def help_seen(case_id: str, who=ambulances):
@@ -617,6 +667,14 @@ def add(app, flow, user):
     @path("post", "/cases/{case_id}/gate", CaseOut)
     def gate(case_id: str, body: GateIn, who=receiver):
         return flow.gate(*who, case_id, body.gate)
+
+    @path("post", "/cases/{case_id}/received", CaseOut)
+    def received(case_id: str, who=receiver):
+        return flow.received(*who, case_id)
+
+    @path("post", "/cases/{case_id}/not-arrived", CaseOut)
+    def not_arrived(case_id: str, body: NotArrivedIn, who=receiver):
+        return flow.not_arrived(*who, case_id, body.note)
 
     @path("get", "/cases/{case_id}/timeline", TimelineOut)
     def timeline(case_id: str, who=people):
@@ -692,3 +750,5 @@ def add(app, flow, user):
             await socket.close(code=1008)
         except WebSocketDisconnect:
             pass
+        except Exception as error:  # never the words of the error: they may hold typed text
+            print(f"live updates: {type(error).__name__}", flush=True)

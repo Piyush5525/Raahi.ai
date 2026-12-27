@@ -1,5 +1,5 @@
 {
- "state": "ready",
+ "state": "off",
  "reason": null,
- "message": null
+ "message": "AI is off. Fill in the form by hand."
 }

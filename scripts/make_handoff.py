@@ -1,6 +1,6 @@
-"""Write the parts of docs/frontend_handoff/ that come from the code: openapi.json, types.ts, API.md, EVENTS.md.
+"""Write the parts of docs/frontend_handoff/ that come from the code: openapi.json, types.ts, API.md, EVENTS.md, examples/.
 
-    .venv\\Scripts\\python.exe scripts\\run_workflow.py --save-examples    # first, for real examples
+    .venv\\Scripts\\python.exe scripts\\run_workflow.py --scenario normal --save-examples    # first: also forgot and basic
     .venv\\Scripts\\python.exe scripts\\make_handoff.py
 """
 import json
@@ -16,6 +16,7 @@ from api_app import create_app  # noqa: E402
 from workflow_text import EVENTS, URGENT  # noqa: E402
 
 OUT = ROOT / "docs" / "frontend_handoff"
+PARTS = ROOT / "data" / "handoff_parts"
 S, A, D, R, P = "sending_hospital", "ambulance_service", "driver", "receiving_hospital", "authority"
 
 # path -> what it does, in simple English, and its own errors
@@ -47,15 +48,20 @@ ABOUT = {
     "POST /api/cases/{case_id}/hospital": ("Choose another hospital. The driver, the ambulance service and both hospitals are told at once. "
                                            "`reason` is needed only if the present hospital has not declined.",
                                            ["409: that hospital declined already, or the ambulance has arrived"]),
-    "POST /api/cases/{case_id}/cancel": ("Cancel the transfer, with a reason. The ambulance is free again.", ["409: already closed or cancelled"]),
+    "POST /api/cases/{case_id}/cancel": ("Cancel the transfer, with a reason. The ambulance is free again. Also possible after the hospital said that the patient "
+                                         "has not arrived, to end that case by hand.", ["409: already closed or cancelled, or handed over"]),
     "GET /api/ambulances": ("All ambulances, free or busy.", []),
     "GET /api/cases/{case_id}/ambulances": ("Free ambulances for this case: right type first, then nearest. `warnings` says what does not fit.", []),
     "POST /api/cases/{case_id}/assign": ("Give the job to an ambulance. To replace one, call it again with another `ambulance_id` and a `reason`: "
-                                         "the steps start again for the new driver.",
-                                         ["409: that ambulance already has a job. Load the list again", "422: replacing without a reason"]),
+                                         "the steps start again for the new driver. **Basic ambulance for an advanced case** (`right_type: false`): allowed, but ask the user "
+                                         "to confirm with a short reason and send it as `basic_reason`. Both hospitals are told which equipment is missing.",
+                                         ["409: that ambulance already has a job. Load the list again", "422: replacing without a `reason`",
+                                          "422 with `detail.needs_field` = `basic_reason`: confirm the basic ambulance with a reason and send again"]),
     "POST /api/cases/{case_id}/help/seen": ("Tell the driver that the call for help was seen.", ["409: nobody asked for help"]),
     "POST /api/cases/{case_id}/steps": ("The driver's main button. Send `next_step` from the case. Order: accepted, started, reached_patient, "
-                                        "patient_on_board, on_the_way, reached_hospital, handover_done. A second tap is safe: it gives `\"repeated\": true`.",
+                                        "patient_on_board, on_the_way, reached_hospital, handover_done. A second tap is safe: it gives `\"repeated\": true`. "
+                                        "After `handover_done` the trip is over: the ambulance is free, the location track is deleted, and the case is "
+                                        "`waiting_for_confirmation` until the hospital taps \"Patient received\".",
                                         ["409: wrong order. `detail.next_step` says what comes next"]),
     "POST /api/cases/{case_id}/equipment-check": ("What is on board. Use `equipment_needed` from the case. It only warns: never block the Start button.", []),
     "POST /api/cases/{case_id}/help": ("One tap: \"Need help\". Send `{}` or a kind.", []),
@@ -66,16 +72,24 @@ ABOUT = {
                                            ["409: before accepting or after arriving", "422: far outside the city"]),
     "POST /api/cases/{case_id}/checklist/{item_id}": ("Change one item. `item_id` is the `id` in `checklist`.", ["409: accept the patient first"]),
     "POST /api/cases/{case_id}/gate": ("Say which gate to use. This also marks `entry_gate` as ready.", ["409: accept the patient first"]),
-    "GET /api/cases/{case_id}/timeline": ("Every saved step, the minutes of each part, and the slowest part. Never show \"time saved\": we have no real "
+    "POST /api/cases/{case_id}/received": ("The hospital's tap: \"Patient received\". Send no body. It closes the case. It also works a little early, once the driver has tapped "
+                                           "\"Reached hospital\"; the case then closes at the driver's tap. After the case closed by itself, it still works: the case stays "
+                                           "`closed_unconfirmed`, and `confirmation.state` becomes `confirmed_late`.", ["409: the ambulance has not reached the hospital, or the case was cancelled"]),
+    "POST /api/cases/{case_id}/not-arrived": ("The hospital says that the patient is not there, though the driver tapped \"Handover done\". The case stays open (or opens again), and the "
+                                              "ambulance service and the sending hospital are alerted at once. It then waits until the hospital taps \"Patient received\" or the "
+                                              "sender cancels it. `note` is optional: `{}` is enough.", ["409: no handover was reported, or the hospital has already confirmed"]),
+    "GET /api/cases/{case_id}/timeline": ("Every saved step, the minutes of each part, and the slowest part. `handover` holds both taps: show both times. Never show \"time saved\": we have no real "
                                           "numbers from before.", []),
     "GET /api/cases/{case_id}/audit": ("Who did what and when. The sending hospital sees everything; others see what their own side did.", []),
     "GET /api/times": ("Average minutes over your finished cases. SIMULATED and real cases are kept apart.", []),
     "GET /api/alerts": ("Emergencies for the traffic police. `?open_only=false` also gives the finished ones. No patient details.", []),
     "GET /api/alerts/{alert_id}": ("One emergency, with the ambulance's position and arrival estimate.", ["404: no such alert"]),
-    "POST /api/alerts/{alert_id}/action": ("`acknowledge`; `clearing` (\"we are clearing the way\"); `approve_public` (starts one SIMULATED public alert for "
-                                           "a small area ahead); `stop_public`. The alert ends by itself when the ambulance has passed; approve again for the next area. "
-                                           "`text` in `public` is what the phone preview shows and speaks. **Always label it SIMULATED.**",
-                                           ["409: the ambulance has not left yet, its position is not known or is old, or the emergency is over"]),
+    "POST /api/alerts/{alert_id}/action": ("`acknowledge`; `clearing` (\"we are clearing the way\"); `approve_public`; `pause_public`; `resume_public`; "
+                                           "`stop_public`. **One approval covers the whole trip.** The server then warns one small area ahead at a time and moves on by itself as the ambulance "
+                                           "drives. `public_approval.state` is `not_approved`, `approved`, `paused`, `stopped`, or `needs_approval`: the destination changed, so ask again. "
+                                           "`public` lists the areas, the newest last; at most one is `active`, and there may be none for a while. Its `text` is what the "
+                                           "phone preview shows and speaks. **Always label it SIMULATED.**",
+                                           ["409: nothing is approved to pause or stop, a new destination is still being chosen, or the emergency is over"]),
     "GET /api/events": ("Events you missed, oldest first, at most 200. Use the last `id` you have as `after`.", []),
     "POST /api/demo/cases/{case_id}/drive": ("**Demo only.** Moves a SIMULATED ambulance by itself. `speed` 1 to 30 times normal. With `auto_steps: true` it also "
                                              "taps the driver's buttons, so the whole journey plays without a driver screen. It stops if the server restarts.",
@@ -108,9 +122,16 @@ SENT = {  # event -> (to, when)
     "emergency_ended": ([P], "the ambulance arrived, the case was cancelled, or the ambulance was replaced"),
     "authority_acknowledged": ([D, A], "the authority acknowledges"),
     "authority_clearing": ([D, A], "the authority says that it is clearing the way"),
-    "public_alert_started": ([P, A, D], "the authority approves a public alert. SIMULATED: nobody is called or messaged"),
-    "public_alert_ended": ([P, A, D], "the ambulance has passed, went another way, 10 minutes are over, or the authority stops it"),
-    "case_closed": ([S, R, A, D], "the driver taps \"Handover done\""),
+    "public_alerts_changed": ([P, A], "the authority approves, pauses, resumes or stops the public alerts: `data.state`"),
+    "public_approval_needed": ([P], "the destination changed after the approval. Nothing goes out until the authority approves again"),
+    "public_alert_started": ([P, A, D], "a small area ahead is warned. It comes several times in a trip. SIMULATED: nobody is called or messaged"),
+    "public_alert_ended": ([P, A, D], "the area is over: `data.public_alert.end_reason` says why (passed, left our estimated route, paused, stopped, destination changed, position lost, too long)"),
+    "basic_ambulance_assigned": ([S, R], "a basic ambulance is coming though an advanced one was asked for. `data.missing_equipment`"),
+    "handover_reminder": ([R], "the hospital has not confirmed 5 minutes after the driver's \"Handover done\" (setting), and again every 5 minutes"),
+    "patient_received": ([S, A, R], "the hospital taps \"Patient received\""),
+    "patient_not_arrived": ([A, S, R], "the hospital says that the patient has not arrived. **Show this very clearly**"),
+    "case_closed": ([S, R, A, D], "both the driver and the hospital have tapped"),
+    "case_closed_unconfirmed": ([S, R, A, D], "the hospital has not confirmed for 30 minutes (setting)"),
     "case_cancelled": ([S, R, A, D], "the sender cancels"),
 }
 
@@ -188,9 +209,10 @@ def api_md(made, calls):
            "- Times are UTC, like `2026-12-27T08:15:00+00:00`. `new Date(text)` shows them in local time.",
            "- Texts for people come as `{\"en\": ..., \"hi\": ...}`. **The Hindi has not been checked by a person.**",
            "- `eta` is an **estimate, not validated for ambulances**. Always show the word \"estimate\", and the range `minutes_low` to `minutes_high`.",
-           "- `simulated: true` must be shown as SIMULATED.", "- After every change the server answers with the whole new case, so you can show that at once.", "",
+           "- `simulated: true` must be shown as SIMULATED.", "- Beside every field that a person types in, show the text from `text_help` in `/api/options`: \"Do not type the patient's name, phone number or address.\"",
+           "- After every change the server answers with the whole new case, so you can show that at once.", "",
            "## Errors", "", "An error looks like `{\"detail\": ...}`. `detail` is one of:", "",
-           "- a text in English: show it, or your own words;", "- an object with `message` and `next_step` (only 409 from `/steps`);",
+           "- a text in English: show it, or your own words;", "- an object with `message` and more: `next_step` (409 from `/steps`), or `needs_field` and `missing_equipment` (422 from `/assign`);",
            "- a list (422, wrong fields): each entry has `loc` (which field) and `msg`.", "",
            "| code | meaning |", "|---|---|", "| 401 | not signed in, or the token is over 12 hours old: go to sign in |",
            "| 403 | this role may not do that |", "| 404 | no such case, or it is not yours |", "| 409 | not possible now. Load the case again |",
@@ -205,14 +227,14 @@ def api_md(made, calls):
         out += [f"## {k}", "", f"**Who:** {who(k)}", "", text, ""]
         kept = calls.get(re.sub(r"\{\w+\}", "{}", k), [])
         good, bad = [c for c in kept if c["status"] < 400], [c for c in kept if c["status"] >= 400]
-        assert good, f"no example of {k}: run scripts/run_workflow.py --save-examples"
+        assert good, f"no example of {k}: run scripts/run_workflow.py --save-examples for each scenario"
         for c in good:
             if c["request"] is not None:
                 out += [f"Send (as `{c['user']}`):", "", block(c["request"]), ""]
             out += [f"Comes back ({c['status']}):", "", block(c["response"], 45 if len(good) == 1 else 30), ""]
         if errors:
             out += ["Errors:", "", *(f"- {e}" for e in errors), ""]
-        for c in bad[:1]:
+        for c in bad[:3]:
             out += [f"Example of an error ({c['status']}), after sending " + (f"`{json.dumps(c['request'], ensure_ascii=False)[:160]}`" if c["request"] else "this")
                     + f" as `{c['user']}`:", "", block(c["response"]), ""]
     return "\n".join(out)
@@ -249,12 +271,51 @@ def events_md(events):
     return "\n".join(out)
 
 
+def examples():
+    """The kept answers of the three scenarios put together, and written as small files that can stand in for the server."""
+    parts = {}
+    for name in ("normal", "forgot", "basic"):
+        text = (PARTS / f"{name}.json").read_text(encoding="utf-8").replace("Zeta-marker: on oxygen", "On oxygen")
+        parts[name] = json.loads(text)
+    calls, events = parts["normal"]["calls"], {}
+    note = "POST /api/referrals/from-note"
+    kept = json.loads((OUT / "examples" / "calls.json").read_text(encoding="utf-8")).get(note, []) if (OUT / "examples" / "calls.json").exists() else []
+    have = {c["response"].get("ai") for c in calls[note]}
+    calls[note] = sorted(calls[note] + [c for c in kept if c["response"].get("ai") not in have],  # the AI is off in most runs
+                         key=lambda c: ["ready", "loading", "off", None].index(c["response"].get("ai")))
+    for name in ("forgot", "basic"):
+        for call, more in parts[name]["calls"].items():
+            mine = calls.setdefault(call, [])
+            new = not any(c["status"] < 400 for c in mine)
+            mine += [c for c in more if new and c["status"] < 400 or c["status"] >= 400 and c["response"] not in [m["response"] for m in mine]
+                     or c["status"] < 400 and (c["request"] or {}).get("basic_reason")]
+    for part in parts.values():
+        for kind, seen in part["events"].items():
+            known = events.setdefault(kind, seen)
+            known["sent_to"] += [u for u in seen["sent_to"] if u not in known["sent_to"]]
+    folder = OUT / "examples"
+    folder.mkdir(parents=True, exist_ok=True)
+    dump = lambda file, what: (folder / file).write_text(json.dumps(what, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+    dump("calls.json", dict(sorted(calls.items())))
+    dump("events.json", events)
+    for name, kept in calls.items():
+        good = next((c["response"] for c in kept if c["status"] < 400), None)
+        dump(re.sub(r"[^a-z0-9]+", "_", name.lower().replace("/api", "")).strip("_") + ".json", good)
+    for user, view in parts["normal"]["views"].items():
+        dump(f"case_for_{user.rstrip('2')}.json", view)
+    late = parts["forgot"]["calls"]
+    dump("case_waiting_for_confirmation.json", late["GET /api/cases/{case}"][0]["response"])
+    dump("case_patient_not_arrived.json", late["POST /api/cases/{case}/not-arrived"][0]["response"])
+    dump("case_closed_unconfirmed.json", late["POST /api/cases/{case}/received"][0]["response"])
+    assert "Zeta" not in json.dumps(calls) and "waiting_for_confirmation" in json.dumps(late["GET /api/cases/{case}"][0]["response"]["status"])
+    return calls, events
+
+
 def main():
     made = app()
-    calls = json.loads((OUT / "examples" / "calls.json").read_text(encoding="utf-8"))
-    events = json.loads((OUT / "examples" / "events.json").read_text(encoding="utf-8"))
+    calls, events = examples()
     whole = made.openapi()
-    whole["info"] = {"title": "Raahi.ai transfer API", "version": "1.0.0", "description": "SIMULATED demo. See API.md."}
+    whole["info"] = {"title": "Raahi.ai transfer API", "version": "1.1.0", "description": "SIMULATED demo. See API.md."}
     whole["paths"] = {k: v for k, v in whole["paths"].items() if k.startswith("/api/")}
     used, new = set(), set(re.findall(r"#/components/schemas/(\w+)", json.dumps(whole["paths"]))) | {"PositionInfo", "Estimate", "LiveEvent"}
     while new - used:

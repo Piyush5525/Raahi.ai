@@ -1,6 +1,7 @@
 """The web layer: FastAPI, served on 127.0.0.1 only. All rules are in api_service.py."""
 import asyncio
 import contextlib
+import traceback
 from datetime import datetime
 from typing import Literal
 
@@ -103,7 +104,15 @@ def create_app(service, extra=None):
         length = request.headers.get("content-length")
         if request.method == "POST" and (length is None or not length.isdigit() or int(length) > MAX_BODY):
             return JSONResponse({"detail": "request too large or without a length"}, status_code=413)
-        response = await call_next(request)
+        try:
+            response = await call_next(request)
+        except Exception as error:
+            if not request.url.path.startswith("/api/"):
+                raise
+            # an error's own words can hold what somebody typed about a patient, so only its kind and place are written
+            last = traceback.extract_tb(error.__traceback__)[-1]
+            print(f"error in {request.method} /api: {type(error).__name__} at {last.filename}:{last.lineno}", flush=True)
+            response = JSONResponse({"detail": "something went wrong on the server"}, status_code=500)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"

@@ -1,0 +1,122 @@
+{
+ "id": "Kh7JgUs8KiNg",
+ "status": "waiting_for_confirmation",
+ "hospital_answer": {
+  "state": "accepted",
+  "asked_at": "2026-12-27T09:22:56.642570+00:00",
+  "answered_at": "2026-12-27T09:22:56.651754+00:00",
+  "reason": null,
+  "limits": null,
+  "cannot_provide": [],
+  "reminders": 0,
+  "reminded_at": null
+ },
+ "patient_code": "P-NRA35",
+ "simulated": true,
+ "created_at": "2026-12-27T09:22:56.641573+00:00",
+ "updated_at": "2026-12-27T09:22:57.635687+00:00",
+ "closed_at": null,
+ "cancel_reason": null,
+ "priority": "urgent",
+ "needs": [
+  "oxygen"
+ ],
+ "other_need": null,
+ "ambulance_type": "basic",
+ "sending_hospital": {
+  "id": "demo-north",
+  "name": "Demo North Clinic (fictional)",
+  "lat": 28.5995,
+  "lon": 77.219
+ },
+ "receiving_hospital": {
+  "id": "demo-east",
+  "name": "Demo East Heart Centre (fictional)",
+  "lat": 28.57,
+  "lon": 77.24
+ },
+ "referral": {
+  "priority": "urgent",
+  "reason": "SIMULATED leg fracture",
+  "needs": [
+   "oxygen"
+  ],
+  "other_need": null,
+  "age_group": "adult",
+  "ambulance_type": "basic",
+  "contact_person": "Casualty desk",
+  "note": "On oxygen, 4 litres",
+  "ai_filled": [],
+  "confirmed_by": "sender"
+ },
+ "declined": [],
+ "ambulance": {
+  "id": "AMB-01",
+  "type": "advanced",
+  "driver_name": "Driver One (fictional)",
+  "equipment": [
+   "stretcher",
+   "oxygen",
+   "ventilator",
+   "monitor",
+   "blood_box"
+  ],
+  "assigned_at": "2026-12-27T09:22:56.660556+00:00"
+ },
+ "driver_step": "handover_done",
+ "next_action": null,
+ "equipment_check": null,
+ "help": null,
+ "confirmation": {
+  "state": "waiting",
+  "driver_at": "2026-12-27T09:22:57.635687+00:00",
+  "hospital_at": null,
+  "reminders": 0,
+  "reminded_at": null,
+  "not_arrived_at": null,
+  "note": null
+ },
+ "basic_for_advanced": null,
+ "checklist": [
+  {
+   "id": "oxygen",
+   "label": {
+    "en": "Oxygen",
+    "hi": "ऑक्सीजन"
+   },
+   "status": "not_started",
+   "who": null,
+   "updated_at": null
+  },
+  {
+   "id": "entry_gate",
+   "label": {
+    "en": "Entry gate",
+    "hi": "प्रवेश द्वार"
+   },
+   "status": "not_started",
+   "who": null,
+   "updated_at": null
+  }
+ ],
+ "readiness": {
+  "ready": false,
+  "missing": [
+   "oxygen",
+   "entry_gate"
+  ],
+  "missing_text": [
+   {
+    "en": "Oxygen",
+    "hi": "ऑक्सीजन"
+   },
+   {
+    "en": "Entry gate",
+    "hi": "प्रवेश द्वार"
+   }
+  ],
+  "entry_gate": "Gate 1, Ambulance bay"
+ },
+ "position": null,
+ "eta": null
+}

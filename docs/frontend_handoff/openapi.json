@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Raahi.ai transfer API",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "SIMULATED demo. See API.md."
  },
  "paths": {
@@ -298,7 +298,9 @@
         {
          "enum": [
           "open",
+          "waiting_for_confirmation",
           "closed",
+          "closed_unconfirmed",
           "cancelled"
          ],
          "type": "string"
@@ -543,7 +545,7 @@
       }
      }
     },
-    "description": "Cancel the transfer, with a reason. The ambulance is free again.",
+    "description": "Cancel the transfer, with a reason. The ambulance is free again. Also possible after the hospital said that the patient has not arrived, to end that case by hand.",
     "security": [
      {
       "token": []
@@ -678,7 +680,7 @@
       }
      }
     },
-    "description": "Give the job to an ambulance. To replace one, call it again with another `ambulance_id` and a `reason`: the steps start again for the new driver.",
+    "description": "Give the job to an ambulance. To replace one, call it again with another `ambulance_id` and a `reason`: the steps start again for the new driver. **Basic ambulance for an advanced case** (`right_type: false`): allowed, but ask the user to confirm with a short reason and send it as `basic_reason`. Both hospitals are told which equipment is missing.",
     "security": [
      {
       "token": []
@@ -778,7 +780,7 @@
       }
      }
     },
-    "description": "The driver's main button. Send `next_step` from the case. Order: accepted, started, reached_patient, patient_on_board, on_the_way, reached_hospital, handover_done. A second tap is safe: it gives `\"repeated\": true`.",
+    "description": "The driver's main button. Send `next_step` from the case. Order: accepted, started, reached_patient, patient_on_board, on_the_way, reached_hospital, handover_done. A second tap is safe: it gives `\"repeated\": true`. After `handover_done` the trip is over: the ambulance is free, the location track is deleted, and the case is `waiting_for_confirmation` until the hospital taps \"Patient received\".",
     "security": [
      {
       "token": []
@@ -1115,6 +1117,106 @@
     ]
    }
   },
+  "/api/cases/{case_id}/received": {
+   "post": {
+    "summary": "The hospital's tap: \"Patient received\".",
+    "operationId": "received_api_cases__case_id__received_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "The hospital's tap: \"Patient received\". Send no body. It closes the case. It also works a little early, once the driver has tapped \"Reached hospital\"; the case then closes at the driver's tap. After the case closed by itself, it still works: the case stays `closed_unconfirmed`, and `confirmation.state` becomes `confirmed_late`.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
+  "/api/cases/{case_id}/not-arrived": {
+   "post": {
+    "summary": "The hospital says that the patient is not there, though the driver tapped \"Handover done\".",
+    "operationId": "not_arrived_api_cases__case_id__not_arrived_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NotArrivedIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "description": "The hospital says that the patient is not there, though the driver tapped \"Handover done\". The case stays open (or opens again), and the ambulance service and the sending hospital are alerted at once. It then waits until the hospital taps \"Patient received\" or the sender cancels it. `note` is optional: `{}` is enough.",
+    "security": [
+     {
+      "token": []
+     }
+    ]
+   }
+  },
   "/api/cases/{case_id}/timeline": {
    "get": {
     "summary": "Every saved step, the minutes of each part, and the slowest part.",
@@ -1152,7 +1254,7 @@
       }
      }
     },
-    "description": "Every saved step, the minutes of each part, and the slowest part. Never show \"time saved\": we have no real numbers from before.",
+    "description": "Every saved step, the minutes of each part, and the slowest part. `handover` holds both taps: show both times. Never show \"time saved\": we have no real numbers from before.",
     "security": [
      {
       "token": []
@@ -1333,7 +1435,7 @@
   },
   "/api/alerts/{alert_id}/action": {
    "post": {
-    "summary": "`acknowledge`; `clearing` (\"we are clearing the way\"); `approve_public` (starts one SIMULATED public alert for a small area ahead); `stop_public`.",
+    "summary": "`acknowledge`; `clearing` (\"we are clearing the way\"); `approve_public`; `pause_public`; `resume_public`; `stop_public`.",
     "operationId": "alert_action_api_alerts__alert_id__action_post",
     "parameters": [
      {
@@ -1378,7 +1480,7 @@
       }
      }
     },
-    "description": "`acknowledge`; `clearing` (\"we are clearing the way\"); `approve_public` (starts one SIMULATED public alert for a small area ahead); `stop_public`. The alert ends by itself when the ambulance has passed; approve again for the next area. `text` in `public` is what the phone preview shows and speaks. **Always label it SIMULATED.**",
+    "description": "`acknowledge`; `clearing` (\"we are clearing the way\"); `approve_public`; `pause_public`; `resume_public`; `stop_public`. **One approval covers the whole trip.** The server then warns one small area ahead at a time and moves on by itself as the ambulance drives. `public_approval.state` is `not_approved`, `approved`, `paused`, `stopped`, or `needs_approval`: the destination changed, so ask again. `public` lists the areas, the newest last; at most one is `active`, and there may be none for a while. Its `text` is what the phone preview shows and speaks. **Always label it SIMULATED.**",
     "security": [
      {
       "token": []
@@ -1592,6 +1694,8 @@
        "acknowledge",
        "clearing",
        "approve_public",
+       "pause_public",
+       "resume_public",
        "stop_public"
       ],
       "title": "Action"
@@ -1663,12 +1767,16 @@
       ],
       "title": "Ended At"
      },
+     "public_approval": {
+      "$ref": "#/components/schemas/PublicApproval"
+     },
      "public": {
       "items": {
        "$ref": "#/components/schemas/PublicAlert"
       },
       "type": "array",
-      "title": "Public"
+      "title": "Public",
+      "description": "one for each area, the newest last; at most one is active"
      },
      "simulated": {
       "type": "boolean",
@@ -1706,6 +1814,7 @@
      "acknowledged_at",
      "clearing_at",
      "ended_at",
+     "public_approval",
      "public",
      "simulated",
      "position",
@@ -1752,7 +1861,8 @@
         "type": "null"
        }
       ],
-      "title": "Reason"
+      "title": "Reason",
+      "description": "Do not type the patient's name, phone number or address."
      },
      "limits": {
       "anyOf": [
@@ -1764,7 +1874,8 @@
         "type": "null"
        }
       ],
-      "title": "Limits"
+      "title": "Limits",
+      "description": "Do not type the patient's name, phone number or address."
      },
      "cannot_provide": {
       "items": {
@@ -1834,7 +1945,20 @@
        }
       ],
       "title": "Reason",
-      "description": "needed only to replace an ambulance"
+      "description": "needed only to replace an ambulance. Do not type the patient's name, phone number or address."
+     },
+     "basic_reason": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Basic Reason",
+      "description": "needed only to give a basic ambulance to a case that asked for an advanced one. Do not type the patient's name, phone number or address."
      }
     },
     "additionalProperties": false,
@@ -1956,6 +2080,45 @@
     ],
     "title": "AveragesOut"
    },
+   "BasicForAdvanced": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     },
+     "missing_equipment": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "stretcher",
+        "oxygen",
+        "ventilator",
+        "monitor",
+        "blood_box"
+       ]
+      },
+      "type": "array",
+      "title": "Missing Equipment"
+     },
+     "confirmed_by": {
+      "type": "string",
+      "title": "Confirmed By"
+     },
+     "at": {
+      "type": "string",
+      "title": "At"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "reason",
+     "missing_equipment",
+     "confirmed_by",
+     "at"
+    ],
+    "title": "BasicForAdvanced"
+   },
    "CaseAmbulance": {
     "properties": {
      "id": {
@@ -2014,7 +2177,9 @@
       "type": "string",
       "enum": [
        "open",
+       "waiting_for_confirmation",
        "closed",
+       "closed_unconfirmed",
        "cancelled"
       ],
       "title": "Status"
@@ -2298,6 +2463,27 @@
        }
       ]
      },
+     "confirmation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Confirmation"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "basic_for_advanced": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/BasicForAdvanced"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "not for the driver"
+     },
      "checklist": {
       "anyOf": [
        {
@@ -2471,7 +2657,8 @@
         "type": "null"
        }
       ],
-      "title": "Who"
+      "title": "Who",
+      "description": "hospital staff or team. Do not type the patient's name, phone number or address."
      }
     },
     "additionalProperties": false,
@@ -2480,6 +2667,103 @@
      "status"
     ],
     "title": "ChecklistIn"
+   },
+   "Confirmation": {
+    "properties": {
+     "state": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "waiting",
+         "confirmed",
+         "confirmed_late",
+         "not_confirmed",
+         "not_arrived"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "State",
+      "description": "null before the driver's tap"
+     },
+     "driver_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Driver At",
+      "description": "Handover done"
+     },
+     "hospital_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hospital At",
+      "description": "Patient received"
+     },
+     "reminders": {
+      "type": "integer",
+      "title": "Reminders"
+     },
+     "reminded_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reminded At"
+     },
+     "not_arrived_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Not Arrived At"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "state",
+     "driver_at",
+     "hospital_at",
+     "reminders",
+     "reminded_at",
+     "not_arrived_at",
+     "note"
+    ],
+    "title": "Confirmation",
+    "description": "The two taps of a handover."
    },
    "DeclinedBy": {
     "properties": {
@@ -2938,7 +3222,8 @@
       "type": "string",
       "maxLength": 80,
       "minLength": 1,
-      "title": "Gate"
+      "title": "Gate",
+      "description": "Do not type the patient's name, phone number or address."
      }
     },
     "additionalProperties": false,
@@ -2960,6 +3245,51 @@
     },
     "type": "object",
     "title": "HTTPValidationError"
+   },
+   "HandoverTimes": {
+    "properties": {
+     "driver_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Driver At"
+     },
+     "hospital_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hospital At"
+     },
+     "state": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "State"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "driver_at",
+     "hospital_at",
+     "state"
+    ],
+    "title": "HandoverTimes"
    },
    "HelpCall": {
     "properties": {
@@ -3154,7 +3484,8 @@
         "type": "null"
        }
       ],
-      "title": "Reason"
+      "title": "Reason",
+      "description": "Do not type the patient's name, phone number or address."
      }
     },
     "additionalProperties": false,
@@ -3373,12 +3704,33 @@
     ],
     "title": "NavigationOut"
    },
+   "NotArrivedIn": {
+    "properties": {
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note",
+      "description": "Do not type the patient's name, phone number or address."
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "NotArrivedIn"
+   },
    "NoteIn": {
     "properties": {
      "text": {
       "type": "string",
       "maxLength": 2000,
-      "title": "Text"
+      "title": "Text",
+      "description": "Do not type the patient's name, phone number or address."
      }
     },
     "additionalProperties": false,
@@ -3547,6 +3899,22 @@
       "type": "array",
       "title": "Sample Referrals"
      },
+     "text_help": {
+      "items": {
+       "$ref": "#/components/schemas/TextHelp"
+      },
+      "type": "array",
+      "title": "Text Help",
+      "description": "show it beside every field that a person types in"
+     },
+     "confirm_remind_s": {
+      "type": "integer",
+      "title": "Confirm Remind S"
+     },
+     "confirm_close_s": {
+      "type": "integer",
+      "title": "Confirm Close S"
+     },
      "hindi_checked": {
       "type": "boolean",
       "title": "Hindi Checked"
@@ -3567,6 +3935,9 @@
      "hospital_answer_s",
      "demo_mode",
      "sample_referrals",
+     "text_help",
+     "confirm_remind_s",
+     "confirm_close_s",
      "hindi_checked"
     ],
     "title": "OptionsOut"
@@ -3784,6 +4155,51 @@
     ],
     "title": "PublicAlert"
    },
+   "PublicApproval": {
+    "properties": {
+     "state": {
+      "type": "string",
+      "enum": [
+       "not_approved",
+       "approved",
+       "paused",
+       "stopped",
+       "needs_approval"
+      ],
+      "title": "State"
+     },
+     "approved_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Approved At"
+     },
+     "approved_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Approved By"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "state",
+     "approved_at",
+     "approved_by"
+    ],
+    "title": "PublicApproval"
+   },
    "Readiness": {
     "properties": {
      "ready": {
@@ -3825,7 +4241,8 @@
       "type": "string",
       "maxLength": 300,
       "minLength": 1,
-      "title": "Reason"
+      "title": "Reason",
+      "description": "Do not type the patient's name, phone number or address."
      }
     },
     "additionalProperties": false,
@@ -3949,7 +4366,8 @@
       "type": "string",
       "maxLength": 300,
       "minLength": 1,
-      "title": "Reason"
+      "title": "Reason",
+      "description": "Do not type the patient's name, phone number or address."
      },
      "needs": {
       "items": {
@@ -3980,7 +4398,8 @@
         "type": "null"
        }
       ],
-      "title": "Other Need"
+      "title": "Other Need",
+      "description": "Do not type the patient's name, phone number or address."
      },
      "age_group": {
       "type": "string",
@@ -4011,7 +4430,8 @@
       "type": "string",
       "maxLength": 80,
       "minLength": 1,
-      "title": "Contact Person"
+      "title": "Contact Person",
+      "description": "hospital staff or desk. Do not type the patient's name, phone number or address."
      },
      "note": {
       "anyOf": [
@@ -4023,7 +4443,8 @@
         "type": "null"
        }
       ],
-      "title": "Note"
+      "title": "Note",
+      "description": "Do not type the patient's name, phone number or address."
      },
      "ai_filled": {
       "items": {
@@ -4386,6 +4807,29 @@
     ],
     "title": "Text"
    },
+   "TextHelp": {
+    "properties": {
+     "form": {
+      "type": "string",
+      "title": "Form"
+     },
+     "field": {
+      "type": "string",
+      "title": "Field"
+     },
+     "text": {
+      "$ref": "#/components/schemas/Text"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "form",
+     "field",
+     "text"
+    ],
+    "title": "TextHelp"
+   },
    "TimelineOut": {
     "properties": {
      "case_id": {
@@ -4436,6 +4880,9 @@
       ],
       "title": "Slowest"
      },
+     "handover": {
+      "$ref": "#/components/schemas/HandoverTimes"
+     },
      "note": {
       "type": "string",
       "title": "Note"
@@ -4459,6 +4906,7 @@
      "minutes",
      "total_minutes",
      "slowest",
+     "handover",
      "note",
      "time_saved",
      "time_saved_note"

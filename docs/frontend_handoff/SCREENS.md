@@ -5,6 +5,9 @@ What each user needs. The look is up to you. Every case has `next_action`: the o
 
 All users: sign in with `POST /api/login`, then `GET /api/me`, `GET /api/options`, and connect to `/api/live`.
 
+Beside every field that a person types in, show the text from `text_help` in `/api/options`:
+"Do not type the patient's name, phone number or address." (`form` and `field` say where it belongs.)
+
 ## 1. Sending hospital (user `sender`, computer)
 
 | screen | main button | calls |
@@ -14,7 +17,9 @@ All users: sign in with `POST /api/login`, then `GET /api/me`, `GET /api/options
 | Case, waiting for the answer | none: show who is waited for | `GET /api/cases/{case_id}` |
 | Case, `next_action` = `choose_another_hospital` | **Choose another hospital** | shortlist with `case_id`, then `POST /api/cases/{case_id}/hospital` |
 | Case, under way: driver's step, arrival, what the hospital still misses | none | the case and live events |
-| Finished: timeline, slowest step | none | `GET /api/cases/{case_id}/timeline` |
+| Case, `check_not_arrived`: the hospital says that the patient is not there | none: show it large, with the ambulance | the case; Cancel ends it by hand |
+| Case, `waiting_for_confirmation` | none: "Waiting for the hospital to confirm" | the case |
+| Finished: timeline, both handover times, slowest step | none | `GET /api/cases/{case_id}/timeline` |
 | Averages | none | `GET /api/times` |
 
 Small button on an open case: Cancel, with a reason (`POST /api/cases/{case_id}/cancel`).
@@ -26,8 +31,11 @@ On `hospital_no_answer`, show a warning with "Wait" and "Choose another hospital
 |---|---|---|
 | List of open cases, new ones first | open the case | `GET /api/cases?status=open` |
 | Case, `assign_ambulance` | **Assign** on one ambulance | `GET /api/cases/{case_id}/ambulances`, `POST /api/cases/{case_id}/assign` |
+| ... the chosen one has `right_type: false` | **Confirm basic ambulance**, with a short reason; show `missing_equipment` | `assign` with `basic_reason` |
+| Case, `check_not_arrived` | none: show it large, call the crew | the case |
 | Case, `answer_help` | **I have seen it** | `POST /api/cases/{case_id}/help/seen` |
 | Case, under way: map, step, arrival | none; small: Replace ambulance | live `position`; `assign` with a `reason` |
+| Handed over, not yet confirmed | none | `GET /api/cases?status=waiting_for_confirmation` |
 | All ambulances | none | `GET /api/ambulances` |
 
 Two people can assign at once: on 409, load the free ambulances again.
@@ -44,7 +52,9 @@ One main button at a time. Its name comes from `next_step`; its label from `driv
 | `patient_on_board` | **Patient on board** | `steps` |
 | `on_the_way` | **Navigate**: does both | `steps` with `on_the_way`, then `GET .../navigation` and open the link |
 | `reached_hospital` | **Reached hospital**; second: Navigate again. Show the gate and what is missing | `steps` |
-| `handover_done` | **Handover done** | `steps` |
+| `handover_done` | **Handover done**. Then the trip is over: stop sending the position, go back to waiting for a job | `steps` |
+
+The driver does not wait for the hospital's confirmation. For the job list use `GET /api/cases?status=open`.
 
 - Always there: **Need help**, one tap (`POST .../help` with `{}`).
 - `next_action` = `wait_for_hospital`: the hospital declined. No button; say so by voice. `hospital_changed` ends it.
@@ -61,6 +71,11 @@ One main button at a time. Its name comes from `next_step`; its label from `driv
 | Case, `get_ready`: checklist | next state of each item: Arranging, Ready | `POST .../checklist/{item_id}`, `POST .../gate` |
 | Ambulance on a map, arrival estimate | none | live `position`, `ambulance_left`, `ambulance_near`, `ambulance_arrived` |
 
+| Case, `confirm_received`, after the driver's "Handover done" | **Patient received**; also: Patient has not arrived | `POST .../received`; `POST .../not-arrived` |
+| Case, `closed_unconfirmed` | small: Patient received (adds it to the record), Patient has not arrived | the same two |
+
+`basic_ambulance_assigned`: show the hospital which equipment the ambulance does not have (`basic_for_advanced` on the case).
+
 ## 5. Authority, traffic police (user `authority`, computer)
 
 | screen | main button | calls |
@@ -68,13 +83,16 @@ One main button at a time. Its name comes from `next_step`; its label from `driv
 | Running emergencies | open one | `GET /api/alerts` |
 | Emergency, `state` = `informed` | **Acknowledge** | `POST /api/alerts/{alert_id}/action` `acknowledge` |
 | ... `acknowledged` | **We are clearing the way** | `clearing` |
-| ... `clearing` | **Approve public alert** (works once `eta` and `position` are there and the ambulance has left) | `approve_public` |
-| ... a public alert is `active` | **Stop alert** | `stop_public` |
-| Phone preview: how the call and message would look and sound | none | `public[].text`, with the label SIMULATED |
+| `public_approval.state` = `not_approved` | **Approve public alerts for this trip** | `approve_public` |
+| ... `needs_approval`: the destination changed | **Approve again** | `approve_public` |
+| ... `approved` | **Pause**; second: Stop. Show the `active` area on the map, if there is one | `pause_public`, `stop_public` |
+| ... `paused` | **Go on**; second: Stop | `resume_public`, `stop_public` |
+| ... `stopped` | small: Approve again | `approve_public` |
+| Phone preview: how the call and message would look and sound for the `active` area | none | `public[].text`, with the label SIMULATED |
 
 ## Trying it alone
 
 Sign in as `sender` in one window and `dispatcher` in another (use separate browser profiles or keep the token in
 `sessionStorage`). Send a referral, assign AMB-01, then call
 `POST /api/demo/cases/{case_id}/drive` with `{"action": "start", "speed": 15, "auto_steps": true}` as `dispatcher`:
-the ambulance drives and the driver's buttons press themselves.
+the ambulance drives and the driver's buttons press themselves. At the end, tap "Patient received" as `receiver`.

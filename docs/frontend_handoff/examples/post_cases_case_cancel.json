@@ -1,9 +1,9 @@
 {
- "id": "p-tZJuTJj3r0",
+ "id": "4coNU76HpyJ3",
  "status": "cancelled",
  "hospital_answer": {
   "state": "waiting",
-  "asked_at": "2026-12-27T08:24:21.450771+00:00",
+  "asked_at": "2026-12-27T09:23:02.596316+00:00",
   "answered_at": null,
   "reason": null,
   "limits": null,
@@ -11,11 +11,11 @@
   "reminders": 0,
   "reminded_at": null
  },
- "patient_code": "P-YXYXU",
+ "patient_code": "P-MG4HE",
  "simulated": true,
- "created_at": "2026-12-27T08:24:21.450771+00:00",
- "updated_at": "2026-12-27T08:24:21.470566+00:00",
- "closed_at": "2026-12-27T08:24:21.470566+00:00",
+ "created_at": "2026-12-27T09:23:02.596316+00:00",
+ "updated_at": "2026-12-27T09:23:02.611399+00:00",
+ "closed_at": "2026-12-27T09:23:02.611399+00:00",
  "cancel_reason": "SIMULATED: sent by mistake",
  "priority": "stable",
  "needs": [
@@ -59,6 +59,16 @@
  "next_action": null,
  "equipment_check": null,
  "help": null,
+ "confirmation": {
+  "state": null,
+  "driver_at": null,
+  "hospital_at": null,
+  "reminders": 0,
+  "reminded_at": null,
+  "not_arrived_at": null,
+  "note": null
+ },
+ "basic_for_advanced": null,
  "checklist": [
   {
    "id": "icu_bed",

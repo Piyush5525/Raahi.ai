@@ -16,7 +16,7 @@ out = ROOT / "data" / "ml" / "step_times.csv"
 out.parent.mkdir(parents=True, exist_ok=True)
 parts = [p[0] for p in PARTS] + ["total"]
 plain = ["case_ref", "simulated", "month", "weekday", "hour", "priority", "ambulance_type", "sending", "receiving", "hospitals_asked",
-         "ambulances_used", "eta_at_departure_min"]
+         "ambulances_used", "eta_at_departure_min", "confirmation"]
 with out.open("w", newline="", encoding="utf-8") as handle:
     table = csv.writer(handle)
     table.writerow([*plain, "needs", *parts])

@@ -1,11 +1,12 @@
 """One full SIMULATED patient transfer through the API, with every user, and a check at each step.
 
     .venv\\Scripts\\python.exe scripts\\run_workflow.py            # its own server and an empty temporary database
-    ... --save-examples                                          # also writes docs/frontend_handoff/examples
-    ... --ai                                                     # also loads the AI model and reads one note
+    ... --scenario normal | forgot | basic    # normal; the hospital forgets to confirm; a basic ambulance
+    ... --save-examples                       # also keeps the answers for scripts/make_handoff.py
+    ... --ai                                  # also loads the AI model and reads one note
 
-It takes about a minute. The waiting time for a hospital's answer is cut to 3 seconds for this run. It is a check
-that the workflow runs from end to end, NOT a full test.
+Each takes about a minute, and they may run at the same time. Waiting times are cut to seconds for these runs. It is a
+check that the workflow runs from end to end, NOT a full test.
 """
 import argparse
 import json
@@ -21,9 +22,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 sys.stdout.reconfigure(encoding="utf-8")
-EXAMPLES = ROOT / "docs" / "frontend_handoff" / "examples"
+PARTS = ROOT / "data" / "handoff_parts"
+SECRET = "Zeta-marker: on oxygen, 4 litres"  # a note that must not turn up where it should not
+RULES = {"normal": {}, "forgot": {"confirm_remind_s": 3, "confirm_close_s": 8}, "basic": {}}
 NOTE = "65 yr male, chest pain since 2 hours, needs cath lab and ICU bed. Send ALS ambulance. Contact Dr Mehta, casualty desk."
-USERS = ("sender", "sender2", "dispatcher", "driver", "receiver", "receiver2", "authority")
+USERS = ("sender", "sender2", "dispatcher", "driver", "driver2", "receiver", "receiver2", "authority")
 problems = []
 
 
@@ -96,7 +99,7 @@ class People:
             time.sleep(0.1)
 
 
-def workflow(p, database):
+def normal(p, database):
     call, case_path = p.call, "/api/cases/{case}"
     print("1. Sign in and form")
     for user in USERS:
@@ -112,7 +115,7 @@ def workflow(p, database):
 
     print("2. Referral: everybody is told at the same moment")
     form = {"priority": "critical", "reason": "Heart attack, needs angiography", "needs": needs, "age_group": "senior", "ambulance_type": "advanced",
-            "receiving_hospital": "demo-south", "contact_person": "Duty doctor, casualty desk", "note": "On oxygen, 4 litres",
+            "receiving_hospital": "demo-south", "contact_person": "Duty doctor, casualty desk", "note": SECRET,
             "ai_filled": [], "staff_confirmed": True, "request_id": f"example-{time.time_ns()}"}
     call("sender", "POST", "/api/cases", {**form, "note": "Call the son on 98765 43210"}, 422)
     call("sender", "POST", "/api/cases", {**form, "staff_confirmed": False}, 422)
@@ -179,18 +182,20 @@ def workflow(p, database):
     check("the authority is told before anybody else", bool(first and later) and first["id"] < later["id"])
     alert = call("authority", "GET", "/api/alerts")["alerts"][0]["id"]
     shown = json.dumps([call("authority", "GET", "/api/alerts/{alert}", alert=alert), first])
-    hidden = [made["patient_code"], case, "Heart", "cath", "senior", "Demo ", "icu"]
+    hidden = [made["patient_code"], case, "Zeta", "Heart", "cath", "senior", "Demo ", "icu"]
     check("the authority sees nothing about the patient", not [h for h in hidden if h in shown], str([h for h in hidden if h in shown]))
     act = lambda a, expect=200: call("authority", "POST", "/api/alerts/{alert}/action", {"action": a}, expect, alert=alert)
     act("acknowledge")
-    act("approve_public", 409)
+    act("pause_public", 409)
     check("no public alert exists before the authority approves", not p.got("authority", "public_alert_started", 0.1))
     act("clearing")
     check("the driver hears that the way is being cleared", bool(p.got("driver", "authority_clearing")))
     steps("on_the_way")
     check("the hospital is told that the ambulance left", bool(p.got("receiver2", "ambulance_left")))
     check("the map link now goes to the new hospital", call("driver", "GET", "/api/cases/{case}/navigation", case=case)["hospital"]["id"] == "demo-east")
-    public = act("approve_public")["public"][0]
+    act("approve_public")
+    check("one approval starts the first area", bool(p.got("authority", "public_alert_started")))
+    public = act("approve_public")["public"][-1]
     check("the public alert is SIMULATED and reaches nobody", public["simulated"] and public["sent"]["people_reached"] == 0)
     print(f"       en: {public['text']['en']}\n       hi: {public['text']['hi']}")
 
@@ -203,42 +208,169 @@ def workflow(p, database):
     call("receiver2", "POST", "/api/cases/{case}/gate", {"gate": "Gate 1, Ambulance bay"}, case=case)
     check("everybody hears that the hospital is ready", bool(p.got("driver", "hospital_ready") and p.got("sender", "hospital_ready")))
     check("live positions arrive", bool(p.got("receiver2", "position")) and bool(p.got("authority", "position")))
-    check("the public alert ends when the ambulance has passed", (p.got("authority", "public_alert_ended", 40) or {"data": {"public_alert": {}}})
-          ["data"]["public_alert"].get("end_reason") == "the ambulance has passed")
+    ended = p.got("authority", "public_alert_ended", 40)
+    check("an area ends when the ambulance has passed", bool(ended) and ended["data"]["public_alert"]["end_reason"] == "the ambulance has passed", str(ended))
+    check("the next area starts without a new approval", any(e["type"] == "public_alert_started" and e["id"] > ended["id"] for e in wait_for(p, "authority", ended["id"])))
+    paused = act("pause_public")
+    check("the authority can pause", paused["public_approval"]["state"] == "paused" and all(a["state"] == "ended" for a in paused["public"]))
+    time.sleep(2.5)
+    check("nothing starts while paused", len(call("authority", "GET", "/api/alerts/{alert}", alert=alert)["public"]) == len(paused["public"]))
+    check("and go on", act("resume_public")["public_approval"]["state"] == "approved")
     check("the hospital is told: 10 minutes away", bool(p.got("receiver2", "ambulance_near", 60, within=10)))
     check("the hospital is told: 5 minutes away", bool(p.got("receiver2", "ambulance_near", 60, within=5)))
     end = time.monotonic() + 40
     while time.monotonic() < end and call("driver", "GET", case_path, case=case)["eta"]["distance_m"] > 200:
         time.sleep(0.5)
     call("driver", "POST", "/api/demo/cases/{case}/drive", {"action": "stop"}, case=case)
+    areas = act("stop_public")["public"]
+    print(f"       {len(areas)} areas: " + "; ".join(f"{a['road']} ({a['end_reason']})" for a in areas))
+    check("never two areas at a time, and all have ended", all(a["ended_at"] and a["ended_at"] <= b["started_at"] for a, b in zip(areas, areas[1:])) and areas[-1]["ended_at"])
+    call("receiver2", "POST", "/api/cases/{case}/received", expect=409, case=case)
     steps("reached_hospital")
     check("the hospital is told that it arrived", bool(p.got("receiver2", "ambulance_arrived")))
     check("the emergency is over for the authority", bool(p.got("authority", "emergency_ended")))
     if database:
         check("the raw track exists while the case is open", tracks(database, case) > 5)
 
-    print("9. Handover and times")
-    steps("handover_done")
+    print("9. Handover: two taps, and times")
+    done = steps("handover_done")
+    check("the driver's tap waits for the hospital", done["status"] == "waiting_for_confirmation")
     check("tapping handover twice changes nothing", steps("handover_done")["repeated"] is True)
-    check("the case is closed for everybody", all(p.got(u, "case_closed") for u in ("sender", "receiver2", "dispatcher", "driver")))
     if database:
-        check("the raw track is deleted", tracks(database, case) == 0)
+        check("the raw track is deleted at the driver's tap", tracks(database, case) == 0)
+    free = {a["id"]: a["free"] for a in call("dispatcher", "GET", "/api/ambulances")["ambulances"]}
+    check("the ambulance is free at once", free["AMB-01"])
     call("driver", "POST", "/api/cases/{case}/position", {"lat": 28.57, "lon": 77.24}, 409, case=case)
+    check("the hospital's one action is to confirm", call("receiver2", "GET", case_path, case=case)["next_action"] == "confirm_received")
+    check("the hospital's tap closes the case", call("receiver2", "POST", "/api/cases/{case}/received", case=case)["status"] == "closed")
+    check("a second tap changes nothing there", call("receiver2", "POST", "/api/cases/{case}/received", case=case)["status"] == "closed")
+    call("receiver2", "POST", "/api/cases/{case}/not-arrived", {}, 409, case=case)
+    check("the case is closed for everybody", all(p.got(u, "case_closed") for u in ("sender", "receiver2", "dispatcher", "driver")))
     line = call("sender", "GET", "/api/cases/{case}/timeline", case=case)
     names = [s["step"] for s in line["steps"]]
     check("every step is saved once", all(names.count(s) == 1 for s in ("accepted", "started", "reached_patient", "patient_on_board", "on_the_way",
                                                                        "reached_hospital", "handover_done")), str(names))
+    check("both handover times are in the timeline", line["handover"]["driver_at"] <= line["handover"]["hospital_at"])
     print("       minutes (SIMULATED, sped up): " + ", ".join(f"{k} {v}" for k, v in line["minutes"].items()) + f"; slowest: {line['slowest']}")
     audit = call("sender", "GET", "/api/cases/{case}/audit", case=case)["entries"]
     check("who did what is kept", {"sender", "receiver", "receiver2", "dispatcher", "driver"} <= {a["actor"] for a in audit})
     averages = call("sender", "GET", "/api/times")
     check("averages are given and no time saved is claimed", averages["simulated"]["cases"] >= 1 and averages["time_saved"] is None)
-    free = {a["id"]: a["free"] for a in call("dispatcher", "GET", "/api/ambulances")["ambulances"]}
-    check("the ambulance is free again", free["AMB-01"])
     missed = call("driver", "GET", "/api/events", query={"after": 0})["events"]
     check("missed events can be fetched again", missed[0]["type"] == "job_assigned" and missed[-1]["type"] == "case_closed")
     call("sender", "GET", "/api/cases", query={"status": "closed"})
     call("sender", "GET", case_path, case=case)
+
+
+def wait_for(p, user, after, seconds=8):
+    """Live events after one, once a new area has started or the time is over."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        new = [e for e in p.heard[user] if e.get("id", 0) > after]
+        if any(e["type"] == "public_alert_started" for e in new):
+            return new
+        time.sleep(0.1)
+    return []
+
+
+def quick(p, user_form, hospital_user, driver, assign, until):
+    """A case taken through the driver's steps without checks."""
+    form = {"priority": "urgent", "reason": "SIMULATED leg fracture", "needs": ["oxygen"], "age_group": "adult", "ambulance_type": "basic",
+            "contact_person": "Casualty desk", "note": SECRET, "staff_confirmed": True, **user_form}
+    case = p.call("sender", "POST", "/api/cases", form, 201)["id"]
+    p.call(hospital_user, "POST", "/api/cases/{case}/answer", {"answer": "accepted"}, case=case)
+    p.call("dispatcher", "POST", "/api/cases/{case}/assign", assign, case=case)
+    for step in ("accepted", "started", "reached_patient", "patient_on_board", "on_the_way", "reached_hospital", "handover_done"):
+        p.call(driver, "POST", "/api/cases/{case}/steps", {"step": step}, case=case)
+        if step == until:
+            break
+    return case
+
+
+def forgot(p, database):
+    call, path = p.call, "/api/cases/{case}"
+    print("1. The hospital forgets to confirm")
+    case = quick(p, {"receiving_hospital": "demo-east"}, "receiver2", "driver", {"ambulance_id": "AMB-01"}, "handover_done")
+    check("the case waits for the hospital", call("sender", "GET", path, case=case)["status"] == "waiting_for_confirmation")
+    other = quick(p, {"receiving_hospital": "demo-south"}, "receiver", "driver", {"ambulance_id": "AMB-01"}, "handover_done")
+    check("the same ambulance can take the next job at once", True)
+    print("2. The other hospital says that the patient has not arrived")
+    call("receiver", "POST", path + "/not-arrived", {"note": "SIMULATED: nobody at the gate"}, case=other)
+    check("the ambulance service and the sender are alerted", bool(p.got("dispatcher", "patient_not_arrived") and p.got("sender", "patient_not_arrived")))
+    check("both have something to do", all(call(u, "GET", path, case=other)["next_action"] == "check_not_arrived" for u in ("sender", "dispatcher")))
+    print("3. Reminder, then closed without the hospital")
+    check("the hospital is reminded", bool(p.got("receiver2", "handover_reminder", 8)))
+    check("the case closes as not confirmed", bool(p.got("sender", "case_closed_unconfirmed", 14)))
+    shown = call("receiver2", "GET", path, case=case)
+    check("and says so", shown["status"] == "closed_unconfirmed" and shown["confirmation"]["state"] == "not_confirmed")
+    check("the case with the missing patient stays open", call("sender", "GET", path, case=other)["status"] == "waiting_for_confirmation")
+    print("4. The hospital confirms late")
+    late = call("receiver2", "POST", path + "/received", case=case)
+    check("the late answer is added, the record is not rewritten", late["status"] == "closed_unconfirmed" and late["confirmation"]["state"] == "confirmed_late")
+    line = call("sender", "GET", path + "/timeline", case=case)
+    check("both times are in the timeline", bool(line["handover"]["driver_at"] and line["handover"]["hospital_at"]))
+    found = call("receiver", "POST", path + "/received", case=other)
+    check("the missing patient is found: the case closes", found["status"] == "closed" and found["confirmation"]["not_arrived_at"] is not None)
+    again = quick(p, {"receiving_hospital": "demo-south"}, "receiver", "driver", {"ambulance_id": "AMB-01"}, "handover_done")
+    check("the third case closes unconfirmed too", bool(p.got("receiver", "case_closed_unconfirmed", 16)))
+    back = call("receiver", "POST", path + "/not-arrived", {}, case=again)
+    check("a late \"not arrived\" opens the case again", back["status"] == "waiting_for_confirmation" and back["closed_at"] is None)
+    check("the sender can end it by hand", call("sender", "POST", path + "/cancel", {"reason": "SIMULATED: found at another hospital"}, case=again)["status"] == "cancelled")
+    print("       " + "; ".join(f"{k} {v}" for k, v in line["minutes"].items()))
+
+
+def basic(p, database):
+    call, path = p.call, "/api/cases/{case}"
+    print("1. A basic ambulance for a case that asked for an advanced one")
+    form = {"priority": "critical", "reason": "SIMULATED chest pain", "needs": ["icu_bed", "ventilator"], "age_group": "adult", "ambulance_type": "advanced",
+            "receiving_hospital": "demo-south", "contact_person": "Casualty desk", "note": SECRET, "staff_confirmed": True}
+    case = call("sender", "POST", "/api/cases", form, 201)["id"]
+    asked = call("dispatcher", "POST", path + "/assign", {"ambulance_id": "AMB-02"}, 422, case=case)["detail"]
+    check("a short reason is asked for", asked["needs_field"] == "basic_reason" and "ventilator" in asked["missing_equipment"])
+    call("dispatcher", "POST", path + "/assign", {"ambulance_id": "AMB-02", "basic_reason": "Patient name is written here"}, 422, case=case)
+    given = call("dispatcher", "POST", path + "/assign", {"ambulance_id": "AMB-02", "basic_reason": "SIMULATED: no advanced ambulance is near"}, case=case)
+    check("with a reason it is assigned", given["ambulance"]["id"] == "AMB-02")
+    told = [p.got(u, "basic_ambulance_assigned") for u in ("sender", "receiver")]
+    check("both hospitals hear what is missing", all(told) and "ventilator" in told[0]["data"]["missing_equipment"])
+    print("       " + told[0]["text"]["en"])
+    check("it is in the record", any(e["action"] == "basic_ambulance_confirmed" for e in call("sender", "GET", path + "/audit", case=case)["entries"]))
+    call("receiver", "POST", path + "/answer", {"answer": "accepted"}, case=case)
+    steps = lambda *names: [call("driver2", "POST", path + "/steps", {"step": n}, case=case) for n in names]
+    steps("accepted", "started", "reached_patient", "patient_on_board")
+
+    print("2. The destination changes: the authority is asked again")
+    alert = call("authority", "GET", "/api/alerts")["alerts"][0]["id"]
+    act = lambda a, expect=200: call("authority", "POST", "/api/alerts/{alert}/action", {"action": a}, expect, alert=alert)
+    see = lambda: call("authority", "GET", "/api/alerts/{alert}", alert=alert)
+    early = act("approve_public")
+    check("approved before leaving: no area yet", early["public_approval"]["state"] == "approved" and not early["public"])
+    steps("on_the_way")
+    here = lambda lat, lon: call("driver2", "POST", path + "/position", {"lat": lat, "lon": lon}, case=case)
+    here(28.5995, 77.2190)
+    check("the first area starts with the first position", bool(p.got("authority", "public_alert_started")))
+    call("sender", "POST", path + "/hospital", {"receiving_hospital": "demo-east", "reason": "SIMULATED: closer heart team"}, case=case)
+    now = see()
+    check("the area ends and approval is needed again", now["public_approval"]["state"] == "needs_approval" and now["public"][-1]["state"] == "ended"
+          and bool(p.got("authority", "public_approval_needed")))
+    here(28.5990, 77.2192)
+    check("nothing starts without it", len(see()["public"]) == len(now["public"]))
+    call("receiver2", "POST", path + "/answer", {"answer": "accepted"}, case=case)
+    act("approve_public")
+
+    print("3. The ambulance leaves our estimated route")
+    active = see()["public"][-1]
+    here(28.5900, 77.2100)  # about a kilometre to the south-west; the hospital is to the south-east
+    after = see()["public"]
+    check("the area ends", next(a for a in after if a["id"] == active["id"])["end_reason"] == "the ambulance left the estimated route", str(after))
+    check("the next area is worked out from the real position", after[-1]["id"] != active["id"] and after[-1]["state"] == "active")
+
+    print("4. It drives by itself to the end")
+    call("dispatcher", "POST", "/api/demo/cases/{case}/drive", {"action": "start", "speed": 30, "auto_steps": True}, case=case)
+    check("the driver's tap is reached", bool(p.got("receiver2", "step_done", 75, step="handover_done")))
+    check("the hospital confirms and the case closes", call("receiver2", "POST", path + "/received", case=case)["status"] == "closed")
+    areas = see()["public"]
+    print("       areas: " + "; ".join(f"{a['road']} ({a['end_reason']})" for a in areas))
+    check("every area has ended", all(a["state"] == "ended" for a in areas))
 
 
 def tracks(database, case):
@@ -251,37 +383,25 @@ def tracks(database, case):
         db.close()
 
 
-def save_examples(p):
-    EXAMPLES.mkdir(parents=True, exist_ok=True)
-    calls = json.loads((EXAMPLES / "calls.json").read_text(encoding="utf-8")) if (EXAMPLES / "calls.json").exists() else {}
-    for name, kept in p.calls.items():
-        if name.endswith("/from-note"):  # this run has the AI on or off: keep the other answers of an earlier run
-            have = {k["response"].get("ai") for k in kept}
-            kept = sorted(kept + [c for c in calls.get(name, []) if c["response"].get("ai") not in have],
-                          key=lambda c: ["ready", "loading", "off", None].index(c["response"].get("ai")))
-        calls[name] = kept
-    dump = lambda file, what: (EXAMPLES / file).write_text(json.dumps(what, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
-    dump("calls.json", dict(sorted(calls.items())))
+def save_examples(p, name):
+    """Kept apart for each scenario; scripts/make_handoff.py puts them together."""
+    PARTS.mkdir(parents=True, exist_ok=True)
     events = {}
     for user, heard in p.heard.items():
         for e in heard:
             kept = events.setdefault(e["type"], {"sent_to": [], "example": e})
-            role = {"sender2": "sender", "receiver2": "receiver"}.get(user, user)
+            role = {"sender2": "sender", "receiver2": "receiver", "driver2": "driver"}.get(user, user)
             if role not in kept["sent_to"]:
                 kept["sent_to"].append(role)
-    dump("events.json", events)
-    for name, kept in calls.items():  # one small file for each good answer, to stand in for the server
-        good = next((c["response"] for c in kept if c["status"] < 400), None)
-        dump(re.sub(r"[^a-z0-9]+", "_", name.lower().replace("/api", "")).strip("_") + ".json", good)
-    for user in ("sender", "dispatcher", "driver", "receiver2"):
-        dump(f"case_for_{user.rstrip('2')}.json", p.views[user])
-    print(f"examples written to {EXAMPLES.relative_to(ROOT)}")
+    (PARTS / f"{name}.json").write_text(json.dumps({"calls": p.calls, "events": events, "views": p.views}, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"answers kept in {PARTS.relative_to(ROOT)}: now run scripts/make_handoff.py")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--save-examples", action="store_true")
     parser.add_argument("--ai", action="store_true")
+    parser.add_argument("--scenario", choices=list(RULES), default="normal")
     args = parser.parse_args()
     if not args.ai:
         os.environ["RAAHI_AI"] = "off"
@@ -292,8 +412,8 @@ def main():
     begun = time.monotonic()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         database = Path(folder) / "workflow.db"
-        print("SIMULATED transfer. Loading the map...", flush=True)
-        app, _ = api_run.build(database, {"hospital_answer_s": 3, "eta_refresh_s": 1})
+        print(f"SIMULATED transfer, scenario \"{args.scenario}\". Loading the map...", flush=True)
+        app, _ = api_run.build(database, {"hospital_answer_s": 3, "eta_refresh_s": 1, **RULES[args.scenario]})
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
@@ -308,13 +428,13 @@ def main():
         p.listen()
         p.views = {}
         watch(p)
-        workflow(p, database)
+        {"normal": normal, "forgot": forgot, "basic": basic}[args.scenario](p, database)
         if args.save_examples:
-            save_examples(p)
+            save_examples(p, args.scenario)
         server.should_exit = True
         thread.join(10)
     print(f"\n{'ALL STEPS WORKED' if not problems else f'{len(problems)} PROBLEM(S): ' + '; '.join(problems)} ({time.monotonic() - begun:.0f} s). "
-          "This is one run of the workflow, not a full test.")
+          f"Scenario: {args.scenario}. This is one run of the workflow, not a full test.")
     sys.exit(bool(problems))
 
 

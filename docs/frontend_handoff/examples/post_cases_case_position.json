@@ -1,9 +1,9 @@
 {
- "case_id": "_Fp5L6E9SUM7",
+ "case_id": "ExPsDlW3Oi0r",
  "position": {
   "lat": 28.593,
   "lon": 77.23,
-  "at": "2026-12-27T08:24:22.961286+00:00",
+  "at": "2026-12-27T09:23:03.832557+00:00",
   "age_s": 0,
   "stale": false,
   "simulated": false
@@ -14,8 +14,8 @@
   "minutes_low": 7.5,
   "minutes_high": 13.0,
   "distance_m": 3249,
-  "arrive_at": "2026-12-27T08:34:02.375559+00:00",
-  "calculated_at": "2026-12-27T08:24:22.307867+00:00",
+  "arrive_at": "2026-12-27T09:32:43.438514+00:00",
+  "calculated_at": "2026-12-27T09:23:03.370822+00:00",
   "method": "road_map",
   "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
   "speed_sources": {
@@ -23,7 +23,7 @@
   },
   "live_bus_age_min": null,
   "bus_data_until": "2026-12-23T16:00:00+00:00",
-  "bus_data_age_h": 88.4,
+  "bus_data_age_h": 89.4,
   "to": "pickup"
  }
 }

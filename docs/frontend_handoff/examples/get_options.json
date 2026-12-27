@@ -319,5 +319,121 @@
    "ambulance_type": "basic"
   }
  ],
+ "text_help": [
+  {
+   "form": "from_note",
+   "field": "text",
+   "text": {
+    "en": "Do not type the patient's name, phone number or address.",
+    "hi": "मरीज़ का नाम, फ़ोन नंबर या पता न लिखें।"
+   }
+  },
+  {
+   "form": "referral",
+   "field": "reason",
+   "text": {
+    "en": "Do not type the patient's name, phone number or address.",
+    "hi": "मरीज़ का नाम, फ़ोन नंबर या पता न लिखें।"
+   }
+  },
+  {
+   "form": "referral",
+   "field": "other_need",
+   "text": {
+    "en": "Do not type the patient's name, phone number or address.",
+    "hi": "मरीज़ का नाम, फ़ोन नंबर या पता न लिखें।"
+   }
+  },
+  {
+   "form": "referral",
+   "field": "contact_person",
+   "text": {
+    "en": "Do not type the patient's name, phone number or address.",
+    "hi": "मरीज़ का नाम, फ़ोन नंबर या पता न लिखें।"
+   }
+  },
+  {
+   "form": "referral",
+   "field": "note",
+   "text": {
+    "en": "Do not type the patient's name, phone number or address.",
+    "hi": "मरीज़ का नाम, फ़ोन नंबर या पता न लिखें।"
+   }
+  },
+  {
+   "form": "answer",
+   "field": "reason",
+   "text": {
+    "en": "Do not type the patient's name, phone number or address.",
+    "hi": "मरीज़ का नाम, फ़ोन नंबर या पता न लिखें।"
+   }
+  },
+  {
+   "form": "answer",
+   "field": "limits",
+   "text": {
+    "en": "Do not type the patient's name, phone number or address.",
+    "hi": "मरीज़ का नाम, फ़ोन नंबर या पता न लिखें।"
+   }
+  },
+  {
+   "form": "change_hospital",
+   "field": "reason",
+   "text": {
+    "en": "Do not type the patient's name, phone number or address.",
+    "hi": "मरीज़ का नाम, फ़ोन नंबर या पता न लिखें।"
+   }
+  },
+  {
+   "form": "cancel",
+   "field": "reason",
+   "text": {
+    "en": "Do not type the patient's name, phone number or address.",
+    "hi": "मरीज़ का नाम, फ़ोन नंबर या पता न लिखें।"
+   }
+  },
+  {
+   "form": "assign",
+   "field": "reason",
+   "text": {
+    "en": "Do not type the patient's name, phone number or address.",
+    "hi": "मरीज़ का नाम, फ़ोन नंबर या पता न लिखें।"
+   }
+  },
+  {
+   "form": "assign",
+   "field": "basic_reason",
+   "text": {
+    "en": "Do not type the patient's name, phone number or address.",
+    "hi": "मरीज़ का नाम, फ़ोन नंबर या पता न लिखें।"
+   }
+  },
+  {
+   "form": "checklist",
+   "field": "who",
+   "text": {
+    "en": "Do not type the patient's name, phone number or address.",
+    "hi": "मरीज़ का नाम, फ़ोन नंबर या पता न लिखें।"
+   }
+  },
+  {
+   "form": "gate",
+   "field": "gate",
+   "text": {
+    "en": "Do not type the patient's name, phone number or address.",
+    "hi": "मरीज़ का नाम, फ़ोन नंबर या पता न लिखें।"
+   }
+  },
+  {
+   "form": "not_arrived",
+   "field": "note",
+   "text": {
+    "en": "Do not type the patient's name, phone number or address.",
+    "hi": "मरीज़ का नाम, फ़ोन नंबर या पता न लिखें।"
+   }
+  }
+ ],
+ "confirm_remind_s": 300,
+ "confirm_close_s": 1800,
  "hindi_checked": false
 }

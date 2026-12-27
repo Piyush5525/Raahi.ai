@@ -40,7 +40,7 @@ DONE = {
     "patient_on_board": two("The patient is on board.", "मरीज़ एम्बुलेंस में है।"),
     "on_the_way": two("The ambulance left for the hospital.", "एम्बुलेंस अस्पताल के लिए निकली।"),
     "reached_hospital": two("The ambulance reached the hospital.", "एम्बुलेंस अस्पताल पहुँची।"),
-    "handover_done": two("Handover is done.", "मरीज़ सौंप दिया गया।"),
+    "handover_done": two("The driver handed the patient over.", "चालक ने मरीज़ सौंप दिया।"),
 }
 DIRECTIONS = {"N": two("north", "उत्तर"), "NE": two("north-east", "उत्तर-पूर्व"), "E": two("east", "पूर्व"),
               "SE": two("south-east", "दक्षिण-पूर्व"), "S": two("south", "दक्षिण"), "SW": two("south-west", "दक्षिण-पश्चिम"),
@@ -80,14 +80,33 @@ EVENTS = {
                               "ट्रैफ़िक पुलिस रास्ता साफ़ करा रही है। सावधानी से चलाएँ।"),
     "public_alert_started": two("SIMULATED public alert started on {road}.", "{road} पर नकली (SIMULATED) सार्वजनिक सूचना शुरू।"),
     "public_alert_ended": two("SIMULATED public alert ended on {road}.", "{road} पर नकली (SIMULATED) सार्वजनिक सूचना समाप्त।"),
+    "handover_reminder": two("Has patient {code} arrived? Please tap Patient received.", "क्या मरीज़ {code} पहुँच गया? कृपया ‘मरीज़ मिल गया’ दबाएँ।"),
+    "patient_received": two("{hospital} confirms: patient {code} was received.", "{hospital} ने पुष्टि की: मरीज़ {code} मिल गया।"),
+    "patient_not_arrived": two("{hospital} says patient {code} has NOT arrived. Call ambulance {ambulance} now.",
+                               "{hospital} के अनुसार मरीज़ {code} नहीं पहुँचा। एम्बुलेंस {ambulance} से तुरंत बात करें।"),
+    "case_closed_unconfirmed": two("Patient {code}: closed, not confirmed by hospital.", "मरीज़ {code}: केस बंद, अस्पताल ने पुष्टि नहीं की।"),
+    "basic_ambulance_assigned": two("Basic ambulance {ambulance} is coming, though an advanced one was asked for. Missing: {items}.",
+                                    "एडवांस्ड की जगह बेसिक एम्बुलेंस {ambulance} आ रही है। इसमें नहीं है: {items}।"),
+    "public_alerts_changed": two("SIMULATED public alerts for ambulance {ambulance}: {state}.", "एम्बुलेंस {ambulance} की नकली (SIMULATED) सार्वजनिक सूचनाएँ: {state}।"),
+    "public_approval_needed": two("Ambulance {ambulance} has a new destination. Approve the SIMULATED public alerts again.",
+                                  "एम्बुलेंस {ambulance} की मंज़िल बदल गई। नकली (SIMULATED) सार्वजनिक सूचनाओं की फिर से मंज़ूरी दें।"),
     "case_closed": two("Transfer finished for patient {code}.", "मरीज़ {code} का ट्रांसफ़र पूरा हुआ।"),
     "case_cancelled": two("The transfer was cancelled.", "ट्रांसफ़र रद्द किया गया।"),
 }
 PUBLIC_ALERT = two("Ambulance coming on {road}. Please keep left and give way.",
                    "{road} पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।")
+PUBLIC_STATES = {"approved": two("approved for this trip", "इस यात्रा के लिए मंज़ूर"), "paused": two("paused", "रोकी गईं"),
+                 "stopped": two("stopped", "बंद")}
+NOTHING = two("nothing on our list", "हमारी सूची में से कुछ नहीं")
+PRIVACY = two("Do not type the patient's name, phone number or address.", "मरीज़ का नाम, फ़ोन नंबर या पता न लिखें।")
+FREE_TEXT = {  # every field a person can type freely in, by the call it belongs to
+    "from_note": ["text"], "referral": ["reason", "other_need", "contact_person", "note"], "answer": ["reason", "limits"],
+    "change_hospital": ["reason"], "cancel": ["reason"], "assign": ["reason", "basic_reason"], "checklist": ["who"], "gate": ["gate"],
+    "not_arrived": ["note"]}
 NO_ROAD = two("this road", "इस सड़क")
 URGENT = {"referral_received", "hospital_reminder", "hospital_no_answer", "hospital_declined", "hospital_changed",
-          "job_assigned", "job_withdrawn", "help_needed", "emergency_started", "case_cancelled"}
+          "job_assigned", "job_withdrawn", "help_needed", "emergency_started", "case_cancelled", "handover_reminder",
+          "patient_not_arrived", "basic_ambulance_assigned", "public_approval_needed"}
 
 
 def fill(words, **names):

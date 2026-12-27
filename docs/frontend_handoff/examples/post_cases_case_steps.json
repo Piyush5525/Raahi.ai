@@ -1,19 +1,19 @@
 {
- "id": "_Fp5L6E9SUM7",
+ "id": "ExPsDlW3Oi0r",
  "status": "open",
  "hospital_answer": {
   "state": "waiting",
-  "asked_at": "2026-12-27T08:24:17.210497+00:00",
+  "asked_at": "2026-12-27T09:22:57.940884+00:00",
   "answered_at": null,
   "limits": null,
   "cannot_provide": [],
   "reminders": 1,
-  "reminded_at": "2026-12-27T08:24:20.481636+00:00"
+  "reminded_at": "2026-12-27T09:23:01.622158+00:00"
  },
- "patient_code": "P-2ZPPR",
+ "patient_code": "P-3W7TG",
  "simulated": true,
- "created_at": "2026-12-27T08:24:17.210497+00:00",
- "updated_at": "2026-12-27T08:24:21.487794+00:00",
+ "created_at": "2026-12-27T09:22:57.940884+00:00",
+ "updated_at": "2026-12-27T09:23:02.628759+00:00",
  "closed_at": null,
  "cancel_reason": null,
  "priority": "critical",
@@ -47,7 +47,7 @@
    "monitor",
    "blood_box"
   ],
-  "assigned_at": "2026-12-27T08:24:21.041106+00:00"
+  "assigned_at": "2026-12-27T09:23:02.194602+00:00"
  },
  "driver_step": "accepted",
  "next_step": "started",
@@ -77,6 +77,15 @@
  ],
  "equipment_check": null,
  "help": null,
+ "confirmation": {
+  "state": null,
+  "driver_at": null,
+  "hospital_at": null,
+  "reminders": 0,
+  "reminded_at": null,
+  "not_arrived_at": null,
+  "note": null
+ },
  "checklist": [
   {
    "id": "icu_bed",
@@ -154,8 +163,8 @@
   "minutes_low": 7.5,
   "minutes_high": 13.0,
   "distance_m": 3249,
-  "arrive_at": "2026-12-27T08:34:01.115309+00:00",
-  "calculated_at": "2026-12-27T08:24:21.047617+00:00",
+  "arrive_at": "2026-12-27T09:32:42.268730+00:00",
+  "calculated_at": "2026-12-27T09:23:02.201038+00:00",
   "method": "road_map",
   "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
   "speed_sources": {
@@ -163,7 +172,7 @@
   },
   "live_bus_age_min": null,
   "bus_data_until": "2026-12-23T16:00:00+00:00",
-  "bus_data_age_h": 88.4,
+  "bus_data_age_h": 89.4,
   "to": "pickup"
  },
  "repeated": false

@@ -128,7 +128,9 @@ class WorkflowStore:
                 told.append({"id": seq, **event})
             if ambulance:
                 self._run("UPDATE wf_ambulances SET data=? WHERE id=?", json.dumps(ambulance), ambulance["id"])
-            if times:
+            if times and times.get("drop"):
+                self._run("DELETE FROM wf_step_times WHERE case_ref=?", times["case_ref"])
+            elif times:
                 self._run("INSERT OR REPLACE INTO wf_step_times VALUES (?,?,?)", times["case_ref"],
                           int(times["simulated"]), json.dumps(times))
             if track == "delete":
@@ -150,8 +152,9 @@ class WorkflowStore:
             where.append(f"{column}=?")
             values.append(value)
         if status:
-            where.append("status=?")
-            values.append(status)
+            wanted = [status] if isinstance(status, str) else list(status)
+            where.append(f"status IN ({','.join('?' * len(wanted))})")
+            values += wanted
         rows = self._run(f"SELECT data FROM wf_cases WHERE {' AND '.join(where)} ORDER BY created_at DESC LIMIT ?",
                          *values, limit)
         return [json.loads(r["data"]) for r in rows]

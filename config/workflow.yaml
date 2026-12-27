@@ -2,6 +2,8 @@
 demo_mode: true            # cases are marked SIMULATED and the simulated ambulance may be used
 hospital_answer_s: 120     # no answer after this: remind the hospital and warn the sender
 max_reminders: 5
+confirm_remind_s: 300      # after the driver's "Handover done": remind the hospital to tap "Patient received", again each time
+confirm_close_s: 1800      # after this the case closes as "closed, not confirmed by hospital"
 near_minutes: [10, 5]      # tell the receiving hospital when the ambulance is this near
 position_stale_s: 30       # an older position is marked stale
 eta_refresh_s: 10          # how often the arrival estimate is worked out again
@@ -10,10 +12,13 @@ off_map:                   # outside our road map: straight line, made longer, a
   kmh: 20
   kmh_slow: 12
   kmh_fast: 32
-public_alert:
+public_alert:              # one approval covers the trip; one small area at a time
   ahead_m: 900             # centre of the alert area, this far ahead on our estimated route
   radius_m: 300
-  max_minutes: 10          # it never outlives this, whatever happens
+  max_minutes: 10          # one area never outlives this, whatever happens
+  off_route_m: 150         # further than this from our estimated route: end the area and work out the next again
+  lost_s: 60               # no new ambulance position for this long: end the area until one comes
+  min_left_m: 500          # no new area when the hospital is nearer than this
 ai:
   max_note: 600            # characters
   notes_per_minute: 10

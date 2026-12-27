@@ -11,6 +11,7 @@ Made by `scripts/make_handoff.py`. The examples are real answers from one SIMULA
 - Texts for people come as `{"en": ..., "hi": ...}`. **The Hindi has not been checked by a person.**
 - `eta` is an **estimate, not validated for ambulances**. Always show the word "estimate", and the range `minutes_low` to `minutes_high`.
 - `simulated: true` must be shown as SIMULATED.
+- Beside every field that a person types in, show the text from `text_help` in `/api/options`: "Do not type the patient's name, phone number or address."
 - After every change the server answers with the whole new case, so you can show that at once.
 
 ## Errors
@@ -18,7 +19,7 @@ Made by `scripts/make_handoff.py`. The examples are real answers from one SIMULA
 An error looks like `{"detail": ...}`. `detail` is one of:
 
 - a text in English: show it, or your own words;
-- an object with `message` and `next_step` (only 409 from `/steps`);
+- an object with `message` and more: `next_step` (409 from `/steps`), or `needs_field` and `missing_equipment` (422 from `/assign`);
 - a list (422, wrong fields): each entry has `loc` (which field) and `msg`.
 
 | code | meaning |
@@ -58,6 +59,8 @@ An error looks like `{"detail": ...}`. `detail` is one of:
 | [`POST /api/cases/{case_id}/position`](#post-apicasescase_idposition) | driver |
 | [`POST /api/cases/{case_id}/checklist/{item_id}`](#post-apicasescase_idchecklistitem_id) | receiving_hospital |
 | [`POST /api/cases/{case_id}/gate`](#post-apicasescase_idgate) | receiving_hospital |
+| [`POST /api/cases/{case_id}/received`](#post-apicasescase_idreceived) | receiving_hospital |
+| [`POST /api/cases/{case_id}/not-arrived`](#post-apicasescase_idnot-arrived) | receiving_hospital |
 | [`GET /api/cases/{case_id}/timeline`](#get-apicasescase_idtimeline) | sending_hospital, ambulance_service, driver, receiving_hospital |
 | [`GET /api/cases/{case_id}/audit`](#get-apicasescase_idaudit) | sending_hospital, ambulance_service, driver, receiving_hospital |
 | [`GET /api/times`](#get-apitimes) | sending_hospital, ambulance_service, receiving_hospital |
@@ -187,9 +190,9 @@ Comes back (200):
 
 ```json
 {
-  "state": "ready",
+  "state": "off",
   "reason": null,
-  "message": null
+  "message": "AI is off. Fill in the form by hand."
 }
 ```
 
@@ -267,6 +270,30 @@ Comes back (200):
 }
 ```
 
+Send (as `sender`):
+
+```json
+{
+  "text": "65 yr male, chest pain since 2 hours, needs cath lab and ICU bed. Send ALS ambulance. Contact Dr Mehta, casualty desk."
+}
+```
+
+Comes back (200):
+
+```json
+{
+  "ai": "off",
+  "message": "AI is off. Fill in the form by hand.",
+  "fields": null,
+  "staff_must_choose": [
+    "priority",
+    "receiving_hospital"
+  ],
+  "staff_must_confirm": true,
+  "model": null
+}
+```
+
 Errors:
 
 - 422: empty, or over 600 characters
@@ -319,8 +346,8 @@ Comes back (200):
         "minutes_low": 14.2,
         "minutes_high": 24.9,
         "distance_m": 6094,
-        "arrive_at": "2026-12-27T08:42:31.682692+00:00",
-        "calculated_at": "2026-12-27T08:24:16.823710+00:00",
+        "arrive_at": "2026-12-27T09:41:12.386690+00:00",
+        "calculated_at": "2026-12-27T09:22:57.527708+00:00",
         "method": "road_map",
         "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
         "speed_sources": {
@@ -328,7 +355,7 @@ Comes back (200):
         },
         "live_bus_age_min": null,
         "bus_data_until": "2026-12-23T16:00:00+00:00",
-        "bus_data_age_h": 88.4
+        "bus_data_age_h": 89.4
       }
     },
     {
@@ -365,7 +392,7 @@ Send (as `sender`):
   "note": "On oxygen, 4 litres",
   "ai_filled": [],
   "staff_confirmed": true,
-  "request_id": "example-1798359857191735100"
+  "request_id": "example-1798363377928328300"
 }
 ```
 
@@ -373,11 +400,11 @@ Comes back (201):
 
 ```json
 {
-  "id": "_Fp5L6E9SUM7",
+  "id": "ExPsDlW3Oi0r",
   "status": "open",
   "hospital_answer": {
     "state": "waiting",
-    "asked_at": "2026-12-27T08:24:17.210497+00:00",
+    "asked_at": "2026-12-27T09:22:57.940884+00:00",
     "answered_at": null,
     "reason": null,
     "limits": null,
@@ -385,10 +412,10 @@ Comes back (201):
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-2ZPPR",
+  "patient_code": "P-3W7TG",
   "simulated": true,
-  "created_at": "2026-12-27T08:24:17.210497+00:00",
-  "updated_at": "2026-12-27T08:24:17.210497+00:00",
+  "created_at": "2026-12-27T09:22:57.940884+00:00",
+  "updated_at": "2026-12-27T09:22:57.940884+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -432,6 +459,22 @@ Example of an error (422), after sending `{"priority": "critical", "reason": "He
 }
 ```
 
+Example of an error (422), after sending `{"priority": "critical", "reason": "Heart attack, needs angiography", "needs": ["icu_bed", "cath_lab", "oxygen"], "age_group": "senior", "ambulance_type": "adva` as `sender`:
+
+```json
+{
+  "detail": "a member of staff must check the form before it is sent (staff_confirmed)"
+}
+```
+
+Example of an error (403), after sending `{"priority": "critical", "reason": "Heart attack, needs angiography", "needs": ["icu_bed", "cath_lab", "oxygen"], "age_group": "senior", "ambulance_type": "adva` as `driver`:
+
+```json
+{
+  "detail": "only for: sending_hospital"
+}
+```
+
 ## GET /api/cases
 
 **Who:** sending_hospital, ambulance_service, driver, receiving_hospital
@@ -444,23 +487,23 @@ Comes back (200):
 {
   "cases": [
     {
-      "id": "_Fp5L6E9SUM7",
+      "id": "ExPsDlW3Oi0r",
       "status": "closed",
       "hospital_answer": {
         "state": "accepted_with_limits",
-        "asked_at": "2026-12-27T08:24:22.298223+00:00",
-        "answered_at": "2026-12-27T08:24:22.605408+00:00",
+        "asked_at": "2026-12-27T09:23:03.359820+00:00",
+        "answered_at": "2026-12-27T09:23:03.672730+00:00",
         "reason": null,
         "limits": "SIMULATED: ICU bed free in 30 minutes",
         "cannot_provide": [],
         "reminders": 0,
         "reminded_at": null
       },
-      "patient_code": "P-2ZPPR",
+      "patient_code": "P-3W7TG",
       "simulated": true,
-      "created_at": "2026-12-27T08:24:17.210497+00:00",
-      "updated_at": "2026-12-27T08:25:00.448203+00:00",
-      "closed_at": "2026-12-27T08:25:00.448203+00:00",
+      "created_at": "2026-12-27T09:22:57.940884+00:00",
+      "updated_at": "2026-12-27T09:23:42.168280+00:00",
+      "closed_at": "2026-12-27T09:23:42.168280+00:00",
       "cancel_reason": null,
       "priority": "critical",
       "needs": [
@@ -499,11 +542,11 @@ Comes back (200):
 
 ```json
 {
-  "id": "_Fp5L6E9SUM7",
+  "id": "ExPsDlW3Oi0r",
   "status": "open",
   "hospital_answer": {
     "state": "waiting",
-    "asked_at": "2026-12-27T08:24:17.210497+00:00",
+    "asked_at": "2026-12-27T09:22:57.940884+00:00",
     "answered_at": null,
     "reason": null,
     "limits": null,
@@ -511,10 +554,10 @@ Comes back (200):
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-2ZPPR",
+  "patient_code": "P-3W7TG",
   "simulated": true,
-  "created_at": "2026-12-27T08:24:17.210497+00:00",
-  "updated_at": "2026-12-27T08:24:17.210497+00:00",
+  "created_at": "2026-12-27T09:22:57.940884+00:00",
+  "updated_at": "2026-12-27T09:22:57.940884+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -558,6 +601,14 @@ Example of an error (404), after sending this as `receiver2`:
 }
 ```
 
+Example of an error (403), after sending this as `authority`:
+
+```json
+{
+  "detail": "only for: sending_hospital, ambulance_service, driver, receiving_hospital"
+}
+```
+
 ## POST /api/cases/{case_id}/answer
 
 **Who:** receiving_hospital
@@ -577,7 +628,7 @@ Comes back (200):
 
 ```json
 {
-  "id": "_Fp5L6E9SUM7",
+  "id": "ExPsDlW3Oi0r",
   "status": "open",
   "hospital_answer": {
     "state": "declined"
@@ -595,6 +646,14 @@ Example of an error (404), after sending `{"answer": "accepted"}` as `receiver2`
 ```json
 {
   "detail": "no such case"
+}
+```
+
+Example of an error (422), after sending `{"answer": "declined"}` as `receiver`:
+
+```json
+{
+  "detail": "say why the patient cannot be taken"
 }
 ```
 
@@ -616,11 +675,11 @@ Comes back (200):
 
 ```json
 {
-  "id": "_Fp5L6E9SUM7",
+  "id": "ExPsDlW3Oi0r",
   "status": "open",
   "hospital_answer": {
     "state": "waiting",
-    "asked_at": "2026-12-27T08:24:22.298223+00:00",
+    "asked_at": "2026-12-27T09:23:03.359820+00:00",
     "answered_at": null,
     "reason": null,
     "limits": null,
@@ -628,10 +687,10 @@ Comes back (200):
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-2ZPPR",
+  "patient_code": "P-3W7TG",
   "simulated": true,
-  "created_at": "2026-12-27T08:24:17.210497+00:00",
-  "updated_at": "2026-12-27T08:24:22.298223+00:00",
+  "created_at": "2026-12-27T09:22:57.940884+00:00",
+  "updated_at": "2026-12-27T09:23:03.359820+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -671,7 +730,7 @@ Errors:
 
 **Who:** sending_hospital
 
-Cancel the transfer, with a reason. The ambulance is free again.
+Cancel the transfer, with a reason. The ambulance is free again. Also possible after the hospital said that the patient has not arrived, to end that case by hand.
 
 Send (as `sender2`):
 
@@ -685,11 +744,11 @@ Comes back (200):
 
 ```json
 {
-  "id": "p-tZJuTJj3r0",
+  "id": "4coNU76HpyJ3",
   "status": "cancelled",
   "hospital_answer": {
     "state": "waiting",
-    "asked_at": "2026-12-27T08:24:21.450771+00:00",
+    "asked_at": "2026-12-27T09:23:02.596316+00:00",
     "answered_at": null,
     "reason": null,
     "limits": null,
@@ -697,11 +756,11 @@ Comes back (200):
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-YXYXU",
+  "patient_code": "P-MG4HE",
   "simulated": true,
-  "created_at": "2026-12-27T08:24:21.450771+00:00",
-  "updated_at": "2026-12-27T08:24:21.470566+00:00",
-  "closed_at": "2026-12-27T08:24:21.470566+00:00",
+  "created_at": "2026-12-27T09:23:02.596316+00:00",
+  "updated_at": "2026-12-27T09:23:02.611399+00:00",
+  "closed_at": "2026-12-27T09:23:02.611399+00:00",
   "cancel_reason": "SIMULATED: sent by mistake",
   "priority": "stable",
   "needs": [
@@ -734,7 +793,7 @@ Comes back (200):
 
 Errors:
 
-- 409: already closed or cancelled
+- 409: already closed or cancelled, or handed over
 
 ## GET /api/ambulances
 
@@ -828,8 +887,8 @@ Comes back (200):
         "minutes_low": 7.5,
         "minutes_high": 13.0,
         "distance_m": 3249,
-        "arrive_at": "2026-12-27T08:34:00.826735+00:00",
-        "calculated_at": "2026-12-27T08:24:20.759043+00:00",
+        "arrive_at": "2026-12-27T09:32:41.950623+00:00",
+        "calculated_at": "2026-12-27T09:23:01.882931+00:00",
         "method": "road_map",
         "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
         "speed_sources": {
@@ -837,7 +896,7 @@ Comes back (200):
         },
         "live_bus_age_min": null,
         "bus_data_until": "2026-12-23T16:00:00+00:00",
-        "bus_data_age_h": 88.4
+        "bus_data_age_h": 89.4
       }
     },
     {
@@ -854,7 +913,7 @@ Comes back (200):
 
 **Who:** ambulance_service
 
-Give the job to an ambulance. To replace one, call it again with another `ambulance_id` and a `reason`: the steps start again for the new driver.
+Give the job to an ambulance. To replace one, call it again with another `ambulance_id` and a `reason`: the steps start again for the new driver. **Basic ambulance for an advanced case** (`right_type: false`): allowed, but ask the user to confirm with a short reason and send it as `basic_reason`. Both hospitals are told which equipment is missing.
 
 Send (as `dispatcher`):
 
@@ -868,22 +927,22 @@ Comes back (200):
 
 ```json
 {
-  "id": "_Fp5L6E9SUM7",
+  "id": "ExPsDlW3Oi0r",
   "status": "open",
   "hospital_answer": {
     "state": "waiting",
-    "asked_at": "2026-12-27T08:24:17.210497+00:00",
+    "asked_at": "2026-12-27T09:22:57.940884+00:00",
     "answered_at": null,
     "reason": null,
     "limits": null,
     "cannot_provide": [],
     "reminders": 1,
-    "reminded_at": "2026-12-27T08:24:20.481636+00:00"
+    "reminded_at": "2026-12-27T09:23:01.622158+00:00"
   },
-  "patient_code": "P-2ZPPR",
+  "patient_code": "P-3W7TG",
   "simulated": true,
-  "created_at": "2026-12-27T08:24:17.210497+00:00",
-  "updated_at": "2026-12-27T08:24:21.041106+00:00",
+  "created_at": "2026-12-27T09:22:57.940884+00:00",
+  "updated_at": "2026-12-27T09:23:02.194602+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -897,34 +956,88 @@ Comes back (200):
   "sending_hospital": {
     "id": "demo-north",
     "name": "Demo North Clinic (fictional)",
+  ... (shortened; the whole answer is in examples/)
+```
+
+Send (as `dispatcher`):
+
+```json
+{
+  "ambulance_id": "AMB-02",
+  "basic_reason": "SIMULATED: no advanced ambulance is near"
+}
+```
+
+Comes back (200):
+
+```json
+{
+  "id": "loc_BBFTTZFQ",
+  "status": "open",
+  "hospital_answer": {
+    "state": "waiting",
+    "asked_at": "2026-12-27T09:22:56.620186+00:00",
+    "answered_at": null,
+    "reason": null,
+    "limits": null,
+    "cannot_provide": [],
+    "reminders": 0,
+    "reminded_at": null
+  },
+  "patient_code": "P-BP92S",
+  "simulated": true,
+  "created_at": "2026-12-27T09:22:56.620186+00:00",
+  "updated_at": "2026-12-27T09:22:56.638841+00:00",
+  "closed_at": null,
+  "cancel_reason": null,
+  "priority": "critical",
+  "needs": [
+    "icu_bed",
+    "ventilator"
+  ],
+  "other_need": null,
+  "ambulance_type": "advanced",
+  "sending_hospital": {
+    "id": "demo-north",
+    "name": "Demo North Clinic (fictional)",
     "lat": 28.5995,
-    "lon": 77.219
-  },
-  "receiving_hospital": {
-    "id": "demo-south",
-    "name": "Demo South Hospital (fictional)",
-    "lat": 28.5355,
-    "lon": 77.209
-  },
-  "declined": [],
-  "ambulance": {
-    "id": "AMB-01",
-    "type": "advanced",
-    "driver_name": "Driver One (fictional)",
-    "equipment": [
   ... (shortened; the whole answer is in examples/)
 ```
 
 Errors:
 
 - 409: that ambulance already has a job. Load the list again
-- 422: replacing without a reason
+- 422: replacing without a `reason`
+- 422 with `detail.needs_field` = `basic_reason`: confirm the basic ambulance with a reason and send again
 
 Example of an error (409), after sending `{"ambulance_id": "AMB-01"}` as `dispatcher`:
 
 ```json
 {
   "detail": "that ambulance already has a job"
+}
+```
+
+Example of an error (422), after sending `{"ambulance_id": "AMB-02"}` as `dispatcher`:
+
+```json
+{
+  "detail": {
+    "message": "advanced life support was asked for and this is a basic ambulance: confirm with a short reason (basic_reason)",
+    "needs_field": "basic_reason",
+    "missing_equipment": [
+      "monitor",
+      "ventilator"
+    ]
+  }
+}
+```
+
+Example of an error (422), after sending `{"ambulance_id": "AMB-02", "basic_reason": "Patient name is written here"}` as `dispatcher`:
+
+```json
+{
+  "detail": "basic_reason seems to contain a patient's name. Remove it: use only the patient code"
 }
 ```
 
@@ -938,22 +1051,22 @@ Comes back (200):
 
 ```json
 {
-  "id": "_Fp5L6E9SUM7",
+  "id": "ExPsDlW3Oi0r",
   "status": "open",
   "hospital_answer": {
     "state": "accepted_with_limits",
-    "asked_at": "2026-12-27T08:24:22.298223+00:00",
-    "answered_at": "2026-12-27T08:24:22.605408+00:00",
+    "asked_at": "2026-12-27T09:23:03.359820+00:00",
+    "answered_at": "2026-12-27T09:23:03.672730+00:00",
     "reason": null,
     "limits": "SIMULATED: ICU bed free in 30 minutes",
     "cannot_provide": [],
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-2ZPPR",
+  "patient_code": "P-3W7TG",
   "simulated": true,
-  "created_at": "2026-12-27T08:24:17.210497+00:00",
-  "updated_at": "2026-12-27T08:24:23.284244+00:00",
+  "created_at": "2026-12-27T09:22:57.940884+00:00",
+  "updated_at": "2026-12-27T09:23:04.154566+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -993,7 +1106,7 @@ Errors:
 
 **Who:** driver
 
-The driver's main button. Send `next_step` from the case. Order: accepted, started, reached_patient, patient_on_board, on_the_way, reached_hospital, handover_done. A second tap is safe: it gives `"repeated": true`.
+The driver's main button. Send `next_step` from the case. Order: accepted, started, reached_patient, patient_on_board, on_the_way, reached_hospital, handover_done. A second tap is safe: it gives `"repeated": true`. After `handover_done` the trip is over: the ambulance is free, the location track is deleted, and the case is `waiting_for_confirmation` until the hospital taps "Patient received".
 
 Send (as `driver`):
 
@@ -1007,21 +1120,21 @@ Comes back (200):
 
 ```json
 {
-  "id": "_Fp5L6E9SUM7",
+  "id": "ExPsDlW3Oi0r",
   "status": "open",
   "hospital_answer": {
     "state": "waiting",
-    "asked_at": "2026-12-27T08:24:17.210497+00:00",
+    "asked_at": "2026-12-27T09:22:57.940884+00:00",
     "answered_at": null,
     "limits": null,
     "cannot_provide": [],
     "reminders": 1,
-    "reminded_at": "2026-12-27T08:24:20.481636+00:00"
+    "reminded_at": "2026-12-27T09:23:01.622158+00:00"
   },
-  "patient_code": "P-2ZPPR",
+  "patient_code": "P-3W7TG",
   "simulated": true,
-  "created_at": "2026-12-27T08:24:17.210497+00:00",
-  "updated_at": "2026-12-27T08:24:21.487794+00:00",
+  "created_at": "2026-12-27T09:22:57.940884+00:00",
+  "updated_at": "2026-12-27T09:23:02.628759+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -1091,21 +1204,21 @@ Comes back (200):
 
 ```json
 {
-  "id": "_Fp5L6E9SUM7",
+  "id": "ExPsDlW3Oi0r",
   "status": "open",
   "hospital_answer": {
     "state": "accepted_with_limits",
-    "asked_at": "2026-12-27T08:24:22.298223+00:00",
-    "answered_at": "2026-12-27T08:24:22.605408+00:00",
+    "asked_at": "2026-12-27T09:23:03.359820+00:00",
+    "answered_at": "2026-12-27T09:23:03.672730+00:00",
     "limits": "SIMULATED: ICU bed free in 30 minutes",
     "cannot_provide": [],
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-2ZPPR",
+  "patient_code": "P-3W7TG",
   "simulated": true,
-  "created_at": "2026-12-27T08:24:17.210497+00:00",
-  "updated_at": "2026-12-27T08:24:22.619213+00:00",
+  "created_at": "2026-12-27T09:22:57.940884+00:00",
+  "updated_at": "2026-12-27T09:23:03.689930+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -1156,21 +1269,21 @@ Comes back (200):
 
 ```json
 {
-  "id": "_Fp5L6E9SUM7",
+  "id": "ExPsDlW3Oi0r",
   "status": "open",
   "hospital_answer": {
     "state": "accepted_with_limits",
-    "asked_at": "2026-12-27T08:24:22.298223+00:00",
-    "answered_at": "2026-12-27T08:24:22.605408+00:00",
+    "asked_at": "2026-12-27T09:23:03.359820+00:00",
+    "answered_at": "2026-12-27T09:23:03.672730+00:00",
     "limits": "SIMULATED: ICU bed free in 30 minutes",
     "cannot_provide": [],
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-2ZPPR",
+  "patient_code": "P-3W7TG",
   "simulated": true,
-  "created_at": "2026-12-27T08:24:17.210497+00:00",
-  "updated_at": "2026-12-27T08:24:22.970675+00:00",
+  "created_at": "2026-12-27T09:22:57.940884+00:00",
+  "updated_at": "2026-12-27T09:23:03.843910+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -1250,11 +1363,11 @@ Comes back (200):
 
 ```json
 {
-  "case_id": "_Fp5L6E9SUM7",
+  "case_id": "ExPsDlW3Oi0r",
   "position": {
     "lat": 28.593,
     "lon": 77.23,
-    "at": "2026-12-27T08:24:22.961286+00:00",
+    "at": "2026-12-27T09:23:03.832557+00:00",
     "age_s": 0,
     "stale": false,
     "simulated": false
@@ -1265,8 +1378,8 @@ Comes back (200):
     "minutes_low": 7.5,
     "minutes_high": 13.0,
     "distance_m": 3249,
-    "arrive_at": "2026-12-27T08:34:02.375559+00:00",
-    "calculated_at": "2026-12-27T08:24:22.307867+00:00",
+    "arrive_at": "2026-12-27T09:32:43.438514+00:00",
+    "calculated_at": "2026-12-27T09:23:03.370822+00:00",
     "method": "road_map",
     "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
     "speed_sources": {
@@ -1274,7 +1387,7 @@ Comes back (200):
     },
     "live_bus_age_min": null,
     "bus_data_until": "2026-12-23T16:00:00+00:00",
-    "bus_data_age_h": 88.4,
+    "bus_data_age_h": 89.4,
     "to": "pickup"
   }
 }
@@ -1289,7 +1402,7 @@ Example of an error (409), after sending `{"lat": 28.57, "lon": 77.24}` as `driv
 
 ```json
 {
-  "detail": "this case is closed"
+  "detail": "this case is waiting for the hospital to confirm"
 }
 ```
 
@@ -1312,22 +1425,22 @@ Comes back (200):
 
 ```json
 {
-  "id": "_Fp5L6E9SUM7",
+  "id": "ExPsDlW3Oi0r",
   "status": "open",
   "hospital_answer": {
     "state": "accepted_with_limits",
-    "asked_at": "2026-12-27T08:24:22.298223+00:00",
-    "answered_at": "2026-12-27T08:24:22.605408+00:00",
+    "asked_at": "2026-12-27T09:23:03.359820+00:00",
+    "answered_at": "2026-12-27T09:23:03.672730+00:00",
     "reason": null,
     "limits": "SIMULATED: ICU bed free in 30 minutes",
     "cannot_provide": [],
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-2ZPPR",
+  "patient_code": "P-3W7TG",
   "simulated": true,
-  "created_at": "2026-12-27T08:24:17.210497+00:00",
-  "updated_at": "2026-12-27T08:24:24.517992+00:00",
+  "created_at": "2026-12-27T09:22:57.940884+00:00",
+  "updated_at": "2026-12-27T09:23:05.659601+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -1381,22 +1494,22 @@ Comes back (200):
 
 ```json
 {
-  "id": "_Fp5L6E9SUM7",
+  "id": "ExPsDlW3Oi0r",
   "status": "open",
   "hospital_answer": {
     "state": "accepted_with_limits",
-    "asked_at": "2026-12-27T08:24:22.298223+00:00",
-    "answered_at": "2026-12-27T08:24:22.605408+00:00",
+    "asked_at": "2026-12-27T09:23:03.359820+00:00",
+    "answered_at": "2026-12-27T09:23:03.672730+00:00",
     "reason": null,
     "limits": "SIMULATED: ICU bed free in 30 minutes",
     "cannot_provide": [],
     "reminders": 0,
     "reminded_at": null
   },
-  "patient_code": "P-2ZPPR",
+  "patient_code": "P-3W7TG",
   "simulated": true,
-  "created_at": "2026-12-27T08:24:17.210497+00:00",
-  "updated_at": "2026-12-27T08:24:24.861484+00:00",
+  "created_at": "2026-12-27T09:22:57.940884+00:00",
+  "updated_at": "2026-12-27T09:23:06.004118+00:00",
   "closed_at": null,
   "cancel_reason": null,
   "priority": "critical",
@@ -1432,58 +1545,204 @@ Errors:
 
 - 409: accept the patient first
 
-## GET /api/cases/{case_id}/timeline
+## POST /api/cases/{case_id}/received
 
-**Who:** sending_hospital, ambulance_service, driver, receiving_hospital
+**Who:** receiving_hospital
 
-Every saved step, the minutes of each part, and the slowest part. Never show "time saved": we have no real numbers from before.
+The hospital's tap: "Patient received". Send no body. It closes the case. It also works a little early, once the driver has tapped "Reached hospital"; the case then closes at the driver's tap. After the case closed by itself, it still works: the case stays `closed_unconfirmed`, and `confirmation.state` becomes `confirmed_late`.
 
 Comes back (200):
 
 ```json
 {
-  "case_id": "_Fp5L6E9SUM7",
-  "patient_code": "P-2ZPPR",
+  "id": "ExPsDlW3Oi0r",
+  "status": "closed",
+  "hospital_answer": {
+    "state": "accepted_with_limits",
+    "asked_at": "2026-12-27T09:23:03.359820+00:00",
+    "answered_at": "2026-12-27T09:23:03.672730+00:00",
+    "reason": null,
+    "limits": "SIMULATED: ICU bed free in 30 minutes",
+    "cannot_provide": [],
+    "reminders": 0,
+    "reminded_at": null
+  },
+  "patient_code": "P-3W7TG",
+  "simulated": true,
+  "created_at": "2026-12-27T09:22:57.940884+00:00",
+  "updated_at": "2026-12-27T09:23:42.168280+00:00",
+  "closed_at": "2026-12-27T09:23:42.168280+00:00",
+  "cancel_reason": null,
+  "priority": "critical",
+  "needs": [
+    "icu_bed",
+    "cath_lab",
+    "oxygen"
+  ],
+  "other_need": null,
+  "ambulance_type": "advanced",
+  "sending_hospital": {
+    "id": "demo-north",
+    "name": "Demo North Clinic (fictional)",
+    "lat": 28.5995,
+    "lon": 77.219
+  },
+  "receiving_hospital": {
+    "id": "demo-east",
+    "name": "Demo East Heart Centre (fictional)",
+    "lat": 28.57,
+    "lon": 77.24
+  },
+  "referral": {
+    "priority": "critical",
+    "reason": "Heart attack, needs angiography",
+    "needs": [
+      "icu_bed",
+      "cath_lab",
+  ... (shortened; the whole answer is in examples/)
+```
+
+Errors:
+
+- 409: the ambulance has not reached the hospital, or the case was cancelled
+
+Example of an error (409), after sending this as `receiver2`:
+
+```json
+{
+  "detail": "the ambulance has not reached the hospital yet"
+}
+```
+
+## POST /api/cases/{case_id}/not-arrived
+
+**Who:** receiving_hospital
+
+The hospital says that the patient is not there, though the driver tapped "Handover done". The case stays open (or opens again), and the ambulance service and the sending hospital are alerted at once. It then waits until the hospital taps "Patient received" or the sender cancels it. `note` is optional: `{}` is enough.
+
+Send (as `receiver`):
+
+```json
+{
+  "note": "SIMULATED: nobody at the gate"
+}
+```
+
+Comes back (200):
+
+```json
+{
+  "id": "6-pbRpkawSSG",
+  "status": "waiting_for_confirmation",
+  "hospital_answer": {
+    "state": "accepted",
+    "asked_at": "2026-12-27T09:22:57.649370+00:00",
+    "answered_at": "2026-12-27T09:22:57.657806+00:00",
+    "reason": null,
+    "limits": null,
+    "cannot_provide": [],
+    "reminders": 0,
+    "reminded_at": null
+  },
+  "patient_code": "P-S4YWJ",
+  "simulated": true,
+  "created_at": "2026-12-27T09:22:57.649370+00:00",
+  "updated_at": "2026-12-27T09:22:57.984758+00:00",
+  "closed_at": null,
+  "cancel_reason": null,
+  "priority": "urgent",
+  "needs": [
+    "oxygen"
+  ],
+  "other_need": null,
+  "ambulance_type": "basic",
+  "sending_hospital": {
+    "id": "demo-north",
+    "name": "Demo North Clinic (fictional)",
+    "lat": 28.5995,
+    "lon": 77.219
+  },
+  "receiving_hospital": {
+    "id": "demo-south",
+    "name": "Demo South Hospital (fictional)",
+    "lat": 28.5355,
+    "lon": 77.209
+  },
+  "referral": {
+    "priority": "urgent",
+    "reason": "SIMULATED leg fracture",
+    "needs": [
+      "oxygen"
+    ],
+    "other_need": null,
+    "age_group": "adult",
+  ... (shortened; the whole answer is in examples/)
+```
+
+Errors:
+
+- 409: no handover was reported, or the hospital has already confirmed
+
+Example of an error (409), after sending this as `receiver2`:
+
+```json
+{
+  "detail": "the hospital has already confirmed the patient"
+}
+```
+
+## GET /api/cases/{case_id}/timeline
+
+**Who:** sending_hospital, ambulance_service, driver, receiving_hospital
+
+Every saved step, the minutes of each part, and the slowest part. `handover` holds both taps: show both times. Never show "time saved": we have no real numbers from before.
+
+Comes back (200):
+
+```json
+{
+  "case_id": "ExPsDlW3Oi0r",
+  "patient_code": "P-3W7TG",
   "simulated": true,
   "steps": [
     {
       "step": "referral_sent",
-      "at": "2026-12-27T08:24:17.210497+00:00",
+      "at": "2026-12-27T09:22:57.940884+00:00",
       "attempt": 1
     },
     {
       "step": "hospital_asked",
-      "at": "2026-12-27T08:24:17.210497+00:00",
+      "at": "2026-12-27T09:22:57.940884+00:00",
       "attempt": 1
     },
     {
       "step": "ambulance_assigned",
-      "at": "2026-12-27T08:24:21.041106+00:00",
+      "at": "2026-12-27T09:23:02.194602+00:00",
       "attempt": 1
     },
     {
       "step": "accepted",
-      "at": "2026-12-27T08:24:21.487794+00:00",
+      "at": "2026-12-27T09:23:02.628759+00:00",
       "attempt": 1
     },
     {
       "step": "hospital_declined",
-      "at": "2026-12-27T08:24:21.505786+00:00",
+      "at": "2026-12-27T09:23:02.643857+00:00",
       "attempt": 1
     },
     {
       "step": "hospital_asked",
-      "at": "2026-12-27T08:24:22.298223+00:00",
+      "at": "2026-12-27T09:23:03.359820+00:00",
       "attempt": 2
     },
     {
       "step": "hospital_accepted",
-      "at": "2026-12-27T08:24:22.605408+00:00",
+      "at": "2026-12-27T09:23:03.672730+00:00",
       "attempt": 2
     },
     {
       "step": "started",
-      "at": "2026-12-27T08:24:22.935933+00:00",
+      "at": "2026-12-27T09:23:03.807053+00:00",
       "attempt": 1
     },
   ... (shortened; the whole answer is in examples/)
@@ -1501,42 +1760,42 @@ Comes back (200):
 {
   "entries": [
     {
-      "at": "2026-12-27T08:24:17.210497+00:00",
+      "at": "2026-12-27T09:22:57.940884+00:00",
       "actor": "sender",
       "role": "sending_hospital",
       "action": "referral_sent",
       "reason": ""
     },
     {
-      "at": "2026-12-27T08:24:20.481636+00:00",
+      "at": "2026-12-27T09:23:01.622158+00:00",
       "actor": "system",
       "role": "system",
       "action": "hospital_reminded",
       "reason": ""
     },
     {
-      "at": "2026-12-27T08:24:21.041106+00:00",
+      "at": "2026-12-27T09:23:02.194602+00:00",
       "actor": "dispatcher",
       "role": "ambulance_service",
       "action": "ambulance_assigned",
       "reason": "AMB-01"
     },
     {
-      "at": "2026-12-27T08:24:21.487794+00:00",
+      "at": "2026-12-27T09:23:02.628759+00:00",
       "actor": "driver",
       "role": "driver",
       "action": "accepted",
       "reason": ""
     },
     {
-      "at": "2026-12-27T08:24:21.505786+00:00",
+      "at": "2026-12-27T09:23:02.643857+00:00",
       "actor": "receiver",
       "role": "receiving_hospital",
       "action": "hospital_declined",
       "reason": "SIMULATED: cath lab is being repaired"
     },
     {
-      "at": "2026-12-27T08:24:22.298223+00:00",
+      "at": "2026-12-27T09:23:03.359820+00:00",
       "actor": "sender",
       "role": "sending_hospital",
       "action": "hospital_changed",
@@ -1560,15 +1819,16 @@ Comes back (200):
     "cases": 1,
     "average_minutes": {
       "waiting_for_hospital": 0.01,
-      "waiting_for_ambulance": 0.06,
+      "waiting_for_ambulance": 0.07,
       "driver_accepts": 0.01,
       "getting_ready_to_go": 0.02,
       "driving_to_patient": 0.01,
       "loading_patient": 0.0,
       "leaving": 0.01,
-      "travel_to_hospital": 0.6,
-      "handover": 0.01,
-      "total": 0.72
+      "travel_to_hospital": 0.62,
+      "handover": 0.0,
+      "hospital_confirms": 0.0,
+      "total": 0.74
     },
     "slowest": "travel_to_hospital"
   },
@@ -1594,7 +1854,7 @@ Comes back (200):
 {
   "alerts": [
     {
-      "id": "A-xZ1oB5-P7VI",
+      "id": "A-rPWAxB03fsM",
       "ambulance": "AMB-01",
       "state": "informed",
       "route_area": {
@@ -1613,16 +1873,21 @@ Comes back (200):
         },
         "note": "our estimate of the route; the driver follows Google Maps and may take another"
       },
-      "informed_at": "2026-12-27T08:24:23.416481+00:00",
+      "informed_at": "2026-12-27T09:23:04.300462+00:00",
       "acknowledged_at": null,
       "clearing_at": null,
       "ended_at": null,
+      "public_approval": {
+        "state": "not_approved",
+        "approved_at": null,
+        "approved_by": null
+      },
       "public": [],
       "simulated": true,
       "position": {
         "lat": 28.5995,
         "lon": 77.219,
-        "at": "2026-12-27T08:24:23.406921+00:00",
+        "at": "2026-12-27T09:23:04.291482+00:00",
         "age_s": 0,
         "stale": false,
         "simulated": false
@@ -1631,11 +1896,6 @@ Comes back (200):
         "label": "estimate, not validated for ambulances",
         "minutes": 13.8,
         "minutes_low": 10.0,
-        "minutes_high": 19.6,
-        "distance_m": 4148,
-        "arrive_at": "2026-12-27T08:38:08.344845+00:00",
-        "calculated_at": "2026-12-27T08:24:23.299444+00:00",
-        "method": "road_map",
   ... (shortened; the whole answer is in examples/)
 ```
 
@@ -1649,7 +1909,7 @@ Comes back (200):
 
 ```json
 {
-  "id": "A-xZ1oB5-P7VI",
+  "id": "A-rPWAxB03fsM",
   "ambulance": "AMB-01",
   "state": "informed",
   "route_area": {
@@ -1668,16 +1928,21 @@ Comes back (200):
     },
     "note": "our estimate of the route; the driver follows Google Maps and may take another"
   },
-  "informed_at": "2026-12-27T08:24:23.416481+00:00",
+  "informed_at": "2026-12-27T09:23:04.300462+00:00",
   "acknowledged_at": null,
   "clearing_at": null,
   "ended_at": null,
+  "public_approval": {
+    "state": "not_approved",
+    "approved_at": null,
+    "approved_by": null
+  },
   "public": [],
   "simulated": true,
   "position": {
     "lat": 28.5995,
     "lon": 77.219,
-    "at": "2026-12-27T08:24:23.406921+00:00",
+    "at": "2026-12-27T09:23:04.291482+00:00",
     "age_s": 0,
     "stale": false,
     "simulated": false
@@ -1688,11 +1953,6 @@ Comes back (200):
     "minutes_low": 10.0,
     "minutes_high": 19.6,
     "distance_m": 4148,
-    "arrive_at": "2026-12-27T08:38:08.344845+00:00",
-    "calculated_at": "2026-12-27T08:24:23.299444+00:00",
-    "method": "road_map",
-    "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
-    "speed_sources": {
   ... (shortened; the whole answer is in examples/)
 ```
 
@@ -1704,7 +1964,7 @@ Errors:
 
 **Who:** authority
 
-`acknowledge`; `clearing` ("we are clearing the way"); `approve_public` (starts one SIMULATED public alert for a small area ahead); `stop_public`. The alert ends by itself when the ambulance has passed; approve again for the next area. `text` in `public` is what the phone preview shows and speaks. **Always label it SIMULATED.**
+`acknowledge`; `clearing` ("we are clearing the way"); `approve_public`; `pause_public`; `resume_public`; `stop_public`. **One approval covers the whole trip.** The server then warns one small area ahead at a time and moves on by itself as the ambulance drives. `public_approval.state` is `not_approved`, `approved`, `paused`, `stopped`, or `needs_approval`: the destination changed, so ask again. `public` lists the areas, the newest last; at most one is `active`, and there may be none for a while. Its `text` is what the phone preview shows and speaks. **Always label it SIMULATED.**
 
 Send (as `authority`):
 
@@ -1718,7 +1978,7 @@ Comes back (200):
 
 ```json
 {
-  "id": "A-xZ1oB5-P7VI",
+  "id": "A-rPWAxB03fsM",
   "ambulance": "AMB-01",
   "state": "acknowledged",
   "route_area": {
@@ -1737,16 +1997,21 @@ Comes back (200):
     },
     "note": "our estimate of the route; the driver follows Google Maps and may take another"
   },
-  "informed_at": "2026-12-27T08:24:23.416481+00:00",
-  "acknowledged_at": "2026-12-27T08:24:23.636596+00:00",
+  "informed_at": "2026-12-27T09:23:04.300462+00:00",
+  "acknowledged_at": "2026-12-27T09:23:04.620336+00:00",
   "clearing_at": null,
   "ended_at": null,
+  "public_approval": {
+    "state": "not_approved",
+    "approved_at": null,
+    "approved_by": null
+  },
   "public": [],
   "simulated": true,
   "position": {
     "lat": 28.5995,
     "lon": 77.219,
-    "at": "2026-12-27T08:24:23.406921+00:00",
+    "at": "2026-12-27T09:23:04.291482+00:00",
     "age_s": 0,
     "stale": false,
     "simulated": false
@@ -1757,23 +2022,18 @@ Comes back (200):
     "minutes_low": 10.0,
     "minutes_high": 19.6,
     "distance_m": 4148,
-    "arrive_at": "2026-12-27T08:38:08.344845+00:00",
-    "calculated_at": "2026-12-27T08:24:23.299444+00:00",
-    "method": "road_map",
-    "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
-    "speed_sources": {
   ... (shortened; the whole answer is in examples/)
 ```
 
 Errors:
 
-- 409: the ambulance has not left yet, its position is not known or is old, or the emergency is over
+- 409: nothing is approved to pause or stop, a new destination is still being chosen, or the emergency is over
 
-Example of an error (409), after sending `{"action": "approve_public"}` as `authority`:
+Example of an error (409), after sending `{"action": "pause_public"}` as `authority`:
 
 ```json
 {
-  "detail": "the ambulance has not left yet"
+  "detail": "the public alerts are not approved, so none is running"
 }
 ```
 
@@ -1791,7 +2051,7 @@ Comes back (200):
     {
       "id": 4,
       "type": "job_assigned",
-      "at": "2026-12-27T08:24:21.041106+00:00",
+      "at": "2026-12-27T09:23:02.194602+00:00",
       "urgent": true,
       "text": {
         "en": "New job. Pick up from Demo North Clinic (fictional).",
@@ -1801,12 +2061,12 @@ Comes back (200):
         "priority": "critical"
       },
       "simulated": true,
-      "case_id": "_Fp5L6E9SUM7"
+      "case_id": "ExPsDlW3Oi0r"
     },
     {
       "id": 8,
       "type": "step_done",
-      "at": "2026-12-27T08:24:21.487794+00:00",
+      "at": "2026-12-27T09:23:02.628759+00:00",
       "urgent": false,
       "text": {
         "en": "The driver accepted the job.",
@@ -1816,12 +2076,12 @@ Comes back (200):
         "step": "accepted"
       },
       "simulated": true,
-      "case_id": "_Fp5L6E9SUM7"
+      "case_id": "ExPsDlW3Oi0r"
     },
     {
       "id": 9,
       "type": "hospital_declined",
-      "at": "2026-12-27T08:24:21.505786+00:00",
+      "at": "2026-12-27T09:23:02.643857+00:00",
       "urgent": true,
       "text": {
         "en": "Demo South Hospital (fictional) cannot take the patient. Another hospital is being chosen.",
@@ -1829,7 +2089,7 @@ Comes back (200):
       },
       "data": {},
       "simulated": true,
-      "case_id": "_Fp5L6E9SUM7"
+      "case_id": "ExPsDlW3Oi0r"
     },
   ... (shortened; the whole answer is in examples/)
 ```
@@ -1854,7 +2114,7 @@ Comes back (200):
 
 ```json
 {
-  "case_id": "_Fp5L6E9SUM7",
+  "case_id": "ExPsDlW3Oi0r",
   "running": true,
   "speed": 30.0,
   "auto_steps": false,

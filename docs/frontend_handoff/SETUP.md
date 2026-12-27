@@ -45,6 +45,7 @@ Which hospital or ambulance each one has is in `config/demo_transfer.yaml`.
 | what | command |
 |---|---|
 | Does it all work? One whole transfer, about a minute | `.\.venv\Scripts\python.exe scripts\run_workflow.py` |
+| The same, when the hospital forgets to confirm, or with a basic ambulance | add `--scenario forgot` or `--scenario basic` |
 | Start again with clean demo data (the backend may stay on) | `.\.venv\Scripts\python.exe scripts\reset_demo.py` |
 
 ## If something is wrong

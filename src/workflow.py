@@ -18,6 +18,8 @@ from api_service import Refused
 from workflow_store import Taken
 
 OPEN, CLOSED, CANCELLED = "open", "closed", "cancelled"
+CONFIRMING, UNCONFIRMED = "waiting_for_confirmation", "closed_unconfirmed"  # after the driver's tap; and if the hospital never taps
+SAID = {CLOSED: "closed", CANCELLED: "cancelled", CONFIRMING: "waiting for the hospital to confirm", UNCONFIRMED: "closed, not confirmed by hospital"}
 WAITING, ACCEPTED, LIMITED, DECLINED = "waiting", "accepted", "accepted_with_limits", "declined"
 STEPS = words.STEP_ORDER
 CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I/L
@@ -29,7 +31,8 @@ PARTS = [  # (name, from, to): the minutes of a case. The first two run at the s
     ("driver_accepts", "ambulance_assigned", "accepted"), ("getting_ready_to_go", "accepted", "started"),
     ("driving_to_patient", "started", "reached_patient"), ("loading_patient", "reached_patient", "patient_on_board"),
     ("leaving", "patient_on_board", "on_the_way"), ("travel_to_hospital", "on_the_way", "reached_hospital"),
-    ("handover", "reached_hospital", "handover_done")]
+    ("handover", "reached_hospital", "handover_done"), ("hospital_confirms", "handover_done", "hospital_confirmed")]
+PAPERWORK = {"hospital_confirms"}  # minutes after the patient was handed over: shown, but never the "slowest step"
 NO_CLAIM = "No time saved is claimed: there are no real 'before' numbers to compare with."
 PRIVATE = [  # what must not be typed into a referral. A name without a hint like "Mr" cannot be recognised
     (r"(?:\d[\s\-().]*){7,}", "a phone or ID number"), (r"[^\s@]+@[^\s@]+", "an e-mail address"),
@@ -78,6 +81,7 @@ class Workflow:
         self.sender = sender or SimulatedSender()
         self.arrivals = arrival.Arrivals(service, cfg)
         self.lock = threading.RLock()
+        self.paths = {}  # public alert id -> the estimated route it was made for
         self.guides = {}  # case id -> the last estimate with its path, worked out again when it is old
         self.sims = {}  # case id -> the SIMULATED ambulance being driven
         self.sequences = {}
@@ -114,7 +118,7 @@ class Workflow:
     def _open(self, username, role, case_id):
         case = self._mine(username, role, case_id)
         if case["status"] != OPEN:
-            raise Refused(409, f"this case is {case['status']}")
+            raise Refused(409, f"this case is {SAID[case['status']]}")
         return case
 
     @staticmethod
@@ -126,7 +130,7 @@ class Workflow:
         hospitals, r = self.store.hospitals(), case["referral"]
         driver_step = case["driver_step"]
         out = {k: case[k] for k in ("id", "patient_code", "status", "simulated", "created_at", "updated_at", "closed_at",
-                                    "cancel_reason", "driver_step", "help")}
+                                    "cancel_reason", "driver_step", "help", "confirmation")}
         out.update(sending_hospital=self._hospital(hospitals[case["sending"]]),
                    receiving_hospital=self._hospital(hospitals[case["receiving"]]), priority=r["priority"],
                    needs=r["needs"], other_need=r["other_need"], ambulance_type=r["ambulance_type"])
@@ -134,6 +138,8 @@ class Workflow:
         out["hospital_answer"] = answer
         if role in ("sending_hospital", "receiving_hospital"):
             out["referral"] = r
+        if role != "driver":
+            out["basic_for_advanced"] = case["basic"]
         if role == "driver":  # why a hospital declined is between the hospitals and the service
             answer.pop("reason", None)
         if role in ("sending_hospital", "ambulance_service"):
@@ -157,6 +163,10 @@ class Workflow:
 
     def _next_action(self, case, role):
         """The one thing this person should do now, as a plain word; None when it is somebody else's turn."""
+        if case["status"] == CONFIRMING:
+            if role == "receiving_hospital":
+                return "confirm_received"
+            return "check_not_arrived" if role != "driver" and case["confirmation"]["state"] == "not_arrived" else None
         if case["status"] != OPEN:
             return None
         answer = case["answer"]["state"]
@@ -212,13 +222,18 @@ class Workflow:
                                  "contact_person": body["contact_person"].strip(), "note": body.get("note") or "",
                                  "ai_filled": sorted(set(body.get("ai_filled") or [])), "confirmed_by": username},
                     "asked": 0, "declined": [], "ambulance": None, "attempt": 0, "driver_step": None, "equipment": None,
-                    "help": None, "closed_at": None, "cancel_reason": None, "alert_id": None, "eta_at_departure": None}
+                    "help": None, "closed_at": None, "cancel_reason": None, "alert_id": None, "eta_at_departure": None,
+                    "basic": None, "times_ref": None, "confirmation": self._unconfirmed()}
             change = Change(self, case, username, role)
             change.step("referral_sent")
             change.note("referral_sent")
             self._ask(change, ["sending", "receiving", "service"])  # one event, everybody at the same moment
             change.save()
             return self.view(case, role)
+
+    @staticmethod
+    def _unconfirmed():
+        return {"state": None, "driver_at": None, "hospital_at": None, "reminders": 0, "reminded_at": None, "not_arrived_at": None, "note": None}
 
     def _check_text(self, body, *fields):
         for field in fields:
@@ -285,7 +300,7 @@ class Workflow:
                 case["declined"].append({"hospital": org, "reason": reason, "at": change.at})
                 change.step("hospital_declined", case["asked"])
                 change.tell("hospital_declined", ["sending", "service", "driver"], hospital=name)
-                self._end_public(change, "the hospital changed")
+                self._drop_approval(change)
                 change.save()
                 self.guides.pop(case_id, None)
                 return self._gone(case)
@@ -317,7 +332,7 @@ class Workflow:
             change = Change(self, case, username, role)
             if not declined:
                 change.tell("request_withdrawn", ["receiving"], code=case["patient_code"])
-            self._end_public(change, "the hospital changed")
+            self._drop_approval(change)
             case["receiving"] = wanted
             change.note("hospital_changed", reason or "declined by the last one")
             change.tell("hospital_changed", ["driver", "service", "sending"], hospital=hospitals[wanted]["name"],
@@ -330,7 +345,9 @@ class Workflow:
 
     def cancel(self, username, role, case_id, reason):
         with self.lock:
-            case = self._open(username, role, case_id)
+            case = self._mine(username, role, case_id)
+            if not (case["status"] == CONFIRMING and case["confirmation"]["state"] == "not_arrived"):  # then it may still be ended by hand
+                self._open(username, role, case_id)
             if not reason.strip():
                 raise Refused(422, "say why the case is cancelled")
             self._check_text({"reason": reason}, "reason")
@@ -344,7 +361,7 @@ class Workflow:
             return self.view(case, role)
 
     def _finish(self, change):
-        """What closing and cancelling share: alerts end, the ambulance is free, the raw track is deleted."""
+        """What the driver's handover and cancelling share: alerts end, the ambulance is free, the raw track is deleted."""
         case = change.case
         self._end_emergency(change)
         change.more["track"] = "delete"
@@ -382,7 +399,7 @@ class Workflow:
             out.append({**a, "right_type": right, "missing_equipment": lacks, "warnings": warnings, "estimate": estimate})
         return sorted(out, key=lambda a: (not a["right_type"], a["estimate"]["minutes"]))
 
-    def assign(self, username, role, case_id, ambulance_id, reason=None):
+    def assign(self, username, role, case_id, ambulance_id, reason=None, basic_reason=None):
         with self.lock:
             case = self._open(username, role, case_id)
             a = self.store.ambulances().get(ambulance_id)
@@ -395,12 +412,18 @@ class Workflow:
                 raise Refused(409, "the ambulance is already at the hospital")
             if before and not (reason or "").strip():
                 raise Refused(422, "this case has an ambulance: say why it is replaced")
-            self._check_text({"reason": reason}, "reason")
+            right_type, lacks, warnings = self._suits(case, a)
+            basic_reason = (basic_reason or "").strip()
+            if not right_type and not basic_reason:
+                raise Refused(422, {"message": "advanced life support was asked for and this is a basic ambulance: confirm with a short reason (basic_reason)",
+                                    "needs_field": "basic_reason", "missing_equipment": lacks})
+            self._check_text({"reason": reason, "basic_reason": basic_reason}, "reason", "basic_reason")
             change = Change(self, case, username, role)
             if before:
                 change.tell("job_withdrawn", ["driver"])
                 self._end_emergency(change)
             case["attempt"] += 1
+            case["basic"] = None if right_type else {"reason": basic_reason, "missing_equipment": lacks, "confirmed_by": username, "at": change.at}
             case.update(ambulance={"id": a["id"], "driver": a["driver"], "assigned_at": change.at}, driver_step=None,
                         equipment=None, help=None, alert_id=None, near_sent=[], eta_at_departure=None)
             change.more["track"] = "delete"  # the positions of the other ambulance say nothing about this one
@@ -409,13 +432,17 @@ class Workflow:
             pickup = self.store.hospitals()[case["sending"]]["name"]
             change.tell("job_assigned", ["driver"], pickup=pickup, data={"priority": case["referral"]["priority"]})
             change.tell("ambulance_assigned", ["sending", "receiving", "service"], ambulance=a["id"], data={"ambulance_id": a["id"]})
+            if not right_type:
+                change.note("basic_ambulance_confirmed", f"{a['id']}: {basic_reason}; missing: {', '.join(lacks) or 'nothing on our list'}")
+                change.tell("basic_ambulance_assigned", ["sending", "receiving"] if case["answer"]["state"] != DECLINED else ["sending"], ambulance=a["id"],
+                            items=words.join([words.EQUIPMENT[e] for e in lacks]) if lacks else words.NOTHING, data={"missing_equipment": lacks})
             try:
                 change.save()
             except Taken:
                 raise Refused(409, "that ambulance already has a job") from None
             for kept in (self.guides, self.sims, self.sequences):
                 kept.pop(case_id, None)
-            return {**self.view(case, role), "warnings": self._suits(case, a)[2]}
+            return {**self.view(case, role), "warnings": warnings}
 
     def help_seen(self, username, role, case_id):
         with self.lock:
@@ -445,7 +472,7 @@ class Workflow:
             if step in done:  # tapped twice, or sent again after a lost answer
                 return {**self.view(case, role), "repeated": True}
             if case["status"] != OPEN:
-                raise Refused(409, f"this case is {case['status']}")
+                raise Refused(409, f"this case is {SAID[case['status']]}")
             if step != self._next(case):
                 raise Refused(409, {"message": f"the next step is {self._next(case)}", "next_step": self._next(case)})
             if step == "on_the_way" and case["answer"]["state"] == DECLINED:
@@ -467,17 +494,91 @@ class Workflow:
                 change.tell("ambulance_arrived", ["receiving", "sending"])
                 self._end_emergency(change)
             if step == "handover_done":
-                case.update(status=CLOSED, closed_at=change.at)
-                change.tell("case_closed", ["sending", "receiving", "service", "driver"], code=case["patient_code"])
+                early = case["confirmation"]["hospital_at"]  # the hospital was quicker than the driver
+                case.update(status=CONFIRMING)
+                case["confirmation"].update(state="confirmed" if early else "waiting", driver_at=change.at)
+                if early:
+                    self._close(change, CLOSED)
                 a, h = self.store.ambulances()[case["ambulance"]["id"]], self.store.hospitals()[case["receiving"]]
                 change.more["ambulance"] = {**a, "lat": h["lat"], "lon": h["lon"]}  # free again, at that hospital
-                change.more["times"] = self._training_row(case, change)
                 self._finish(change)
             else:
                 change.save()
             if guide:
                 self.guides[case_id] = guide
             return {**self.view(case, role), "repeated": False}
+
+    def _close(self, change, status):
+        change.case.update(status=status, closed_at=change.at)
+        change.tell("case_closed" if status == CLOSED else "case_closed_unconfirmed", ["sending", "receiving", "service", "driver"],
+                    code=change.case["patient_code"])
+        change.more["times"] = self._training_row(change.case, change)
+
+    def received(self, username, role, case_id):
+        """The receiving hospital's tap: "Patient received"."""
+        with self.lock:
+            case = self._mine(username, role, case_id)
+            c = case["confirmation"]
+            if c["hospital_at"]:
+                return self.view(case, role)  # tapped twice
+            if case["status"] == CANCELLED or case["driver_step"] not in ("reached_hospital", "handover_done"):
+                raise Refused(409, "this case was cancelled" if case["status"] == CANCELLED else "the ambulance has not reached the hospital yet")
+            change = Change(self, case, username, role)
+            c["hospital_at"] = change.at
+            change.step("hospital_confirmed")
+            change.note("patient_received")
+            change.tell("patient_received", ["sending", "service", "receiving"], hospital=self.store.hospitals()[case["receiving"]]["name"],
+                        code=case["patient_code"])
+            if case["status"] == CONFIRMING:
+                c["state"] = "confirmed"
+                self._close(change, CLOSED)
+            elif case["status"] == UNCONFIRMED:  # stays closed as it was; the late answer is added to the record
+                c["state"] = "confirmed_late"
+                change.more["times"] = self._training_row(case, change)
+            change.save()
+            return self.view(case, role)
+
+    def not_arrived(self, username, role, case_id, note):
+        """The receiving hospital says that the patient is not there. The case stays open, or is opened again."""
+        with self.lock:
+            case = self._mine(username, role, case_id)
+            c = case["confirmation"]
+            if case["status"] not in (CONFIRMING, UNCONFIRMED) or c["hospital_at"]:
+                raise Refused(409, "the hospital has already confirmed the patient" if c["hospital_at"] else "the driver has not reported a handover")
+            if c["state"] == "not_arrived":
+                return self.view(case, role)
+            self._check_text({"note": note}, "note")
+            change = Change(self, case, username, role)
+            case.update(status=CONFIRMING, closed_at=None)
+            c.update(state="not_arrived", not_arrived_at=change.at, note=(note or "").strip() or None)
+            if case["times_ref"]:  # its times are not to be trusted any more
+                change.more["times"] = {"case_ref": case["times_ref"], "drop": True}
+            change.step("hospital_said_not_arrived")
+            change.note("patient_not_arrived", note)
+            change.tell("patient_not_arrived", ["service", "sending", "receiving"], hospital=self.store.hospitals()[case["receiving"]]["name"],
+                        code=case["patient_code"], ambulance=case["ambulance"]["id"], data={"ambulance_id": case["ambulance"]["id"]})
+            change.save()
+            return self.view(case, role)
+
+    def _confirming(self, case, now):
+        """No tap from the hospital yet: remind it, and in the end close the case without it."""
+        c = case["confirmation"]
+        if c["state"] != "waiting":
+            return
+        since = lambda at: (now - datetime.fromisoformat(at)).total_seconds()
+        change = Change(self, case, "system", "system")
+        if since(c["driver_at"]) >= self.cfg["confirm_close_s"]:
+            c["state"] = "not_confirmed"
+            change.step("closed_unconfirmed")
+            change.note("closed_not_confirmed_by_hospital")
+            self._close(change, UNCONFIRMED)
+        elif since(c["reminded_at"] or c["driver_at"]) >= self.cfg["confirm_remind_s"]:
+            c.update(reminders=c["reminders"] + 1, reminded_at=change.at)
+            change.note("hospital_reminded_to_confirm")
+            change.tell("handover_reminder", ["receiving"], code=case["patient_code"], data={"reminders": c["reminders"]})
+        else:
+            return
+        change.save()
 
     def equipment_check(self, username, role, case_id, items):
         with self.lock:
@@ -583,7 +684,7 @@ class Workflow:
             before = self.store.position(case_id)
             self.store.add_position(case_id, self.now().isoformat(), lat, lon, simulated)
             self._nearing(case)
-            self._passing(case, before and (before["lat"], before["lon"]), (lat, lon))
+            self._follow(case, before and (before["lat"], before["lon"]), (lat, lon))
             return self.position_reply(case)
 
     def position_reply(self, case):
@@ -662,7 +763,7 @@ class Workflow:
         about = self._route_words(guide) if guide else {"roads": [], "direction": None, "note": "the hospital is being chosen"}
         alert = {"id": "A-" + secrets.token_urlsafe(8), "case_id": case["id"], "ambulance": case["ambulance"]["id"], "state": "informed",
                  "route_area": about, "informed_at": change.at, "acknowledged_at": None, "clearing_at": None, "ended_at": None,
-                 "public": [], "simulated": True}
+                 "public_approval": {"state": "not_approved", "approved_at": None, "approved_by": None}, "public": [], "simulated": True}
         case["alert_id"] = alert["id"]
         change.alerts.append(alert)
         change.note("authority_informed", target=alert["id"])
@@ -679,6 +780,8 @@ class Workflow:
             alert["route_area"] = self._route_words(guide)
             change.tell("emergency_updated", ["authority"], case=False, ambulance=alert["ambulance"],
                         direction=alert["route_area"]["direction"]["text"], data={"alert_id": alert["id"]})
+        if alert["public_approval"]["state"] == "needs_approval":
+            change.tell("public_approval_needed", ["authority"], case=False, ambulance=alert["ambulance"], data={"alert_id": alert["id"]})
 
     def _alert_of(self, change):
         """The running alert of a case, ready to be changed, or None."""
@@ -702,7 +805,15 @@ class Workflow:
             if p["state"] == "active":
                 p.update(state="ended", ended_at=change.at, end_reason=why)
                 self.sender.stop(p)
+                self.paths.pop(p["id"], None)
                 self._tell_public(change, "public_alert_ended", alert, p)
+
+    def _drop_approval(self, change):
+        """The destination changes: what the authority approved was the trip to the old one."""
+        self._end_public(change, "the destination changed")
+        alert = self._alert_of(change)
+        if alert and alert["public_approval"]["state"] in ("approved", "paused"):
+            alert["public_approval"] = {"state": "needs_approval", "approved_at": None, "approved_by": None}
 
     def _tell_public(self, change, kind, alert, p):
         road = p["road"] or words.NO_ROAD
@@ -741,7 +852,6 @@ class Workflow:
             case = self.store.case(known["case_id"])
             change = Change(self, case, username, role)
             alert = self._alert_of(change)
-            active = next((p for p in alert["public"] if p["state"] == "active"), None)
             if action in ("acknowledge", "clearing"):
                 field = "acknowledged_at" if action == "acknowledge" else "clearing_at"
                 if alert[field]:
@@ -750,63 +860,97 @@ class Workflow:
                 alert["acknowledged_at"] = alert["acknowledged_at"] or change.at
                 alert["state"] = "clearing" if alert["clearing_at"] else "acknowledged"
                 change.tell("authority_acknowledged" if action == "acknowledge" else "authority_clearing", ["driver", "service"])
-            elif action == "approve_public":
-                if active:
-                    return self.show_alert(alert)
-                p = self._public_alert(case, username, change.at)
-                p["sent"] = self.sender.start(p)
-                alert["public"].append(p)
-                self._tell_public(change, "public_alert_started", alert, p)
-            else:  # stop_public
-                if not active:
-                    return self.show_alert(alert)
-                self._end_public(change, "stopped by the authority")
+            else:
+                self._public_action(change, alert, action)
+                if not change.events:
+                    return self.show_alert(alert)  # it was so already
             change.note(action, target=alert_id)
             change.save()
             return self.show_alert(alert)
 
-    def _public_alert(self, case, username, at):
-        rule = self.cfg["public_alert"]
-        if case["driver_step"] != "on_the_way":
-            raise Refused(409, "the ambulance has not left yet")
-        guide, (here, seen) = self._guide(case), self._here(case)
-        if not guide or not guide["roads"] or not seen:
-            raise Refused(409, "no ambulance position or road ahead is known, so there is no area to alert")
-        if self.live(case)[0]["stale"]:
-            raise Refused(409, "the ambulance position is too old to choose an area")
-        driven = arrival.metres(guide["origin"], here)  # since the path was worked out, at most a few seconds ago
-        left = max(arrival.length(guide["path"]) - driven, 0)
+    def _public_action(self, change, alert, action):
+        """One approval covers the trip to this destination. The authority can pause or stop at any time."""
+        approval, case = alert["public_approval"], change.case
+        state = approval["state"]
+        if action in ("approve_public", "resume_public"):
+            if state == "approved":
+                return
+            if action == "resume_public" and state != "paused":
+                raise Refused(409, "nothing is paused: approve the public alerts")
+            if case["answer"]["state"] == DECLINED:
+                raise Refused(409, "a new destination is being chosen; approve again when it is known")
+            new = "approved"
+            if action == "approve_public":
+                approval.update(approved_at=change.at, approved_by=change.actor)
+        else:
+            new = {"pause_public": "paused", "stop_public": "stopped"}[action]
+            if state == new:
+                return
+            if state != "approved" and not (new == "stopped" and state == "paused"):
+                raise Refused(409, "the public alerts are not approved, so none is running")
+        approval["state"] = new
+        self._end_public(change, f"{new} by the authority")  # nothing to end when approving
+        change.tell("public_alerts_changed", ["authority"], case=False, ambulance=alert["ambulance"], state=words.PUBLIC_STATES[new],
+                    data={"alert_id": alert["id"], "state": new})
+        change.tell("public_alerts_changed", ["service"], ambulance=alert["ambulance"], state=words.PUBLIC_STATES[new], data={"state": new})
+        if new == "approved":
+            self._start_area(change, alert)
+
+    def _start_area(self, change, alert):
+        """The next small area ahead, if there is one to warn: from where the ambulance really is."""
+        case, rule = change.case, self.cfg["public_alert"]
+        if alert["public_approval"]["state"] != "approved" or case["driver_step"] != "on_the_way":
+            return
+        here, seen = self._here(case)
+        guide = self._guide(case)
+        if not seen or self.live(case)[0]["stale"] or not guide or arrival.length(guide["path"]) < rule["min_left_m"]:
+            return
+        self.guides.pop(case["id"])  # it can be some seconds old: the area must start from here
+        guide = self._guide(case)
+        left = arrival.length(guide["path"])
+        if not guide["roads"] or left < rule["min_left_m"]:
+            return
         ahead = min(rule["ahead_m"], left / 2)
         road, so_far = "", 0
         for name, m in guide["roads"]:
             so_far += m
             road = name
-            if so_far >= driven + ahead:
+            if so_far >= ahead:
                 break
-        lat, lon = arrival.along(guide["path"], driven + ahead)
-        return {"id": "PA-" + secrets.token_urlsafe(6), "state": "active", "simulated": True, "label": "SIMULATED", "road": road or None,
-                "area": {"lat": round(lat, 5), "lon": round(lon, 5), "radius_m": rule["radius_m"]},
-                "text": words.fill(words.PUBLIC_ALERT, road=road or words.NO_ROAD), "approved_by": username, "started_at": at,
-                "ended_at": None, "end_reason": None}
+        lat, lon = arrival.along(guide["path"], ahead)
+        p = {"id": "PA-" + secrets.token_urlsafe(6), "state": "active", "simulated": True, "label": "SIMULATED", "road": road or None,
+             "area": {"lat": round(lat, 5), "lon": round(lon, 5), "radius_m": rule["radius_m"]},
+             "text": words.fill(words.PUBLIC_ALERT, road=road or words.NO_ROAD), "approved_by": alert["public_approval"]["approved_by"],
+             "started_at": change.at, "ended_at": None, "end_reason": None}
+        p["sent"] = self.sender.start(p)
+        alert["public"].append(p)
+        self.paths[p["id"]] = [here, *guide["path"]]
+        self._tell_public(change, "public_alert_started", alert, p)
 
-    def _passing(self, case, before, here):
-        """End the public alert once the ambulance has gone through its area, or has clearly gone another way."""
+    def _follow(self, case, before, here):
+        """At each new position: end the area once the ambulance has passed it or left our estimated route, then make
+        the next one. After a restart of the server the route is not known, and only the distance is used."""
         alert = case["alert_id"] and self.store.alert(case["alert_id"])
-        active = next((p for p in alert["public"] if p["state"] == "active"), None) if alert and not alert["ended_at"] else None
-        if not active:
+        if not alert or alert["ended_at"] or alert["public_approval"]["state"] != "approved" or case["driver_step"] != "on_the_way":
             return
-        centre, radius = (active["area"]["lat"], active["area"]["lon"]), active["area"]["radius_m"]
-        far = arrival.metres(centre, here)
-        steps = [arrival.along([before, here], arrival.metres(before, here) * k / 10) for k in range(11)] if before and before != here else [here]
-        nearest = min(active.get("nearest_m", 1e9), *(arrival.metres(centre, p) for p in steps))
         change = Change(self, case, "system", "system")
-        mine = self._alert_of(change)
-        next(p for p in mine["public"] if p["id"] == active["id"])["nearest_m"] = round(nearest)
-        if nearest <= radius < far:
-            self._end_public(change, "the ambulance has passed")
-        elif far > nearest + 2 * radius:
-            self._end_public(change, "the ambulance went another way")
-        change.save()
+        alert = self._alert_of(change)
+        active = next((p for p in alert["public"] if p["state"] == "active"), None)
+        if active:
+            centre, radius = (active["area"]["lat"], active["area"]["lon"]), active["area"]["radius_m"]
+            far = arrival.metres(centre, here)
+            steps = [arrival.along([before, here], arrival.metres(before, here) * k / 10) for k in range(11)] if before and before != here else [here]
+            nearest = min(active.get("nearest_m", 1e9), *(arrival.metres(centre, p) for p in steps))
+            active["nearest_m"] = round(nearest)
+            path = self.paths.get(active["id"])
+            if nearest <= radius < far:
+                self._end_public(change, "the ambulance has passed")
+            elif path and arrival.off_path(path, here) > self.cfg["public_alert"]["off_route_m"] or far > nearest + 2 * radius:
+                self._end_public(change, "the ambulance left the estimated route")
+        if not active or active["state"] == "ended":
+            self._start_area(change, alert)
+        if active or change.events:
+            change.save()
 
     # ---- the clock ---------------------------------------------------------------------------
 
@@ -816,12 +960,17 @@ class Workflow:
             now = self.now()
             for case in self.store.cases(status=OPEN, limit=1000):
                 self._remind(case, now)
+            for case in self.store.cases(status=CONFIRMING, limit=1000):
+                self._confirming(case, now)
             for alert in self.store.alerts(open_only=True):
-                if any(p["state"] == "active" and now - datetime.fromisoformat(p["started_at"]) >= timedelta(minutes=self.cfg["public_alert"]["max_minutes"])
-                       for p in alert["public"]):
-                    change = Change(self, self.store.case(alert["case_id"]), "system", "system")
-                    self._end_public(change, "it lasted too long")
-                    change.save()
+                active = next((p for p in alert["public"] if p["state"] == "active"), None)
+                if active:
+                    seen = self.store.position(alert["case_id"])
+                    lost = not seen or now - datetime.fromisoformat(seen["at"]) >= timedelta(seconds=self.cfg["public_alert"]["lost_s"])
+                    if lost or now - datetime.fromisoformat(active["started_at"]) >= timedelta(minutes=self.cfg["public_alert"]["max_minutes"]):
+                        change = Change(self, self.store.case(alert["case_id"]), "system", "system")
+                        self._end_public(change, "the ambulance position was lost" if lost else "it lasted too long")
+                        change.save()
         for case_id in list(self.sims):
             self._drive(case_id)
 
@@ -844,7 +993,7 @@ class Workflow:
             try:
                 self.tick()
             except Exception as error:  # one bad case must not stop the reminders of the others for good
-                print(f"workflow clock: {type(error).__name__}: {error}", flush=True)
+                print(f"workflow clock: {type(error).__name__}", flush=True)  # never the words of the error: they may hold typed text
             time.sleep(max(0.05, 1 - (time.monotonic() - started)))
 
     # ---- the SIMULATED ambulance ----------------------------------------------------------------
@@ -904,7 +1053,7 @@ class Workflow:
             if s["step"] in (*STEPS, "ambulance_assigned") and s["attempt"] != case["attempt"]:
                 continue
             at[s["step"]] = datetime.fromisoformat(s["at"])
-        out = {name: round((at[b] - at[a]).total_seconds() / 60, 2) for name, a, b in PARTS if a in at and b in at}
+        out = {name: round(max((at[b] - at[a]).total_seconds(), 0) / 60, 2) for name, a, b in PARTS if a in at and b in at}
         if "handover_done" in at:
             out["total"] = round((at["handover_done"] - at["referral_sent"]).total_seconds() / 60, 2)
         return out
@@ -914,22 +1063,26 @@ class Workflow:
         steps = self.store.steps(case_id)
         minutes = self._minutes(case, steps)
         parts = {k: v for k, v in minutes.items() if k != "total"}
+        counted = {k: v for k, v in parts.items() if k not in PAPERWORK}
         return {"case_id": case_id, "patient_code": case["patient_code"], "simulated": case["simulated"],
                 "steps": [{k: s[k] for k in ("step", "at", "attempt")} for s in steps],
-                "minutes": parts, "total_minutes": minutes.get("total"), "slowest": max(parts, key=parts.get) if parts else None,
+                "minutes": parts, "total_minutes": minutes.get("total"), "slowest": max(counted, key=counted.get) if counted else None,
+                "handover": {"driver_at": case["confirmation"]["driver_at"], "hospital_at": case["confirmation"]["hospital_at"],
+                             "state": case["confirmation"]["state"]},
                 "note": "Waiting for the hospital and for the ambulance run at the same time, so the parts do not add up to the total. "
-                        "After a change, the last hospital and the last ambulance are counted.", "time_saved": None, "time_saved_note": NO_CLAIM}
+                        "After a change, the last hospital and the last ambulance are counted. The total ends when the driver hands the patient over; "
+                        "the hospital's confirmation is shown apart.", "time_saved": None, "time_saved_note": NO_CLAIM}
 
     def averages(self, username, role):
         """Finished cases only. SIMULATED and real ones are never mixed."""
         column = {"sending_hospital": "sending", "receiving_hospital": "receiving"}.get(role)
-        found = self.store.cases(column, column and self.store.org(username), CLOSED, limit=1000)
+        found = self.store.cases(column, column and self.store.org(username), (CLOSED, UNCONFIRMED), limit=1000)
         out = {"time_saved": None, "time_saved_note": NO_CLAIM}
         for name, wanted in (("simulated", True), ("real", False)):
             rows = [self._minutes(c, self.store.steps(c["id"])) for c in found if c["simulated"] is wanted]
             keys = [*(p[0] for p in PARTS), "total"]
             mean = {k: round(sum(v) / len(v), 2) for k in keys if (v := [r[k] for r in rows if k in r])}
-            parts = {k: v for k, v in mean.items() if k != "total"}
+            parts = {k: v for k, v in mean.items() if k != "total" and k not in PAPERWORK}
             out[name] = {"cases": len(rows), "average_minutes": mean, "slowest": max(parts, key=parts.get) if parts else None}
         return out
 
@@ -938,7 +1091,8 @@ class Workflow:
         steps = self.store.steps(case["id"]) + [{"attempt": a, "step": s, "at": at} for a, s, at, _ in change.steps]
         begun = datetime.fromisoformat(case["created_at"]) + timedelta(minutes=self.service.env.city["utc_offset_minutes"])
         r = case["referral"]
-        return {"case_ref": secrets.token_hex(8), "simulated": case["simulated"], "hour": begun.hour, "weekday": begun.weekday(),
+        case["times_ref"] = case["times_ref"] or secrets.token_hex(8)
+        return {"case_ref": case["times_ref"], "confirmation": case["confirmation"]["state"], "simulated": case["simulated"], "hour": begun.hour, "weekday": begun.weekday(),
                 "month": begun.strftime("%Y-%m"), "priority": r["priority"], "ambulance_type": r["ambulance_type"], "needs": sorted(r["needs"]),
                 "sending": case["sending"], "receiving": case["receiving"], "hospitals_asked": case["asked"], "ambulances_used": case["attempt"],
                 "eta_at_departure_min": case["eta_at_departure"], "minutes": self._minutes(case, steps)}
@@ -980,4 +1134,5 @@ class Workflow:
                 "checklist_states": show(words.CHECK_STATES), "driver_steps": show(words.STEPS), "city": self.service.env.city["name"],
                 "hospital_answer_s": self.cfg["hospital_answer_s"], "demo_mode": self.cfg["demo_mode"],
                 "sample_referrals": self.demo["patients"] if self.cfg["demo_mode"] else [],
-                "hindi_checked": False}
+                "text_help": [{"form": form, "field": field, "text": words.PRIVACY} for form, fields in words.FREE_TEXT.items() for field in fields],
+                "confirm_remind_s": self.cfg["confirm_remind_s"], "confirm_close_s": self.cfg["confirm_close_s"], "hindi_checked": False}

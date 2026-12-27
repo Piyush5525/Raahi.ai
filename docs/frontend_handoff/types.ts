@@ -14,7 +14,7 @@ export interface AiStatus {
 }
 
 export interface AlertIn {
-  action: "acknowledge" | "clearing" | "approve_public" | "stop_public";
+  action: "acknowledge" | "clearing" | "approve_public" | "pause_public" | "resume_public" | "stop_public";
 }
 
 /** What the authority sees: nothing about the patient. */
@@ -27,7 +27,8 @@ export interface AlertOut {
   acknowledged_at: string | null;
   clearing_at: string | null;
   ended_at: string | null;
-  public: PublicAlert[];
+  public_approval: PublicApproval;
+  public: PublicAlert[]; // one for each area, the newest last; at most one is active
   simulated: boolean;
   position: PositionInfo | null;
   eta: Estimate | null;
@@ -39,8 +40,8 @@ export interface AlertsOut {
 
 export interface AnswerIn {
   answer: "accepted" | "accepted_with_limits" | "declined";
-  reason?: string | null;
-  limits?: string | null;
+  reason?: string | null; // Do not type the patient's name, phone number or address.
+  limits?: string | null; // Do not type the patient's name, phone number or address.
   cannot_provide?: ("icu_bed" | "ventilator" | "oxygen" | "blood" | "specialist" | "cath_lab" | "operation_theatre" | "other")[];
 }
 
@@ -52,7 +53,8 @@ export interface Area {
 
 export interface AssignIn {
   ambulance_id: string;
-  reason?: string | null; // needed only to replace an ambulance
+  reason?: string | null; // needed only to replace an ambulance. Do not type the patient's name, phone number or address.
+  basic_reason?: string | null; // needed only to give a basic ambulance to a case that asked for an advanced one. Do not type the patient's name, phone number or address.
 }
 
 export interface AuditOut {
@@ -80,6 +82,13 @@ export interface AveragesOut {
   time_saved_note: string;
 }
 
+export interface BasicForAdvanced {
+  reason: string;
+  missing_equipment: ("stretcher" | "oxygen" | "ventilator" | "monitor" | "blood_box")[];
+  confirmed_by: string;
+  at: string;
+}
+
 export interface CaseAmbulance {
   id: string;
   type: "basic" | "advanced";
@@ -91,7 +100,7 @@ export interface CaseAmbulance {
 /** Fields a role may not see are left out, not null. */
 export interface CaseOut {
   id: string;
-  status: "open" | "closed" | "cancelled";
+  status: "open" | "waiting_for_confirmation" | "closed" | "closed_unconfirmed" | "cancelled";
   hospital_answer: HospitalAnswer;
   patient_code?: string | null;
   simulated?: boolean | null;
@@ -114,6 +123,8 @@ export interface CaseOut {
   equipment_needed?: Option[] | null; // driver only
   equipment_check?: EquipmentCheck | null;
   help?: HelpCall | null;
+  confirmation?: Confirmation | null;
+  basic_for_advanced?: BasicForAdvanced | null; // not for the driver
   checklist?: CheckItem[] | null;
   readiness?: Readiness | null;
   position?: PositionInfo | null;
@@ -136,7 +147,18 @@ export interface CheckItem {
 
 export interface ChecklistIn {
   status: "not_started" | "arranging" | "ready";
-  who?: string | null;
+  who?: string | null; // hospital staff or team. Do not type the patient's name, phone number or address.
+}
+
+/** The two taps of a handover. */
+export interface Confirmation {
+  state: "waiting" | "confirmed" | "confirmed_late" | "not_confirmed" | "not_arrived" | null; // null before the driver's tap
+  driver_at: string | null; // Handover done
+  hospital_at: string | null; // Patient received
+  reminders: number;
+  reminded_at: string | null;
+  not_arrived_at: string | null;
+  note: string | null;
 }
 
 export interface DeclinedBy {
@@ -218,7 +240,13 @@ export interface FreeOut {
 }
 
 export interface GateIn {
-  gate: string;
+  gate: string; // Do not type the patient's name, phone number or address.
+}
+
+export interface HandoverTimes {
+  driver_at: string | null;
+  hospital_at: string | null;
+  state: string | null;
 }
 
 export interface HelpCall {
@@ -251,7 +279,7 @@ export interface HospitalAnswer {
 
 export interface HospitalIn {
   receiving_hospital: string;
-  reason?: string | null;
+  reason?: string | null; // Do not type the patient's name, phone number or address.
 }
 
 export interface LiveEvent {
@@ -291,8 +319,12 @@ export interface NavigationOut {
   hospital_has_accepted: boolean | null;
 }
 
+export interface NotArrivedIn {
+  note?: string | null; // Do not type the patient's name, phone number or address.
+}
+
 export interface NoteIn {
-  text: string;
+  text: string; // Do not type the patient's name, phone number or address.
 }
 
 export interface NoteOut {
@@ -322,6 +354,9 @@ export interface OptionsOut {
   hospital_answer_s: number;
   demo_mode: boolean;
   sample_referrals: Record<string, unknown>[];
+  text_help: TextHelp[]; // show it beside every field that a person types in
+  confirm_remind_s: number;
+  confirm_close_s: number;
   hindi_checked: boolean;
 }
 
@@ -362,6 +397,12 @@ export interface PublicAlert {
   nearest_m?: number | null;
 }
 
+export interface PublicApproval {
+  state: "not_approved" | "approved" | "paused" | "stopped" | "needs_approval";
+  approved_at: string | null;
+  approved_by: string | null;
+}
+
 export interface Readiness {
   ready: boolean;
   missing: string[];
@@ -370,7 +411,7 @@ export interface Readiness {
 }
 
 export interface ReasonIn {
-  reason: string;
+  reason: string; // Do not type the patient's name, phone number or address.
 }
 
 export interface Referral {
@@ -388,14 +429,14 @@ export interface Referral {
 
 export interface ReferralIn {
   priority: "critical" | "urgent" | "stable";
-  reason: string;
+  reason: string; // Do not type the patient's name, phone number or address.
   needs: ("icu_bed" | "ventilator" | "oxygen" | "blood" | "specialist" | "cath_lab" | "operation_theatre" | "other")[];
-  other_need?: string | null;
+  other_need?: string | null; // Do not type the patient's name, phone number or address.
   age_group: "newborn" | "child" | "teen" | "adult" | "senior" | "unknown";
   ambulance_type: "basic" | "advanced";
   receiving_hospital: string;
-  contact_person: string;
-  note?: string | null;
+  contact_person: string; // hospital staff or desk. Do not type the patient's name, phone number or address.
+  note?: string | null; // Do not type the patient's name, phone number or address.
   ai_filled?: ("reason" | "needs" | "other_need" | "ambulance_type" | "age_group" | "contact_person" | "note")[];
   staff_confirmed: boolean; // true once a member of staff has checked the form
   request_id?: string | null; // made by the screen; the same one never makes two cases
@@ -460,6 +501,12 @@ export interface Text {
   hi: string;
 }
 
+export interface TextHelp {
+  form: string;
+  field: string;
+  text: Text;
+}
+
 export interface TimelineOut {
   case_id: string;
   patient_code: string;
@@ -468,6 +515,7 @@ export interface TimelineOut {
   minutes: Record<string, number>;
   total_minutes: number | null;
   slowest: string | null;
+  handover: HandoverTimes;
   note: string;
   time_saved: null;
   time_saved_note: string;
@@ -479,7 +527,7 @@ export interface TimelineStep {
   attempt: number;
 }
 
-export type EventType = "referral_received" | "hospital_reminder" | "hospital_no_answer" | "hospital_accepted" | "hospital_accepted_with_limits" | "hospital_declined" | "hospital_changed" | "request_withdrawn" | "job_assigned" | "job_withdrawn" | "ambulance_assigned" | "step_done" | "equipment_warning" | "help_needed" | "help_seen" | "ambulance_left" | "ambulance_near" | "ambulance_arrived" | "readiness_changed" | "hospital_ready" | "emergency_started" | "emergency_updated" | "emergency_ended" | "authority_acknowledged" | "authority_clearing" | "public_alert_started" | "public_alert_ended" | "case_closed" | "case_cancelled";
+export type EventType = "referral_received" | "hospital_reminder" | "hospital_no_answer" | "hospital_accepted" | "hospital_accepted_with_limits" | "hospital_declined" | "hospital_changed" | "request_withdrawn" | "job_assigned" | "job_withdrawn" | "ambulance_assigned" | "step_done" | "equipment_warning" | "help_needed" | "help_seen" | "ambulance_left" | "ambulance_near" | "ambulance_arrived" | "readiness_changed" | "hospital_ready" | "emergency_started" | "emergency_updated" | "emergency_ended" | "authority_acknowledged" | "authority_clearing" | "public_alerts_changed" | "public_approval_needed" | "public_alert_started" | "public_alert_ended" | "basic_ambulance_assigned" | "handover_reminder" | "patient_received" | "patient_not_arrived" | "case_closed" | "case_closed_unconfirmed" | "case_cancelled";
 
 /** What /api/live sends. */
 export type LiveMessage =

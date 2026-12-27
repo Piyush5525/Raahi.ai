@@ -197,7 +197,7 @@ Each is reversible. Newest at the bottom.
 86. New endpoints are under `/api`; the old ones stay as they were, so the old web folder still works. Nothing in `web/` was
     changed. The old `authority` and `driver` users are reused; new ones have their own roles.
 87. The case closes when the driver taps "Handover done", as your step list says. The hospital has no handover button.
-    **FOR YOU TO CHECK:** an earlier plan had one tap from each side.
+    (Replaced by 100.)
 88. The server makes the patient code. Texts that look like a phone or ID number, e-mail, "name is" or an address are refused.
     A plain name with no such hint cannot be recognised: staff must be told.
 89. The ambulance service sees the needs but not the reason, note or age group. The driver sees no reason or note. The authority sees no
@@ -205,11 +205,11 @@ Each is reversible. Newest at the bottom.
 90. A hospital that declined no longer sees the case. The sender may also change hospital before a decline, with a reason. After the
     ambulance has arrived neither is possible: cancel and send a new referral.
 91. An ambulance can be replaced with a reason; the driver's steps then start again and the old steps stay in the record.
-92. A basic ambulance may be given to a case that asked for an advanced one: it warns, it does not block an emergency.
+92. A basic ambulance may be given to a case that asked for an advanced one: it warns, it does not block an emergency. (Changed by 103.)
 93. If the hospital has not answered yet, the driver may still leave for it. If it has declined, the driver cannot leave until
     another is chosen.
 94. One approval makes one SIMULATED public alert: 300 m around a point about 900 m ahead on OUR estimated route. The driver follows
-    Google Maps and may go another way; the alert then ends by itself, and never lasts over 10 minutes. The next area needs a new approval.
+    Google Maps and may go another way; the alert then ends by itself, and never lasts over 10 minutes. The next area needs a new approval. (Replaced by 104.)
 95. The hospitals in the demo are fictional names at ordinary points on the map, so that invented bed numbers are never shown
     beside a real hospital's name.
 96. The AI model is now loaded the first time somebody needs it, once for both helpers. In the old driver screen, "Describe it" therefore
@@ -217,3 +217,17 @@ Each is reversible. Newest at the bottom.
 97. The age group comes from a rule reading the age in the note, not from the model. Anything the note does not carry becomes "unknown".
 98. Averages keep SIMULATED and real cases apart. No time saved is claimed.
 99. The old bus recorder says that its status file is damaged and that it is not running. It was left alone.
+
+Changes you asked for after approving 86 to 99:
+
+100. Handover is two taps. The driver's ends the trip, deletes the track and frees the ambulance; the hospital's closes the case. The
+     hospital may tap as soon as the driver has tapped "Reached hospital". Reminders come every 5 minutes until the case closes at 30.
+101. A late confirmation is added to the record; the case stays "closed, not confirmed by hospital", so the record is not rewritten.
+102. "Not arrived" keeps the case open with no time limit, and opens it again if it had closed by itself. It ends when the hospital
+     confirms or the sender cancels. The driver is not alerted, because they may already be driving another patient: the ambulance service is.
+103. A basic ambulance for an advanced case needs a short reason. Both hospitals are told what is missing. The driver does not see the reason.
+104. One approval covers the trip to one destination, and may be given before the ambulance leaves. An area ends when passed, more than 150 m off our
+     estimated route, after 60 s without a position, or after 10 minutes. No new area starts within 500 m of the hospital. All are settings (ASSUMPTIONS).
+     Because the driver follows Google Maps, areas can often end early and be worked out again.
+105. The minutes until the hospital confirms are shown, but never count as the slowest step or in the total: the patient is already there.
+106. Server errors under `/api` are logged by kind and place only, never with their words, since those can hold typed text.
