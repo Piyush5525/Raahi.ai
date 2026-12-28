@@ -34,3 +34,12 @@ runs/
 /ML/results/accident_previews/
 /backend/results/operator_view_demo.html
 /backend/results/eta/previews/
+
+# the RAAHI phone, web and desktop apps
+/frontend/apps/**/node_modules/
+/frontend/apps/**/dist/
+/frontend/apps/**/release/
+/frontend/apps/**/.expo/
+/frontend/apps/apps/mobile/android/
+/frontend/apps/apps/mobile/ios/
+/frontend/apps/.env

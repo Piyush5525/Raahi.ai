@@ -1,0 +1,82 @@
+# RAAHI
+
+Navigation for Gurugram that warns drivers about closures and delays, and a dashboard where operators verify them.
+
+| Folder | What it is |
+|---|---|
+| `apps/mobile` | One Android and iPhone app: hospital side and ambulance driver side (React Native, Expo, Mapbox) |
+| `apps/dashboard` | The web: hospital side and traffic control side (React, Mapbox) |
+| `apps/desktop` | The same dashboard as one Windows and Mac app (Electron) |
+| `packages/shared` | Rules, types and API client used by all of them |
+| `docs/API.md` | Backend calls for routes, road alerts and traffic control |
+| `docs/API-HOSPITAL.md` | Backend calls for hospitals and ambulance drivers |
+
+## Who uses what
+
+| Account role | Web | Android and iPhone |
+|---|---|---|
+| `hospital` | Yes | Yes |
+| `driver` | No | Yes |
+| `reviewer` (traffic control) | Yes | No |
+
+The account decides which side opens.
+
+## Set up once
+
+1. Install **Node.js 22** or newer from nodejs.org.
+2. Open a terminal in this folder and run `npm install`.
+3. Copy `.env.example` to a new file named `.env`, and paste your Mapbox **public** token (it starts with `pk.`) after `RAAHI_MAPBOX_TOKEN=`.
+
+After any change to `.env`, stop the app and start it again. Rebuild the phone app too.
+
+## Run it
+
+| To open | Run | Also needed |
+|---|---|---|
+| Web dashboard | `npm run web`, then open http://localhost:5173 | |
+| Desktop app | `npm run desktop` | |
+| Android app | `npm run android` | Android Studio, with an emulator running or a phone plugged in |
+| iPhone app | `npm run ios` | A Mac with Xcode |
+
+The phone app does **not** run in Expo Go, because Mapbox needs its own native code. The first Android or iPhone build takes several minutes.
+
+The apps need the backend running. See **Connect the backend** below.
+
+## Make installers
+
+- Windows: `npm run desktop:windows` on a Windows computer.
+- Mac: `npm run desktop:mac` on a Mac.
+
+The files appear in `apps/desktop/release`. They are not signed, so Windows and Mac show a warning until you add signing certificates.
+
+## Connect the backend
+
+1. Build the endpoints in `docs/API.md`.
+2. In `.env`, set `RAAHI_API_URL` to the backend's address.
+3. The backend must allow requests from `http://localhost:5173` and `app://raahi` (CORS).
+
+If something differs, `packages/shared/src/httpApi.ts` is the only file to change.
+
+## Keys
+
+- `.env` is ignored by git. Never commit it.
+- Anything in an app can be read by its users, so use only the public Mapbox token. The apps refuse to start with a secret `sk.` token.
+- Make separate tokens in Mapbox for web and for the phone and desktop apps. Limit the web token to your website's address. An address limit can block the phone and desktop apps, so leave it off for theirs.
+
+## Roads
+
+The tests check that every route follows the real Gurugram roads in `packages/shared/src/roads.data.ts`, one-way roads included. They come from OpenStreetMap and need no key. To refresh them, run `node packages/shared/scripts/build-roads.mjs`. Speeds are assumed, not measured, and banned turns are not in the data yet. Credit: © OpenStreetMap contributors (ODbL).
+
+## Before real drivers use it
+
+- [ ] Replace the rough city outline in `packages/shared/src/boundary.ts` with the reviewed Municipal Corporation of Gurugram boundary.
+- [ ] Get written permission from the traffic authority before showing any signal as green, and use only its own confirmation.
+- [ ] Have a lawyer check patient consent, storage and sharing against India's data protection law.
+- [ ] Get permission for camera, signal and traffic feeds.
+- [ ] Finish Google sign-in: create the client IDs, and have the backend check the token. The desktop app also needs a sign-in page on the backend.
+- [ ] Test on real phones, on real roads, with a passenger holding the phone.
+- [ ] Use `https` for the backend.
+
+## Checks
+
+`npm test` runs the rules from the project documents. `npm run typecheck` checks the code.

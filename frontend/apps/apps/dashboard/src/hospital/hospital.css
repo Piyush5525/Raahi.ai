@@ -1,0 +1,25 @@
+/* Only the hospital side uses these. Everything is inside .hosp, so the traffic dashboard is not affected. */
+.hosp .tag{border-radius:8px;padding:3px 9px;font-weight:700;font-size:14px;white-space:nowrap;background:var(--fill);color:var(--ink)}.hosp .inc .tag{background-color:var(--bg)}
+.hosp .tag.critical{background:#b82626!important;color:#fff}.hosp .tag.urgent,.hosp .s-accepted,.hosp .s-at_pickup,.hosp .s-requested{background:var(--partial-b)!important;color:var(--partial)}.hosp .tag.good,.hosp .s-on_way,.hosp .s-arrived{background:var(--open-b)!important;color:var(--open)}
+.hosp .inrow{display:flex;justify-content:space-between;align-items:center;gap:8px}.hosp .inc{line-height:1.3}.hosp .left .card:first-child .inc>.inrow b{font:700 20px/1.1 var(--head)}
+.hosp .right{width:352px}.hosp .zoom{right:366px}.hosp .eta{display:flex;justify-content:space-between;align-items:flex-end;gap:8px}.hosp .eta strong{display:block;font:700 42px/1 var(--head)}
+.hosp .times{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:13px;line-height:1.25;color:var(--soft)}.hosp .times li{border-top:5px dashed light-dark(#8288b3,#7e85bd);padding-top:6px}.hosp .times b{display:block;font-size:16px;color:var(--ink)}.hosp .times .past{border-top:5px solid #5d63e9}.hosp .times .due{border-top:5px solid #0fa968}.hosp .times .due b{color:var(--open)}
+.hosp .tabs3{box-shadow:none;background:var(--fill)}.hosp .tabs3 button{flex:1;padding:0 6px;justify-content:center}
+.hosp .reads{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:14px;color:var(--soft)}.hosp .reads div{background:var(--fill);border-radius:14px;padding:9px 11px}.hosp .reads b{display:block;font:700 21px/1.15 var(--head);color:var(--ink)}.hosp .reads .odd{background:var(--closed-b);color:var(--closed)}.hosp .alarm{color:var(--closed)}
+.hosp .docs{margin:0;padding:0;list-style:none}.hosp .docs li{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:8px 0}.hosp small{display:block;font-size:14px;color:var(--soft);font-weight:500;overflow-wrap:anywhere}.hosp .small{font-size:14px}.hosp .docs .plain{min-height:46px}
+.hosp .btn{display:inline-flex;align-items:center;justify-content:center;border-radius:13px;min-height:48px;text-decoration:none;cursor:pointer;font-size:16px;flex:none}.hosp .btn:focus-within{outline:3px solid #ffc93c;outline-offset:2px}
+.hosp .track.big{height:12px;border-radius:6px}.hosp .track.big i{background:#0fa968}
+.hosp .needs label{display:flex;align-items:center;gap:12px;min-height:50px;border-top:1px solid var(--line);cursor:pointer}.hosp .needs legend{font-size:14px;color:var(--soft);margin:4px 0}.hosp .needs input,.hosp .opts input{width:24px;height:24px;min-height:0;margin:0;flex:none;accent-color:#4a50d9;padding:0}.hosp .needs input{accent-color:#0b7a49}
+.hosp .okay{color:var(--open)!important;font-weight:700}.hosp small.due{color:var(--partial)}
+.hosp .tablebox{overflow-x:auto}.hosp table{width:100%;border-collapse:collapse}.hosp th{text-align:left;font-size:14px;color:var(--soft);padding:8px 10px 8px 0}.hosp td{border-top:1px solid var(--line);padding:10px 10px 10px 0}.hosp td:last-child{text-align:right;padding-right:0}
+.hosp .steps{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-weight:700;color:var(--soft)}.hosp .steps li{border-top:5px solid var(--line);padding-top:6px}.hosp .steps .on{border-color:#5d63e9;color:var(--ink)}
+.hosp .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px}.hosp .wide2{grid-column:1/-1}.hosp .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.hosp .find{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}.hosp .find .plain{min-height:52px}
+.hosp .opts{display:grid}.hosp .opts label{display:flex;align-items:center;gap:12px;min-height:60px;border-top:1px solid var(--line);cursor:pointer;font-weight:500}.hosp .opts span{flex:1}.hosp .opts strong{font:700 21px var(--head)}
+.hosp .pick .critical[aria-pressed=true]{background:#b82626}.hosp .note{background:var(--partial-b);color:var(--partial);border-radius:14px;padding:12px 16px}
+.hosp .foot{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px;position:sticky;bottom:-22px;background:var(--bg);padding:12px 0 22px;margin-bottom:-22px}.hosp .foot p{margin-right:auto}
+.vh{position:absolute;width:1px;height:1px;min-height:0;overflow:hidden;clip-path:inset(50%);padding:0;border:0}
+/* ambulances on Mapbox */
+.car{width:40px;height:40px;min-height:0;padding:3px;border-radius:50%;border:3px solid #fff;background:#4a50d9;box-shadow:0 4px 12px #1d214766;transition:none}.car svg{display:block;width:100%;height:100%}.car.urgent{background:#b82626}.car.on{width:54px;height:54px;z-index:3}
+
+@media(max-width:899px){.hosp .right{width:auto}.hosp .zoom{right:10px}.hosp .grid{grid-template-columns:minmax(0,1fr)}}
+.hosp .tag{flex:none}.hosp .eta>div{min-width:0}

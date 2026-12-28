@@ -1,0 +1,13 @@
+{
+  "name": "@raahi/desktop", "productName": "RAAHI", "version": "0.1.0", "private": true, "main": "main.cjs",
+  "description": "RAAHI operator dashboard for Windows and Mac", "author": "RAAHI",
+  "scripts": { "start": "electron .", "dist:win": "electron-builder --win", "dist:mac": "electron-builder --mac" },
+  "devDependencies": { "electron": "45.8.2", "electron-builder": "^26.18.0" },
+  "build": {
+    "appId": "in.raahi.dashboard", "productName": "RAAHI", "electronVersion": "45.8.2",
+    "directories": { "output": "release" },
+    "files": ["main.cjs", { "from": "../dashboard/dist", "to": "dashboard" }],
+    "win": { "target": "nsis", "icon": "icon.png" },
+    "mac": { "target": "dmg", "icon": "icon.png", "category": "public.app-category.utilities" }
+  }
+}

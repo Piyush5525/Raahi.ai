@@ -1,0 +1,14 @@
+import type { RoadStatus } from '@raahi/shared';
+import { STATUS_LABEL } from '@raahi/shared';
+
+const P = {
+  open: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 12l3 3 5-6', partial: 'M12 3 22 20H2zM12 10v4M12 17h.01', closed: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M7 12h10', uncertain: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 17h.01',
+  camera: 'M5 7h8a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2M15 11l6-3v8l-6-3', list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', feed: 'M5 19h.01M4 12a8 8 0 0 1 8 8M4 5a15 15 0 0 1 15 15', road: 'M7 21 10 3M17 21 14 3M12 6v2M12 12v2M12 18v2',
+  cube: 'm12 3 8 4.5v9L12 21l-8-4.500v-9zM12 12l8-4.500M12 12v9M12 12 4 7.500', top: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', moon: 'M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z', sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
+  plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', turn: 'M20 11a8 8 0 1 0-2 6M20 5v6h-6', home: 'm4 11 8-7 8 7v9H4zM10 20v-6h4v6', out: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9', signal: 'M10 2h4a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2M12 7h.01M12 12h.01M12 17h.01', log: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2',
+} as const;
+export type IconName = keyof typeof P;
+export const iconPath = (n: IconName) => P[n];
+export const Icon = ({ name }: { name: IconName }) => <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[name]} /></svg>;
+/** Colour, icon and words together, so nothing depends on colour alone. */
+export const StatusChip = ({ status, text }: { status: RoadStatus; text?: string }) => <span className={`st ${status}`}><Icon name={status} />{text ?? STATUS_LABEL[status]}</span>;
