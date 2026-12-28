@@ -4,5 +4,6 @@
     "**/.pytest_cache": true,
     ".venv": true,
     ".vscode": true
-  }
+  },
+  "python.terminal.useEnvFile": true
 }

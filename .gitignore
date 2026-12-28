@@ -43,3 +43,4 @@ runs/
 /frontend/apps/apps/mobile/android/
 /frontend/apps/apps/mobile/ios/
 /frontend/apps/.env
+node_modules
