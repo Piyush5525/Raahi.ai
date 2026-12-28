@@ -14,6 +14,7 @@ import arrival
 import workflow_text as words
 import simulator
 from api_service import Refused
+from route_engine import CLEAR
 from v1 import sources
 from v1.models import HospitalAccess
 from workflow_api import AmbulanceType, Equipment, Need
@@ -220,6 +221,24 @@ class Live:
                 "hidden": "Not shown, because nobody has measured it: lives saved, time saved, success rates, patient outcomes."}
 
 
+    # ---- ambulances on the road, for the people who watch the roads ----------------------
+
+    def moving(self):
+        """Every ambulance with a job: where it is, its way, and the road reports on it. Nothing about the patient, not even the code."""
+        flow, service, out = self.flow, self.service, []
+        with flow.lock:
+            for case in flow.store.cases(status="open"):
+                if not case["ambulance"]:
+                    continue
+                guide, (position, eta), (target, to) = flow._guide(case), flow.live(case), flow._target(case)
+                ahead = set(guide.get("segments") or []) if guide else set()
+                with service.lock:
+                    met = [i.incident_id for i in service.incidents if ahead and service.road_state(i) != CLEAR and ahead & set(service.where(i)[1][0])]
+                out.append({"ambulance": case["ambulance"]["id"], "to": to, "place": target["name"], "position": position,
+                            "eta": eta and {k: eta[k] for k in ("minutes", "minutes_low", "minutes_high", "distance_m")},
+                            "coords": [[round(a, 6), round(b, 6)] for a, b in guide["path"]] if guide else [], "reports": met})
+        return {"ambulances": sorted(out, key=lambda a: a["ambulance"]), "as_of": flow.now().isoformat()}
+
     # ---- the state of the system --------------------------------------------------------
 
     def verified_access(self):
@@ -284,6 +303,10 @@ def add(app, user, flow, hub=None):
     @app.get("/v1/overview")
     def overview(who=Depends(user)):
         return live.overview(*who)
+
+    @app.get("/v1/roads/ambulances")
+    def moving(who=only("operator", "authority")):
+        return live.moving()
 
     @app.get("/v1/drivers")
     def drivers(who=only("ambulance_service")):

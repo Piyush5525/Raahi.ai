@@ -341,3 +341,58 @@ def test_a_lost_connection_is_opened_again_but_a_closed_store_stays_closed(live)
     with pytest.raises(sqlite3.ProgrammingError):
         store.execute("SELECT 1")
     assert store.db.closed
+
+
+# ---- what the driver and the people who watch the roads are told ---------------------------------------------------
+
+def test_the_driver_is_told_about_gates_and_a_wrong_way_and_the_operator_sees_the_ambulance(live):
+    engine, env = live.service.env.engine, live.service.env
+    net = engine.router.net
+    case = live("sender", "POST", "/api/cases", 201, json=FORM)["id"]
+    live("receiver", "POST", f"/api/cases/{case}/answer", 200, json={"answer": "accepted"})
+    live("dispatcher", "POST", f"/api/cases/{case}/assign", 200, json={"ambulance_id": "HR26AB1234"})
+    for step in ("accepted", "started", "reached_patient", "patient_on_board", "on_the_way"):
+        live("driver", "POST", f"/api/cases/{case}/steps", 200, json={"step": step})
+    assert live("driver", "GET", f"/v1/cases/{case}/route", 200)["wrong_way"] is False
+
+    # a long one-way road with no other road beside it
+    alone = lambda i: all(abs((net.edges[j].bearing(o) - net.edges[i].bearing(200) + 180) % 360 - 180) < 45
+                          for j, o, _, _ in net.candidates(*net.edges[i].line.interpolate(200).coords[0], 40))
+    road = next(i for i, e in enumerate(net.edges) if e.length > 450 and i not in engine.router.unusable and alone(i)
+                and not any(net.reverse_of(i, j) for j in net.out.get(e.v, ())))
+
+    def drive(backwards, seq):
+        for n in range(14):
+            point = net.edges[road].line.interpolate(340 - n * 10 if backwards else 60 + n * 10)
+            lat, lon = env.latlon(point.x, point.y)
+            live("driver", "POST", f"/api/cases/{case}/position", 200, json={"lat": float(lat), "lon": float(lon), "seq": seq + n, "age_s": 0})
+        return live("driver", "GET", f"/v1/cases/{case}/route", 200)
+
+    assert drive(False, 100)["wrong_way"] is False
+    assert drive(True, 200)["wrong_way"] is True
+
+    way = live("driver", "GET", f"/v1/cases/{case}/route", 200)
+    assert all({"id", "label", "road", "lat", "lon", "mark"} <= set(g) and g["mark"] != "open" for g in way["gates"])
+    seen = live("operator", "GET", "/v1/roads/ambulances", 200)["ambulances"]
+    assert [a["ambulance"] for a in seen] == ["HR26AB1234"] and seen[0]["coords"] and seen[0]["position"]["stale"] is False
+    text, mine = json.dumps(seen), live("sender", "GET", f"/api/cases/{case}", 200)
+    assert mine["patient_code"] not in text and FORM["reason"] not in text and case not in text and "urgent" not in text
+    assert live("authority", "GET", "/v1/roads/ambulances").status_code == 200
+    assert {live(u, "GET", "/v1/roads/ambulances").status_code for u in ("sender", "receiver", "driver", "dispatcher")} == {403}
+    live("sender", "POST", f"/api/cases/{case}/cancel", 200, json={"reason": "test of the warnings"})
+    assert live("operator", "GET", "/v1/roads/ambulances", 200)["ambulances"] == []
+
+
+def test_a_gate_an_operator_marks_open_is_not_warned_about(live):
+    engine = live.service.env.engine
+    edge, gate = next((i, g.gate_id) for i, on in engine.gates_on.items() for g in on if g.road and not engine.marks.get(g.gate_id))
+    from types import SimpleNamespace
+
+    from ways import Ways
+
+    ways = Ways(SimpleNamespace(service=live.service))
+    assert gate in [g["id"] for g in ways.gates({"segments": [edge]})]
+    shown = next(g for g in live("operator", "GET", "/gates?q=" + engine.gates[gate].road, 200)["gates"] if g["id"] == gate)
+    done = live("operator", "POST", f"/gates/{gate}/status", 200, json={"state": "open", "reason": "seen on the spot", "expected_version": shown["version"]})
+    assert done["mark"] == "open" and gate not in [g["id"] for g in ways.gates({"segments": [edge]})]
+    assert live("driver", "POST", f"/gates/{gate}/status", json={"state": "locked", "reason": "x", "expected_version": done["version"]}).status_code == 403

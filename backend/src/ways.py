@@ -11,13 +11,15 @@ reroute.wait_s, so that the drive does not go to and fro. The simulation says th
 The simulation has an engine of its own. It never touches the real road status, the reports, the database or any alert.
 Speeds are ASSUMPTIONS by kind of road. Nothing here is validated for ambulances.
 """
+import math
 import threading
 from copy import copy
 from dataclasses import replace
+from datetime import datetime, timedelta
 
 from shapely.geometry import Point
 
-from api_service import UNNAMED, Refused, compass
+from api_service import ON_ROUTE_M, SAME_ROAD_M, UNNAMED, Refused, compass
 from eta_network import turn
 from route_engine import Board, CLOSED, ETA_LABEL, NO_ROUTE, PARTIAL, WARNING, Update
 from v1.roads import CFG
@@ -25,6 +27,7 @@ from v1.roads import CFG
 SHUT, SLOW = ("closed", "accident_closed"), ("congestion", "works", "partial")
 SPEEDS = "Assumed speeds by kind of road, not measured and not legal limits."
 RULE = CFG["simulation"]
+WRONG_WAY_S = 180  # older places say nothing about where the vehicle is heading now
 STRETCH_M = 400  # simulated traffic and road works reach this far along the road, each way
 KINDS = {"accident": "accident, road open", "accident_closed": "accident, road closed", "partial": "road partly blocked", "unverified": "unverified accident report", "congestion": "heavy traffic", "works": "road works", "closed": "road closed"}
 
@@ -146,10 +149,38 @@ class Ways:
             case = self.flow._mine(username, role, case_id)
             guide = self.flow._guide(case) if case["ambulance"] and case["status"] == "open" else None
             if not guide:
-                return {"case_id": case_id, "coords": [], "to": None, "estimate": None, "traffic": None, "steps": []}
+                return {"case_id": case_id, "coords": [], "to": None, "estimate": None, "traffic": None, "steps": [], "gates": [], "wrong_way": False}
             return {"case_id": case_id, "coords": [[round(a, 6), round(b, 6)] for a, b in guide["path"]], "to": guide["estimate"]["to"],
                     "on_road_map": guide["estimate"]["method"] == "road_map", "estimate": guide["estimate"], "traffic": self._traffic(guide),
-                    "steps": self.steps(self.env.engine, guide["segments"]) if guide.get("segments") else []}
+                    "steps": self.steps(self.env.engine, guide["segments"]) if guide.get("segments") else [],
+                    "gates": self.gates(guide), "wrong_way": self.wrong_way(case_id)}
+
+    def gates(self, guide):
+        """Mapped gates on the way that nobody has marked open: any of them may be locked."""
+        engine = self.env.engine
+        with self.service.lock:
+            found = engine.gates_ahead(guide.get("segments") or [])
+            return [{**self.service._gate(engine.gates[g]), "mark": engine.marks.get(g)} for g in found if engine.marks.get(g) != "open"]
+
+    def wrong_way(self, case_id):
+        """True when the last places of the phone run against a road, and no road beside it runs the way it is going.
+        One or two noisy places never decide it: the later half must lie clearly behind the earlier half."""
+        rules, net = self.env.engine.cfg["wrong_way"], self.env.engine.router.net
+        since = self.flow.now() - timedelta(seconds=WRONG_WAY_S)
+        track = [p for p in reversed(self.flow.store.track(case_id, rules["min_fixes"])) if datetime.fromisoformat(p["at"]) >= since]
+        if len(track) < rules["min_fixes"]:
+            return False
+        at = [self.env.xy(p["lat"], p["lon"]) for p in track]
+        half = len(at) // 2
+        moves = [(b[0] - a[0], b[1] - a[1]) for a, b in zip(at, at[half:])]
+        east, north = sum(m[0] for m in moves) / len(moves), sum(m[1] for m in moves) / len(moves)
+        if math.hypot(east, north) < rules["moved_m"] or not all(m[0] * east + m[1] * north > 0 for m in moves):
+            return False
+        heading, near = math.degrees(math.atan2(east, north)) % 360, net.candidates(*at[-1], ON_ROUTE_M)
+        if not near or near[0][2] > SAME_ROAD_M:
+            return False
+        bends = [abs((net.edges[i].bearing(offset) - heading + 180) % 360 - 180) for i, offset, away, _ in near if away <= near[0][2] + SAME_ROAD_M]
+        return min(bends) >= rules["angle_deg"]
 
     def _traffic(self, guide):
         """The colours of the line: only from live speeds. None for a straight line, which follows no road."""
