@@ -30,6 +30,7 @@ export function Login({ onDone, note }: { onDone(s: Session): void; note?: strin
             <button className="main" disabled={busy}><span className="roll" key={busy ? 'busy' : 'go'}>{busy && <i className="spin" aria-hidden="true" />}{busy ? 'Please wait' : 'Sign in'}</span></button>
           </form>
           <p className="soft">Need access, or forgot your password? Ask your administrator.</p>
+          <p className="soft small">The city is a drawing. Its cars are not real traffic.</p>
         </div>
       </div></section>
     </div>

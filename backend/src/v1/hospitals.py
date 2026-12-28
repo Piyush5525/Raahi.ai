@@ -22,7 +22,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from api_service import Refused
 from v1.db import session
-from v1.models import ACCESS_KINDS, AuditLog, Hospital, HospitalAccess, HospitalFeature
+from v1.models import ACCESS_KINDS, AuditLog, Hospital, HospitalAccess, HospitalBoundary, HospitalFeature
 from v1.roads import CFG, ROOT
 
 FILES = ROOT / "data" / "hospitals"
@@ -160,7 +160,7 @@ def plain(row, leave=()):
 
 def access_of(s, hospital_id=None):
     a = HospitalAccess
-    query = select(a.hospital_id, a.kind, *LATLON(a.location), a.label, a.status, a.from_feature, a.verification_source, a.verified_on, a.notes, a.version)
+    query = select(a.hospital_id, a.kind, *LATLON(a.location), a.label, a.status, a.from_feature, a.verification_source, a.verified_on, a.notes, a.restrictions, a.emergency_access, a.version)
     out = {}
     for row in s.execute(query.where(a.hospital_id == hospital_id) if hospital_id else query):
         out.setdefault(row.hospital_id, {})[row.kind] = plain(row, ("hospital_id",))
@@ -206,7 +206,7 @@ def features(s, hospital_id=None):
 
 # ---- the operator's checks ----------------------------------------------------
 
-def check_access(s, router, who, hospital_id, kind, *, status, lat=None, lon=None, label=None, source=None, verified_on=None, notes=None, from_feature=None, version=0, today=None):
+def check_access(s, router, who, hospital_id, kind, *, status, lat=None, lon=None, label=None, source=None, verified_on=None, notes=None, from_feature=None, version=0, restrictions=None, emergency_access=None, today=None):
     """Enter, correct, verify or reject one access point. Nothing here switches ambulance routing on. -> (the row, warnings)"""
     name, role = who
     if role != "operator":
@@ -251,12 +251,47 @@ def check_access(s, router, who, hospital_id, kind, *, status, lat=None, lon=Non
         s.add(old)
     old.location = f"SRID=4326;POINT({lon} {lat})" if lat is not None else None
     old.label, old.status, old.from_feature, old.notes = (label or "").strip() or None, status, from_feature, (notes or "").strip() or None
+    old.restrictions, old.emergency_access = (restrictions or "").strip() or None, emergency_access
     old.verification_source, old.verified_by, old.verified_on = (source.strip(), name, verified_on) if status == "verified" else ((source or "").strip() or None, None, None)
     old.version, old.updated_at = version + 1, func.now()
     s.add(AuditLog(actor=name, role=role, action=f"access_{status}", target_type="hospital_access", target_id=f"{hospital_id}/{kind}",
                    detail={"before": before, "lat": lat, "lon": lon, "label": old.label, "source": source, "version": version + 1}))
     s.flush()
     return access_of(s, hospital_id)[hospital_id][kind], warnings
+
+
+EDGES = ("hospital_site", "possible_enclosure")
+
+
+def boundaries(s):
+    """{hospital_id, status, geometry as GeoJSON, ...} of every boundary that a person has judged."""
+    b = HospitalBoundary
+    rows = s.execute(select(b.hospital_id, b.status, b.from_feature, b.verification_source, b.verified_on, b.notes, b.version, func.ST_AsGeoJSON(b.geometry, 7).label("shape")).order_by(b.hospital_id))
+    return [{**plain(row, ("shape",)), "geometry": json.loads(row.shape)} for row in rows]
+
+
+def check_boundary(s, who, hospital_id, *, status, from_feature, source, verified_on, notes=None, version=0, today=None):
+    """An operator says that a mapped outline is, or is not, the edge of the hospital's grounds. It never lets anything be routed."""
+    name, role = who
+    if role != "operator":
+        raise Refused(403, "only an operator may judge a boundary")
+    its = s.get(HospitalFeature, from_feature)
+    if not its or its.hospital_id != hospital_id or its.kind not in EDGES:
+        raise Refused(422, "choose the mapped outline of this hospital")
+    if not source.strip() or verified_on > (today or date.today()):
+        raise Refused(422, "say how it was checked and on which day (not in the future)")
+    old = s.get(HospitalBoundary, hospital_id, with_for_update=True)
+    if (old.version if old else 0) != version:
+        raise Refused(409, "somebody else changed this in the meantime; look again")
+    if old is None:
+        old = HospitalBoundary(hospital_id=hospital_id)
+        s.add(old)
+    old.geometry, old.from_feature, old.status = its.geometry, from_feature, status
+    old.verification_source, old.verified_by, old.verified_on, old.notes = source.strip(), name, verified_on, (notes or "").strip() or None
+    old.version, old.updated_at = version + 1, func.now()
+    s.add(AuditLog(actor=name, role=role, action=f"boundary_{status}", target_type="hospital_boundary", target_id=hospital_id, detail={"feature": from_feature, "source": source, "version": version + 1}))
+    s.flush()
+    return next(b for b in boundaries(s) if b["hospital_id"] == hospital_id)
 
 
 if __name__ == "__main__":

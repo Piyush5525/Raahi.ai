@@ -119,7 +119,7 @@ def ai(tmp_path, monkeypatch):
         return made[-1]
 
     yield make
-    [m.flow.store.db.close() for m in made]
+    [m.close() for m in made]
 
 
 ALL = {"reason": "chest pain", "needs": ["icu_bed", "ventilator", "oxygen", "blood", "specialist", "cath_lab", "operation_theatre", "other"], "other_need": "helicopter",

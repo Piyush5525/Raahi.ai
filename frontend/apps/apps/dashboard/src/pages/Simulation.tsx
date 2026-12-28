@@ -1,10 +1,23 @@
-import { errorText, lineLength, pointAt, toLine, type Advice, type Incident, type LngLat, type SimEvent, type SimKind, type SimLeg, type SimPlan, type SimSegment } from '@raahi/shared';
+import { errorText, type HospitalPlace, lineLength, pointAt, toLine, type Advice, type Incident, type LngLat, type SimEvent, type SimKind, type SimLeg, type SimPlan, type SimSegment } from '@raahi/shared';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMap, useScene } from '../components/CityMap';
 import { Icon } from '../components/icons';
-import { Card, Column, Facts, km, minutes, Zoom } from '../components/ui';
+import { Card, Cols, Column, Facts, km, minutes, usePoll, Zoom } from '../components/ui';
 import { server } from '../config';
-import { EndsForm, spots, type Ends } from './MapPage';
+import type { Spot } from '../model/engine';
+
+interface Ends { from: string; to: string; setFrom(id: string): void; setTo(id: string): void; list: HospitalPlace[] }
+const spots = (e: Ends): Spot[] => e.list.map(h => ({ id: h.hospital_id, name: h.name, at: [h.campus.lon, h.campus.lat], tone: h.hospital_id === e.from ? 'from' : h.hospital_id === e.to ? 'to' : 'plain' }));
+function EndsForm({ e, disabled }: { e: Ends; disabled?: boolean }) {
+  const pick = (label: string, v: string, set: (id: string) => void) => <label>{label}<select value={v} disabled={disabled} onChange={x => set(x.target.value)}>{e.list.map(h => <option key={h.hospital_id} value={h.hospital_id}>{h.name}</option>)}</select></label>;
+  return <div className="ends">{pick('From (A)', e.from, e.setFrom)}{pick('To (B)', e.to, e.setTo)}<button className="plain" disabled={disabled} onClick={() => e.setFrom(e.to)}>Swap A and B</button></div>;
+}
+/** Only on a development server (`api_run.py --demo`), at #/simulation. The normal app has no way to it, and its server refuses the addresses. */
+export function SimulationPage() {
+  const [from, setFrom] = useState('H001'), [to, setTo] = useState('H002'), places = usePoll(() => server.hospitals(), 300000, []);
+  const ends = useMemo<Ends>(() => ({ from, to, setFrom: id => { if (id === to) setTo(from); setFrom(id); }, setTo: id => { if (id === from) setFrom(to); setTo(id); }, list: places.data ?? [] }), [from, to, places.data]);
+  return places.data ? <Simulation key={`${from}${to}`} ends={ends} tabs={null} /> : null;
+}
 
 const KIND: Record<SimKind, string> = { congestion: 'Heavy traffic', accident: 'Small accident, road open', unverified: 'Unverified accident', works: 'Road works', closed: 'Road closed' };
 const LOOK = { congestion: 'partial', works: 'partial', accident: 'partial', unverified: 'uncertain', closed: 'closed' } as const;
@@ -20,7 +33,7 @@ const total = (legs: SimLeg[]) => legs.reduce((s, l) => s + l.seconds, 0);
 const joined = (legs: SimLeg[]) => legs.flatMap((l, n) => toLine(l.coords).slice(n ? 1 : 0));
 
 /** A made-up drive on the real road map. The server only answers route questions here: nothing is saved, and nobody is told. */
-export function Simulation({ ends, tabs }: { ends: Ends; tabs: ReactNode }) {
+function Simulation({ ends, tabs }: { ends: Ends; tabs: ReactNode }) {
   const { map } = useMap();
   // the drive: the road pieces ahead, the seconds driven on them, and the pieces behind
   const [legs, setLegs] = useState<SimLeg[]>([]), [t, setT] = useState(0), [stopAt, setStopAt] = useState(Infinity), behind = useRef<number[]>([]), [started, setStarted] = useState(false);
@@ -69,7 +82,7 @@ export function Simulation({ ends, tabs }: { ends: Ends; tabs: ReactNode }) {
   const gps = () => { if (lostAt) { setLostAt(null); say('The position is back.'); } else { setLostAt(car); say('Position lost. The last known place is shown.'); } };
   const feed = () => { setFeedDown(!feedDown); say(feedDown ? 'The traffic feed is back.' : 'Traffic feed lost. Slow roads can no longer be seen.'); void ask(events, !feedDown); };
   const status = !legs.length ? (busy ? 'Planning' : 'No way') : arrived ? 'Arrived' : held ? 'Stopped' : lostAt ? 'Position lost' : running ? 'Driving' : started ? 'Paused' : 'Ready';
-  return <div className="cols" data-mode="simulation" data-status={status}>
+  return <Cols title="Simulation" data-mode="simulation" data-status={status}>
     <p className="simbadge" role="note">SIMULATION. Nothing here is real.</p>
     <Column side="left"><Card name="Simulation" sub="A made-up drive" icon="route" fixed>{tabs}<EndsForm e={ends} disabled={started} /></Card>
       <Card name="Try a situation" sub={chosen ? `On ${chosen.road}` : 'On the road ahead, or click a road'} icon="road" fixed>
@@ -88,6 +101,6 @@ export function Simulation({ ends, tabs }: { ends: Ends; tabs: ReactNode }) {
       <div className="two"><button className="main" disabled={busy && !running || arrived || held || !legs.length} onClick={() => (running ? setRunning(false) : go())}><span className="roll"><Icon name={running ? 'pause' : 'play'} />{running ? 'Pause' : started ? 'Continue' : 'Start'}</span></button><button className="plain" onClick={reset}>Reset</button></div>
       <fieldset><legend>Speed of time</legend><div className="pick four">{FAST.map(f => <button key={f} aria-pressed={speed === f} onClick={() => setSpeed(f)}>{f}×</button>)}</div></fieldset>
       <label className="tick"><input type="checkbox" checked={follow} onChange={e => setFollow(e.target.checked)} />Follow the ambulance</label></section>
-      <Card name="What happened" sub="Newest first" icon="log" fixed><ul className="docs">{log.map((l, n) => <li key={`${log.length - n}${l}`}><span>{l}</span></li>)}</ul>{!log.length && <p>Press Start, then try a situation.</p>}<p className="soft small">Assumed speeds by kind of road. Not legal limits, and not checked for ambulances.</p></Card></Column><Zoom /></div>;
+      <Card name="What happened" sub="Newest first" icon="log" fixed><ul className="docs">{log.map((l, n) => <li key={`${log.length - n}${l}`}><span>{l}</span></li>)}</ul>{!log.length && <p>Press Start, then try a situation.</p>}<p className="soft small">Assumed speeds by kind of road. Not legal limits, and not checked for ambulances.</p></Card></Column><Zoom /></Cols>;
 }
 const Tip = ({ a }: { a: Advice }) => <p className={`note ${a.kind}`}>{a.text}</p>;

@@ -119,12 +119,15 @@ class Arrivals:
         lack, so staff can still choose one of them."""
         out = []
         for h in hospitals.values():
-            if h["id"] in leave_out or not h["can"].keys() - {"oxygen"}:  # a clinic with oxygen only sends patients
+            told = h.get("can")  # None: the hospital has not said what it can take, which is not the same as "nothing"
+            if h["id"] in leave_out or told is not None and not h.get("asked") and not told.keys() - {"oxygen"}:  # a clinic with oxygen only sends patients
                 continue
-            missing = [n for n in needs if n != "other" and not h["can"].get(n)]
+            asked = [n for n in needs if n != "other"]
+            unknown = [n for n in asked if n not in (told or {})] if told is None or h.get("asked") else []
+            missing = [n for n in asked if n not in unknown and not told.get(n)]
             found = self.between((start["lat"], start["lon"]), (h["lat"], h["lon"]))["estimate"]
-            out.append({"id": h["id"], "name": h["name"], "lat": h["lat"], "lon": h["lon"], "matches": not missing,
-                        "missing": missing, "missing_text": [NEEDS[n] for n in missing],
-                        "ask_hospital": ["other"] if "other" in needs else [], "status": h["can"],
-                        "status_note": "SIMULATED demo data, not real beds", "estimate": found})
-        return sorted(out, key=lambda h: (not h["matches"], len(h["missing"]), h["estimate"]["minutes"]))
+            out.append({"id": h["id"], "name": h["name"], "lat": h["lat"], "lon": h["lon"], "matches": not missing and not unknown,
+                        "missing": missing, "missing_text": [NEEDS[n] for n in missing], "unknown": unknown,
+                        "ask_hospital": ["other"] if "other" in needs else [], "status": told or {},
+                        "status_note": h.get("note") or "SIMULATED demo data, not real beds", "estimate": found})
+        return sorted(out, key=lambda h: (not h["matches"], len(h["missing"]), len(h["unknown"]), h["estimate"]["minutes"]))

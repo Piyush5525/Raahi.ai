@@ -97,8 +97,80 @@ class HospitalAccess(Base):
     verified_by: Mapped[str | None]
     verified_on: Mapped[date | None]
     notes: Mapped[str | None]
+    restrictions: Mapped[str | None]  # what the person who checked it saw: one-way, height bar, hours
+    emergency_access: Mapped[bool | None]  # does it lead to the emergency department? None: nobody has said
     version: Mapped[int] = mapped_column(server_default="1")
     updated_at: Mapped[datetime] = Now()
+
+
+class HospitalBoundary(Base):
+    """The edge of a hospital's grounds, once an operator has checked a mapped one. Used only to ask the driver "are you there?"."""
+    __tablename__ = "hospital_boundaries"
+    __table_args__ = (one_of("status", ("verified", "rejected"), "status"), CheckConstraint("ST_IsValid(geometry)", name="valid"))
+    hospital_id: Mapped[str] = mapped_column(ForeignKey("hospitals.hospital_id"), primary_key=True)
+    geometry: Mapped[object] = geom("POLYGON", nullable=False)
+    from_feature: Mapped[int] = mapped_column(ForeignKey("hospital_features.id"))
+    status: Mapped[str]
+    verification_source: Mapped[str]
+    verified_by: Mapped[str]
+    verified_on: Mapped[date]
+    notes: Mapped[str | None]
+    version: Mapped[int] = mapped_column(server_default="1")
+    updated_at: Mapped[datetime] = Now()
+
+
+class ProviderHealth(Base):
+    """When an outside service began to work or stopped: one row for each change, never what the service said."""
+    __tablename__ = "provider_health"
+    __table_args__ = (Index(None, "provider", "at"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    at: Mapped[datetime] = Now()
+    provider: Mapped[str]
+    state: Mapped[str]
+    why: Mapped[str | None]
+
+
+class GovDataset(Base):
+    """One file or layer of a public body, with its licence or permission, its age, and whether it is in use. Kept apart from our own records."""
+    __tablename__ = "gov_datasets"
+    __table_args__ = (one_of("kind", ("roads", "road_condition", "hospitals", "boundary"), "kind"), one_of("status", ("active", "withdrawn"), "status"), one_of("verification", ("unverified", "verified", "rejected"), "verification"),
+                      CheckConstraint("permission_ref IS NOT NULL OR (licence IS NOT NULL AND licence_url IS NOT NULL)", name="allowed"),
+                      Index("uq_gov_datasets_in_use", "sha256", unique=True, postgresql_where=text("status = 'active'")))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    publisher: Mapped[str]
+    kind: Mapped[str]
+    source_url: Mapped[str]
+    licence: Mapped[str | None]
+    licence_url: Mapped[str | None]
+    permission_ref: Mapped[str | None]
+    attribution: Mapped[str]
+    observed_on: Mapped[date]
+    imported_at: Mapped[datetime] = Now()
+    imported_by: Mapped[str]
+    file_name: Mapped[str | None]
+    sha256: Mapped[str]
+    status: Mapped[str] = mapped_column(server_default="active")
+    verification: Mapped[str] = mapped_column(server_default="unverified")
+    withdrawn_at: Mapped[datetime | None]
+    withdrawn_why: Mapped[str | None]
+    report: Mapped[dict] = mapped_column(server_default=text("'{}'::jsonb"))
+
+
+class GovFeature(Base):
+    """One record of such a dataset, in the words of its source. The CHECK keeps it out of routing for good: a survey is not a closure."""
+    __tablename__ = "gov_features"
+    __table_args__ = (UniqueConstraint("dataset_id", "digest"), CheckConstraint("NOT changes_routes", name="never_routed"), CheckConstraint("ST_IsValid(geometry)", name="valid"))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dataset_id: Mapped[int] = mapped_column(ForeignKey("gov_datasets.id"))
+    digest: Mapped[str]
+    geometry: Mapped[object] = geom(nullable=False)
+    properties: Mapped[dict]
+    said: Mapped[dict]  # owner, surface, condition, construction, maintenance, access, diversion, structure, closure, valid_until
+    observed_on: Mapped[date]
+    match_share: Mapped[float | None]
+    osm_ways: Mapped[list | None] = mapped_column(JSONB)
+    changes_routes: Mapped[bool] = No()
 
 
 class Ambulance(Base):

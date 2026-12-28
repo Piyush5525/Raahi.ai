@@ -172,7 +172,7 @@ def test_the_times_are_settings(tmp_path, monkeypatch):
     assert w.events("service", TOLD) and w.post("dispatcher", f"/cases/{case}/free-ambulance", WHY)["status"] == "closed"
     options = w.get("dispatcher", "/options")
     assert (options["driver_remind_s"], options["driver_late_s"]) == (20, 40)
-    w.flow.store.db.close()
+    w.close()
 
 
 def test_a_received_patient_cannot_be_cancelled(w):

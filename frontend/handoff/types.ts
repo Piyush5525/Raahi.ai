@@ -214,10 +214,11 @@ export interface FleetAmbulance {
   type: "basic" | "advanced";
   equipment: ("stretcher" | "oxygen" | "ventilator" | "monitor" | "blood_box")[];
   driver_name: string;
-  lat: number;
-  lon: number;
+  lat: number | null; // null: nobody knows where it is, because the driver's phone has not shared it
+  lon: number | null;
   free: boolean;
   case_id: string | null;
+  tracking?: Tracking | null; // only in live operation, not in the demo
 }
 
 export interface FleetOut {
@@ -229,14 +230,15 @@ export interface FreeAmbulance {
   type: "basic" | "advanced";
   equipment: ("stretcher" | "oxygen" | "ventilator" | "monitor" | "blood_box")[];
   driver_name: string;
-  lat: number;
-  lon: number;
+  lat: number | null; // null: nobody knows where it is, because the driver's phone has not shared it
+  lon: number | null;
   free: boolean;
   case_id: string | null;
+  tracking?: Tracking | null; // only in live operation, not in the demo
   right_type: boolean;
   missing_equipment: ("stretcher" | "oxygen" | "ventilator" | "monitor" | "blood_box")[];
   warnings: string[];
-  estimate: Estimate;
+  estimate: Estimate | null; // null when nobody knows where the ambulance is
 }
 
 export interface FreeOut {
@@ -385,6 +387,9 @@ export interface PositionIn {
   lon: number;
   seq?: number | null; // rising number, for example Date.now(); older ones are ignored
   age_s?: number | null; // seconds since the phone measured it: (Date.now() - position.timestamp) / 1000. Left out: just now
+  accuracy_m?: number | null; // coords.accuracy, only as the phone gives it
+  speed_kmh?: number | null; // coords.speed * 3.6, only if the phone gives it
+  heading?: number | null; // coords.heading, only if the phone gives it
 }
 
 export interface PositionInfo {
@@ -394,12 +399,17 @@ export interface PositionInfo {
   age_s: number;
   stale: boolean;
   simulated: boolean;
+  accuracy_m?: number | null; // as the phone gave it; null if it did not
+  speed_kmh?: number | null;
+  heading?: number | null;
+  received_at?: string | null; // when the server got it; `at` is when the phone measured it
 }
 
 export interface PositionOut {
   case_id: string;
   position: PositionInfo | null;
   eta: Estimate | null;
+  inside_hospital?: string | null; // the ambulance is inside the verified edge of the receiving hospital: ask the driver "are you there?". Never a step by itself
   ignored?: "older" | "jump" | null; // why the position just sent was not used: older than the last one, or a jump no vehicle can make
 }
 
@@ -500,6 +510,7 @@ export interface ShortlistHospital {
   matches: boolean;
   missing: ("icu_bed" | "ventilator" | "oxygen" | "blood" | "specialist" | "cath_lab" | "operation_theatre" | "other")[];
   missing_text: Text[];
+  unknown?: ("icu_bed" | "ventilator" | "oxygen" | "blood" | "specialist" | "cath_lab" | "operation_theatre" | "other")[]; // the hospital has not said whether it has these: call them. Not the same as missing
   ask_hospital: string[];
   status: Record<string, number>;
   status_note: string;
@@ -565,11 +576,19 @@ export interface TimelineStep {
   attempt: number;
 }
 
+export interface Tracking {
+  state: "live" | "stale" | "off" | "never"; // off: the driver stopped sharing; never: no place was ever shared
+  age_s: number | null;
+  accuracy_m: number | null;
+  connected: boolean; // the driver's screen has a live connection
+}
+
 export type EventType = "referral_received" | "hospital_reminder" | "hospital_no_answer" | "hospital_accepted" | "hospital_accepted_with_limits" | "hospital_declined" | "hospital_changed" | "request_withdrawn" | "job_assigned" | "job_withdrawn" | "ambulance_assigned" | "step_done" | "equipment_warning" | "help_needed" | "help_seen" | "ambulance_left" | "ambulance_near" | "ambulance_arrived" | "readiness_changed" | "hospital_ready" | "emergency_started" | "emergency_updated" | "emergency_ended" | "authority_acknowledged" | "authority_clearing" | "public_alerts_changed" | "public_approval_needed" | "public_alert_started" | "public_alert_moved" | "public_alert_ended" | "basic_ambulance_assigned" | "handover_reminder" | "driver_handover_reminder" | "ambulance_still_busy" | "ambulance_freed" | "patient_received" | "patient_not_arrived" | "case_closed" | "case_closed_unconfirmed" | "case_cancelled";
 
 /** What /api/live sends. */
 export type LiveMessage =
   | { type: "hello"; last_id: number }
   | { type: "ping" }
+  | { type: "presence"; drivers: Record<string, string> }
   | { type: "position"; case_id?: string; alert_id?: string; position: PositionInfo | null; eta: Estimate | null }
   | (Omit<LiveEvent, "type"> & { type: EventType });

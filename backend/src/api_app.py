@@ -123,10 +123,13 @@ def create_app(service, extra=None):
             "connect-src 'self' ws://127.0.0.1:* ws://localhost:*")
         if request.url.path in ("/", "/index.html") and getattr(app.state, "mapbox_page", False):  # the main screens: Mapbox's map, tiles and workers
             response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"  # Mapbox checks a key that is limited to addresses by it
-            response.headers["Content-Security-Policy"] = (
-                "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; child-src blob:; "
-                "img-src 'self' data: blob: https://*.mapbox.com; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; "
-                "connect-src 'self' ws://127.0.0.1:* ws://localhost:* https://api.mapbox.com https://events.mapbox.com https://*.tiles.mapbox.com")
+            google = "https://maps.googleapis.com https://maps.gstatic.com"
+            response.headers["Content-Security-Policy"] = (  # Mapbox, Google Maps and Cesium: only the addresses their maps load from; no inline script, no eval
+                f"default-src 'self'; script-src 'self' 'wasm-unsafe-eval' {google}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; worker-src 'self' blob:; child-src blob:; "
+                "img-src 'self' data: blob: https://*.mapbox.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.cesium.com; "
+                "font-src 'self' data: https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; "
+                "connect-src 'self' data: blob: ws://127.0.0.1:* ws://localhost:* https://api.mapbox.com https://events.mapbox.com https://*.tiles.mapbox.com "
+                "https://*.googleapis.com https://*.gstatic.com https://*.cesium.com")
         if request.url.path.startswith(("/gurugram/", "/cesium/")):  # the 3D map: its own workers, and terrain and buildings from Cesium ion
             response.headers["Content-Security-Policy"] = (
                 "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; "

@@ -349,3 +349,22 @@ The new screens on the real server (28 December 2026):
 176. Places whose only name is in a script other than Latin or Hindi are not used as place names.
 177. Public warnings and the AI note reader are not in the new screens yet. They stay in the older ones at `/classic/`.
 178. Pictures of the browser test stay on this computer (`other/docs/screenshots`, not in Git), because they show Mapbox maps.
+
+Live operation, maps and government data (28 December 2026, handoff 1.6.0):
+
+179. The normal start is live operation: nothing is made up. The made-up world stays for development, as `dev.ps1 demo`, with its own database. In live operation its addresses answer 403.
+180. Live transfers are kept in PostgreSQL. The old SQLite files were left as they are.
+181. What a hospital says it can take counts for 6 hours. After that it is "not known", because an old answer could send a patient to a full hospital.
+182. An ambulance has a place only from its driver's phone. Older than 30 seconds it is shown as old.
+183. Google's ways are shown on the Google map and Mapbox's on the Mapbox map. Neither is stored or used in our own route engine: their terms do not allow it.
+184. Mappls gives numbers only. A delay is shown when both its answers are for the same way (3%).
+185. No provider replaces another without saying so.
+186. "Safest" is never said about a way. "Least time now" is said only when the provider counted traffic.
+187. Arrival by position is only asked for, and only inside an outline that a person has checked.
+188. The phone app lost Google sign-in, text codes, documents and photos: the server has none of these and must not keep names. Screens of the friend that are no longer used stay in the source.
+189. The Windows app is a window onto the server. It holds no pages, data or keys of its own.
+190. Pictures of the tests stay out of Git, because they show the map companies' content.
+191. Government data is off by default, needs a licence or a written permission, lives in its own tables and can never change a way: the database refuses it.
+192. The road map was measured, not changed. 14,079 km counts both directions and reaches outside Gurugram.
+193. The hospital directory on AIKosh was not downloaded: its licence text could not be read, so a person should read it first.
+194. The npm warnings in the phone app's tools were left: the offered repair breaks the app, and nothing of it is in the web pages.

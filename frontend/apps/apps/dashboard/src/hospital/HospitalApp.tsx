@@ -1,7 +1,7 @@
 import type { Raw } from '@raahi/shared';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useMap, useScene } from '../components/CityMap';
-import { Card, Column, Facts, km, minutes, time, usePoll, useRun, useToast, Zoom } from '../components/ui';
+import { ago, Card, Cols, Column, Facts, km, minutes, time, usePoll, useRun, useToast, Zoom } from '../components/ui';
 import { server } from '../config';
 import { AGE, HELP, KIT, NEED, PRIORITY, running, stage, STEP, TYPE, useCases, useLines, type Case } from './care';
 import './hospital.css';
@@ -21,7 +21,7 @@ export function TransfersPage({ role }: { role: string }) {
   useScene(useMemo(() => ({
     hospitals: [...new Map(open.flatMap(c => [c.sending_hospital, c.receiving_hospital]).filter(h => !!h).map(h => [h.id, h])).values()].map(h => ({ id: h.id, name: h.name, at: [h.lon, h.lat] as [number, number], tone: h.id === current?.sending_hospital?.id ? 'from' as const : h.id === current?.receiving_hospital?.id ? 'to' as const : 'plain' as const })),
     trips: [...open.filter(c => c.ambulance && c.receiving_hospital).map(c => ({ id: c.id, line: lines[c.id] ?? [], at: c.position ? [c.position.lon, c.position.lat] as [number, number] : null, to: (c.driver_step && !['accepted', 'started'].includes(c.driver_step) ? [c.receiving_hospital!.lon, c.receiving_hospital!.lat] : [c.sending_hospital!.lon, c.sending_hospital!.lat]) as [number, number], label: `${c.ambulance!.id}, ${c.patient_code}`, on: c.id === current?.id, urgent: c.priority === 'critical' })),
-      ...(fleet.data ?? []).filter(a => a.free).map(a => ({ id: `free-${a.id}`, line: [], at: [a.lon, a.lat] as [number, number], to: [a.lon, a.lat] as [number, number], label: `${a.id}, free`, on: false, urgent: false }))],
+      ...(fleet.data ?? []).filter(a => a.free && a.lat !== null && a.lon !== null && a.tracking?.state !== 'off').map(a => ({ id: `free-${a.id}`, line: [], at: [a.lon!, a.lat!] as [number, number], to: [a.lon!, a.lat!] as [number, number], label: `${a.id}, free, ${where(a)}`, on: false, urgent: false }))],
     onPick: (kind: string, id: string) => { if (kind === 'trip' && !id.startsWith('free-')) pick(id); },
   }), [open, current?.id, lines, fleet.data]));
   useEffect(() => { if (current) map.fit([current.sending_hospital, current.receiving_hospital, current.position].filter(p => !!p).map(p => [p.lon, p.lat])); }, [current?.id, current?.receiving_hospital?.id, map]);
@@ -31,15 +31,15 @@ export function TransfersPage({ role }: { role: string }) {
   return <>
     {error && <p className="banner" role="alert">{error}{cases && ' Showing the last update.'}</p>}
     {!error && cases && !live && <p className="banner" role="status">Live updates are reconnecting. The list still refreshes every 15 seconds.</p>}
-    <div className="cols">
+    <Cols title={cases ? `${open.length} transfers running` : 'Transfers'}>
       <Column side="left"><Card name={list[0]} sub={cases ? `${open.length} running` : 'Loading'} icon="ambulance"><div className="queue">
         {open.map(c => <button key={c.id} className="inc" aria-pressed={c.id === current?.id} onClick={() => show(c)}><span className="inrow"><b>{c.patient_code}</b><Urgent c={c} /></span><Status c={c} /><span className="soft">{role === 'sending_hospital' ? `To ${c.receiving_hospital?.name}` : role === 'receiving_hospital' ? `From ${c.sending_hospital?.name}` : `${c.sending_hospital?.name} to ${c.receiving_hospital?.name}`}{c.eta && `, ${Math.round(c.eta.minutes)} min`}</span>{c.next_action && waitsForMe[c.next_action] && <span className="due small">{waitsForMe[c.next_action]}</span>}</button>)}
         {cases && !open.length && <p>{role === 'receiving_hospital' ? 'Nothing incoming. Patients sent to you appear here.' : role === 'sending_hospital' ? 'No transfer is running. Choose “Send a patient” to start one.' : 'No transfer is running.'}</p>}{!cases && !error && <p role="status">Loading</p>}</div></Card>
-        {role === 'ambulance_service' && <Card name="Ambulances" sub={fleet.data ? `${fleet.data.filter(a => a.free).length} of ${fleet.data.length} free` : 'Loading'} icon="list"><ul className="docs">{(fleet.data ?? []).map(a => <li key={a.id}><span><b>{a.id}</b><small>{a.driver_name}, {TYPE[a.type].toLowerCase()}</small></span><span className={`tag ${a.free ? 'good' : ''}`}>{a.free ? 'Free' : 'Busy'}</span></li>)}</ul>{fleet.error && <p className="err">{fleet.error}</p>}</Card>}
+        {role === 'ambulance_service' && <Card name="Ambulances" sub={fleet.data ? `${fleet.data.filter(a => a.free).length} of ${fleet.data.length} free` : 'Loading'} icon="list"><ul className="docs">{(fleet.data ?? []).map(a => <li key={a.id}><span><b>{a.id}</b><small>{a.driver_name}, {TYPE[a.type].toLowerCase()}</small><small className={a.tracking?.state === 'live' ? 'okay' : 'due'}>{where(a)}</small></span><span className={`tag ${a.free ? 'good' : ''}`}>{a.free ? 'Free' : 'Busy'}</span></li>)}</ul>{fleet.data && !fleet.data.length && <><p>No ambulance is registered yet.</p><button className="plain" onClick={() => { location.hash = '/ambulances'; }}>Register an ambulance</button></>}{fleet.error && <p className="err">{fleet.error}</p>}</Card>}
       </Column>
       <Column side="right">{current && <Panel key={current.id} c={current} role={role} onChange={replace} />}</Column>
       <Zoom />
-    </div></>;
+    </Cols></>;
 }
 
 function Panel({ c, role, onChange }: { c: Case; role: string; onChange(c: Case): void }) {
@@ -48,7 +48,6 @@ function Panel({ c, role, onChange }: { c: Case; role: string; onChange(c: Case)
   return <>
     <section className="card review" aria-label="Selected transfer" data-code={c.patient_code}>
       <div className="eta"><div><strong>{arrived ? 'Here' : c.eta ? `${Math.max(1, Math.round(c.eta.minutes))} min` : c.patient_code}</strong><span className="soft">{c.eta && !arrived ? `${a?.id}, ${km(c.eta.distance_m)} ${word}. Between ${Math.round(c.eta.minutes_low)} and ${Math.round(c.eta.minutes_high)} min` : stage(c)[0]}</span></div><Urgent c={c} /></div>
-      {c.simulated && <span className="tag sim">Demo transfer, not a real patient</span>}
       {(c.eta || arrived) && <div className="inrow"><h2>{c.patient_code}</h2><Status c={c} /></div>}
       {r && <p>{r.reason}</p>}
       <Facts rows={[['From', c.sending_hospital?.name], ['To', c.receiving_hospital?.name], ['Age', r && AGE[r.age_group]], ['Needs', needs(c)], ['Asked for', c.ambulance_type && TYPE[c.ambulance_type]], ['Contact', r?.contact_person], ['Note', r?.note], ['Ambulance', a && `${a.id}, ${a.driver_name}`], ['On board', a?.equipment.map(e => KIT[e]).join(', ')], ['Hospital says', { waiting: 'No answer yet', accepted: 'Accepted', accepted_with_limits: 'Accepted with limits', declined: 'Declined' }[answer.state]], ['Limits', answer.limits], ['Reason', answer.reason], ['Last position', c.position && `${c.position.stale ? 'Old, ' : ''}${c.position.age_s < 90 ? `${c.position.age_s} s ago` : minutes(c.position.age_s) + ' ago'}${c.position.simulated ? ', simulated' : ''}`]]} />
@@ -64,6 +63,8 @@ function Panel({ c, role, onChange }: { c: Case; role: string; onChange(c: Case)
   </>;
 }
 type Act = (f: () => Promise<Case>, done: string) => void;
+/** What is really known about where an ambulance is. */
+const where = (a: Raw.FleetAmbulance) => { const t = a.tracking; return !t ? (a.lat === null ? 'Place not known' : 'Place known') : t.state === 'live' ? `Sharing its place${t.accuracy_m ? `, within ${Math.round(t.accuracy_m)} m` : ''}` : t.state === 'stale' ? `${t.connected ? 'No new place' : 'Disconnected'}. Last seen ${ago(t.age_s)}` : t.state === 'off' ? `Sharing is off. Last seen ${ago(t.age_s)}` : 'Tracking not available: its phone has not shared a place'; };
 interface Part { c: Case; busy: boolean; act: Act }
 /** A line of text that is asked for before something is done. */
 function Ask({ label, go, busy, onGo, onBack, optional, start = '' }: { label: string; go: string; busy: boolean; onGo(text: string): void; onBack(): void; optional?: boolean; start?: string }) {
@@ -92,22 +93,20 @@ function Send({ c, busy, act }: Part) {
   return <>{declined && <p className="note">This hospital declined. Choose another one now.</p>}<button className={declined ? 'main' : 'plain'} disabled={busy} onClick={() => setAsk('hospital')}>Choose another hospital</button><button className="link" disabled={busy} onClick={() => setAsk('cancel')}>Cancel the transfer</button></>;
 }
 export function Hospitals({ list, to, onPick }: { list: Raw.ShortlistHospital[]; to: string; onPick(id: string): void }) {
-  return <div className="opts">{list.map(h => <label key={h.id}><input type="radio" name="to" checked={to === h.id} onChange={() => onPick(h.id)} /><span><b>{h.name}</b><small className={h.matches ? 'okay' : 'due'}>{h.matches ? 'Has what you asked for' : `Missing: ${h.missing.map(n => NEED[n]).join(', ')}`}</small><small>{h.status_note}</small></span><strong>{Math.round(h.estimate.minutes)} min</strong></label>)}</div>;
+  return <div className="opts">{list.map(h => <label key={h.id}><input type="radio" name="to" checked={to === h.id} onChange={() => onPick(h.id)} /><span><b>{h.name}</b><small className={h.matches ? 'okay' : 'due'}>{h.matches ? 'Has what you asked for' : h.missing.length ? `Missing: ${h.missing.map(n => NEED[n]).join(', ')}` : 'Not known if it has what you need'}</small>{!!h.unknown?.length && <small className="due">Nobody told: {h.unknown.map(n => NEED[n]).join(', ')}. Call them</small>}<small>{h.status_note}</small></span><strong>{h.estimate ? `${Math.round(h.estimate.minutes)} min` : 'Not known'}</strong></label>)}</div>;
 }
 function Dispatch({ c, busy, act }: Part) {
-  const [open, setOpen] = useState(!c.ambulance), [free, setFree] = useState<Raw.FreeAmbulance[] | null>(null), [car, setCar] = useState(''), [why, setWhy] = useState(''), [ask, setAsk] = useState(false), { error, run } = useRun(), toast = useToast(), can = c.status === 'open';
+  const [open, setOpen] = useState(!c.ambulance), [free, setFree] = useState<Raw.FreeAmbulance[] | null>(null), [car, setCar] = useState(''), [why, setWhy] = useState(''), [ask, setAsk] = useState(false), { error, run } = useRun(), can = c.status === 'open';
   useEffect(() => { if (!open || !can) return; const go = () => void run(async () => { const l = await server.freeAmbulances(c.id); setFree(l); setCar(id => (l.some(x => x.id === id) ? id : '')); }); go(); const t = setInterval(go, 10000); return () => clearInterval(t); }, [open, can, c.id]);
   const picked = free?.find(x => x.id === car), basic = picked?.type === 'basic' && c.ambulance_type === 'advanced', reason = !!c.ambulance || basic;
-  const drive = (action: 'start' | 'stop') => void run(async () => { await server.simulatedDrive(c.id, action); toast(action === 'start' ? 'A SIMULATED ambulance is driving this transfer' : 'The simulated ambulance has stopped'); });
   if (ask) return <Ask label="How do you know that the crew has finished?" go="Free the ambulance" busy={busy} onBack={() => setAsk(false)} onGo={t => { setAsk(false); act(() => server.freeAmbulance(c.id, t), 'The ambulance is free'); }} />;
   return <>
     {c.help && !c.help.seen_at && <button className="main" disabled={busy} onClick={() => act(() => server.helpSeen(c.id), 'The driver knows that you saw it')}>I am helping the driver</button>}
     {c.next_action === 'free_ambulance' && <button className="main" onClick={() => setAsk(true)}>Free the ambulance</button>}
-    {can && open && <fieldset><legend>{c.ambulance ? 'Send another ambulance' : 'Choose an ambulance'}</legend>{error && <p className="err" role="alert">{error}</p>}<div className="opts">{(free ?? []).map(x => <label key={x.id}><input type="radio" name="car" checked={car === x.id} onChange={() => setCar(x.id)} /><span><b>{x.id}</b><small>{x.driver_name}, {TYPE[x.type].toLowerCase()}</small>{x.warnings.map(w => <small key={w} className="due">{w}</small>)}</span><strong>{Math.round(x.estimate.minutes)} min</strong></label>)}</div>{free && !free.length && <p>No ambulance is free right now. This list updates by itself.</p>}{!free && !error && <p role="status">Looking for free ambulances</p>}
+    {can && open && <fieldset><legend>{c.ambulance ? 'Send another ambulance' : 'Choose an ambulance'}</legend>{error && <p className="err" role="alert">{error}</p>}<div className="opts">{(free ?? []).map(x => <label key={x.id}><input type="radio" name="car" checked={car === x.id} onChange={() => setCar(x.id)} /><span><b>{x.id}</b><small>{x.driver_name}, {TYPE[x.type].toLowerCase()}</small>{x.warnings.map(w => <small key={w} className="due">{w}</small>)}</span><strong>{x.estimate ? `${Math.round(x.estimate.minutes)} min` : 'Place not known'}</strong></label>)}</div>{free && !free.length && <p>No ambulance is free right now. This list updates by itself.</p>}{!free && !error && <p role="status">Looking for free ambulances</p>}
       {picked && reason && <label>{basic ? 'Why is a basic ambulance safe for this patient?' : 'Why change the ambulance?'}<input maxLength={280} value={why} onChange={e => setWhy(e.target.value)} /></label>}
       <button className="main" disabled={busy || !car || (reason && !why.trim())} onClick={() => act(() => server.assign(c.id, { ambulance_id: car, ...(c.ambulance ? { reason: why.trim() } : {}), ...(basic ? { basic_reason: why.trim() } : {}) }).then(x => { setOpen(false); return x; }), `${car} was sent`)}>{c.ambulance ? 'Change the ambulance' : 'Send this ambulance'}</button></fieldset>}
     {can && c.ambulance && c.driver_step !== 'reached_hospital' && <button className="link" onClick={() => setOpen(!open)}>{open ? 'Keep this ambulance' : 'Change the ambulance'}</button>}
-    {can && c.ambulance && c.simulated && <fieldset className="simbox"><legend>Demo only</legend><div className="two"><button className="plain" onClick={() => drive('start')}>Simulate the drive</button><button className="plain" onClick={() => drive('stop')}>Stop it</button></div></fieldset>}
   </>;
 }
 function Prepare({ c, mine, busy, act }: Part & { mine: boolean }) {

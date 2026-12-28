@@ -33,3 +33,14 @@ tomtom:
     - {name: "Sohna Road, Sector 48", lat: 28.4150, lon: 77.0410}
     - {name: "HUDA City Centre", lat: 28.4590, lon: 77.0725}
     - {name: "Old Gurugram, Sadar Bazar", lat: 28.4600, lon: 77.0265}
+# Our own limits on paid or counted services: far under the free allowance of each, so that a mistake cannot cost money.
+limits:
+  google: {per_minute: 10, per_day: 100}     # Routes with traffic: at most 3,100 a month
+  mapbox: {per_minute: 20, per_day: 500}     # Directions: at most 15,500 a month
+  mappls: {per_minute: 10, per_day: 150}
+advice:                      # ASSUMPTIONS for what is said about a way of Google or Mapbox
+  heavy_share: 0.15          # this much of the way is heavy or worse: it is called congested
+  slow_share: 1.25           # ... or it takes this many times the usual time
+  min_share: 0.05            # another way is named only if it saves this share of the time, and route.yaml's min_saving_s
+  unknown_share: 0.3         # said when more of the way than this has no traffic information
+  touch_m: 15                # a closed road is on the way if the way runs this near to it, in the same direction

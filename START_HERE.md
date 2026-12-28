@@ -1,7 +1,7 @@
 # Start here
 
-This is a practice system. Ambulances, patients and beds are **made up**. Times are guesses, not tested on real ambulances.
-Do not use it for a real patient.
+This is a prototype. It starts **empty**: nothing is made up, so you see only what people enter. Times are estimates for cars, not tested with ambulances,
+and no hospital entrance has been checked. Do not use it for a real patient, and do not type real names.
 
 ## 1. Start it
 
@@ -22,7 +22,7 @@ First time on a computer? See [other/docs/LOCAL_SETUP.md](other/docs/LOCAL_SETUP
 | `sender` | hospital that sends a patient (Paras) |
 | `receiver` | hospital that takes the patient (Medanta) |
 | `dispatcher` | ambulance service |
-| `driver` | driver of ambulance AMB-01 |
+| `driver` | driver of an ambulance |
 | `operator` | checks road reports |
 | `authority` | traffic police |
 
@@ -33,13 +33,23 @@ Copy only the part after `=`. Do not show this file to anyone.
 
 Open a new private window for each user, because one window holds one sign-in.
 
-1. `sender`: **Send a patient**, press a made-up patient, choose Medanta, tick the box, **Send the request**.
+Once, to prepare:
+
+- `dispatcher`: **Ambulances**, **Register an ambulance**: a number plate, the account `driver`, and what is on board.
+- `receiver`: **Capacity**: what Medanta can take now. It counts for 6 hours.
+- `driver`: **My job**, switch on **Share my place**, and allow the location.
+
+Then the transfer:
+
+1. `sender`: **Send**. Fill in what the patient needs, choose Medanta, tick the box, **Send the request**.
 2. `receiver`: **Accept the patient**.
-3. `dispatcher`: choose AMB-01, **Send this ambulance**.
-4. `driver`: **Accept the job**, **Start driving**, **Simulate the drive**, **Show the way**. Then one step after the other.
+3. `dispatcher`: choose the ambulance, **Send this ambulance**.
+4. `driver`: **Accept the job**, **Start driving**, then one step after the other. The map shows where the device really is; at a desk it stands still.
 5. `receiver`: **Patient received**.
 
-To see traffic and the simulation, open **Routes and traffic** as any user except the driver.
+To see traffic and ways, open **Routes** as any user except the driver, and choose the map at the top.
+
+Only want to look, with made-up patients and a drive that moves by itself? Stop the server and start `dev.ps1 demo` instead of `backend`. It has its own database.
 
 ## The older demo in Delhi
 

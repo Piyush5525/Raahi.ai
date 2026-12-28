@@ -19,6 +19,11 @@ class Limit:
         self.name, self.per_minute, self.per_day, self.cache, self.clock = name, per_minute, per_day, cache, clock
         self.recent, self.day, self.today, self.lock = [], None, 0, threading.Lock()
 
+    def used(self):
+        """Requests today, as far as this computer knows."""
+        with self.lock:
+            return self.today if self.day == datetime.fromtimestamp(self.clock(), timezone.utc).strftime("%Y%m%d") else 0
+
     def allows(self):
         with self.lock:
             now = self.clock()
@@ -42,11 +47,19 @@ def may_keep_s(headers):
 
 
 class Web:
-    def __init__(self, name, key, limit, cache=None, transport=None, keep_at_most_s=60):
+    def __init__(self, name, key, limit, cache=None, transport=None, keep_at_most_s=60, told=None):
+        """told: called with each Answer that came from outside, to keep a record of what works."""
         self.name, self.key, self.limit, self.cache, self.keep_at_most_s = name, key, limit, cache, keep_at_most_s
+        self.told = told
         self.client = httpx.Client(timeout=httpx.Timeout(8, connect=4), transport=transport)
 
     def ask(self, method, url, keep_as=None, **more):
+        answer = self._ask(method, url, keep_as, **more)
+        if self.told and not (answer.ok and answer.why):  # not one that was kept
+            self.told(answer)
+        return answer
+
+    def _ask(self, method, url, keep_as=None, **more):
         """An Answer whose data is the reply's JSON."""
         if not self.key:
             return Answer(self.name, "unconfigured", why="no key is set")

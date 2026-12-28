@@ -1,70 +1,60 @@
-import { errorText, TripSession, type DriverJob, type DriverStep, type Hospital, type TripState } from '@raahi/shared';
+import { HELP, KIT, NEED, PRIORITY, running, stage, STEP, toLine, type LngLat, type Raw, type Route, type StepName } from '@raahi/shared';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import * as Speech from 'expo-speech';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, BackHandler, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, BackHandler, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, T } from '../components/ui';
-import { api, care } from '../config';
-import { askForLocation, watchPosition, whereAmI } from '../location';
-import { NavScreen } from '../screens/NavScreen';
+import { Banner, ShareCard, Tick, useRun, useToast } from '../components/parts';
+import { RaahiMap } from '../components/RaahiMap';
+import { Button, Card, Dock, ErrorText, Fact, Row, Sheet, T, Tag } from '../components/ui';
+import { server } from '../config';
 import { type Prefs, PrefsScreen } from '../screens/PrefsScreen';
 import { ReportScreen } from '../screens/ReportScreen';
-import { DEEP, useTheme } from '../theme';
-import { HandoverScreen, PickupScreen, RequestScreen, WaitingScreen } from './JobScreens';
+import { ShareProvider, useShare } from '../share';
+import { useTheme } from '../theme';
+import { ago, useCases, type Case } from '../useCases';
 
-const place = (h: Hospital) => ({ id: h.id, name: h.name, detail: h.area, position: h.position, inCoverage: true });
-/** One ambulance trip: accept, drive to pickup, drive to the hospital, hand over. Closures reroute the driver on both legs. */
-export function DriverRoot({ prefs, change, onSignOut }: { prefs: Prefs; change(p: Partial<Prefs>): void; onSignOut(): void }) {
-  const t = useTheme(), inset = useSafeAreaInsets(), [job, setJob] = useState<DriverJob | null>(null), [last, setLast] = useState<DriverJob | null>(null), [live, setLive] = useState<TripState | null>(null), [extra, setExtra] = useState<'none' | 'prefs' | 'report'>('none');
-  const [error, setError] = useState(''), [busy, setBusy] = useState(false), [toast, setToast] = useState(''), run = useRef<{ session: TripSession; stop(): void } | null>(null), voice = useRef(prefs), jobRef = useRef<DriverJob | null>(null), starting = useRef(false);
-  voice.current = prefs; jobRef.current = job;
-  useEffect(() => { if (!toast) return; const h = setTimeout(() => setToast(''), 5000); return () => clearTimeout(h); }, [toast]);
-  const load = useCallback(async () => { try { const j = await care.currentJob(); setJob(j); if (j) setLast(null); setError(''); } catch (e) { setError(errorText(e)); } }, []);
-  useEffect(() => { void load(); const h = setInterval(() => void load(), 4000); return () => clearInterval(h); }, [load]);
+type Tab = 'job' | 'report' | 'prefs';
+const MOVING: StepName[] = ['accepted', 'started', 'reached_patient', 'patient_on_board', 'on_the_way'];
+interface Props { prefs: Prefs; change(p: Partial<Prefs>): void; onSignOut(): void }
+export const DriverRoot = (p: Props) => <ShareProvider><Driver {...p} /></ShareProvider>;
 
-  const stopLeg = useCallback(() => { const r = run.current; run.current = null; if (r) { r.stop(); void r.session.end(); } void Speech.stop(); void deactivateKeepAwake(); setLive(null); }, []);
-  useEffect(() => stopLeg, [stopLeg]);
-  /** Starts guidance for the current leg. The road alerts come from the same trip service as before. */
-  const startLeg = useCallback(async (j: DriverJob) => {
-    if (starting.current || run.current) return;
-    starting.current = true; setError('');
-    try {
-      if (!(await askForLocation())) return setError('Location is off. Allow it in your phone settings so the hospitals can see you.');
-      const target = j.status === 'accepted' ? j.from : j.to, from = (await whereAmI())?.position;
-      if (!from) return setError('We could not get your location. Move to open sky and try again.');
-      const trip = await api.createTrip(from, place(target));
-      if (!trip.routeAvailable) return setError(`No route available within Gurugram to ${target.name}. Call the control room.`);
-      const session = new TripSession(api, trip, { speak: x => { if (voice.current.voice) { void Speech.stop(); Speech.speak(x, { language: 'en-IN', volume: voice.current.volume }); } }, onChange: setLive });
-      const onFix = (f: Parameters<TripSession['onLocation']>[0]) => { session.onLocation(f); void care.sendJobLocation(j.id, f).catch(() => {}); };
-      const stopGps = await watchPosition(onFix), check = setInterval(() => session.checkGps(), 3000);
-      run.current = { session, stop: () => { stopGps(); clearInterval(check); } };
-      void activateKeepAwakeAsync(); setLive(session.state); session.start();
-    } catch (e) { setError(errorText(e)); } finally { starting.current = false; }
-  }, []);
-  /* If the app was closed during a trip, pick it up again. */
-  useEffect(() => { if (job && (job.status === 'accepted' || job.status === 'on_way') && !run.current && !error) void startLeg(job); }, [job, error, startLeg]);
-
-  const move = async (step: DriverStep, green?: boolean) => {
-    const j = jobRef.current; if (!j) return;
-    setBusy(true); setError('');
-    try { const n = await care.updateJob(j.id, step, green); if (step === 'at_pickup' || step === 'arrived') stopLeg(); if (step === 'done') { setLast(n); setJob(null); } else setJob(n); } catch (e) { setError(errorText(e)); setToast(errorText(e)); } finally { setBusy(false); }
-  };
-  const back = useCallback(() => { if (extra !== 'none') { setExtra('none'); return true; } return !!jobRef.current; }, [extra]);
+/** The one job of this driver, its real place while it is shared, and road reports. */
+function Driver({ prefs, change, onSignOut }: Props) {
+  const t = useTheme(), inset = useSafeAreaInsets(), [tab, setTab] = useState<Tab>('job'), [toast, say] = useToast(inset.bottom + 96), { cases, error, live, replace } = useCases(say), share = useShare();
+  const c = (cases ?? []).find(running), sends = c?.driver_step && MOVING.includes(c.driver_step) ? c.id : null;
+  useEffect(() => { if (cases) share.setJob(sends); }, [sends, cases === null, share.setJob]);
+  useEffect(() => { if (share.state !== 'on') return; void activateKeepAwakeAsync('share'); return () => { void deactivateKeepAwake('share'); }; }, [share.state]);
+  const back = useCallback(() => { if (tab === 'job') return false; setTab('job'); return true; }, [tab]);
   useEffect(() => { const b = BackHandler.addEventListener('hardwareBackPress', back); return () => b.remove(); }, [back]);
-  const report = () => Alert.alert('Is the ambulance moving?', 'Report only when stopped, or ask the paramedic to do it.', [{ text: 'It is moving', style: 'cancel' }, { text: 'Stopped, or I am the paramedic', onPress: () => setExtra('report') }]);
-
-  const driving = !!job && (job.status === 'accepted' || job.status === 'on_way');
-  let body;
-  if (extra === 'prefs') body = <View style={{ flex: 1, backgroundColor: t.bg }}><View style={{ flex: 1 }}><PrefsScreen prefs={prefs} onChange={change} onSignOut={() => { if (jobRef.current && jobRef.current.status !== 'requested') return Alert.alert('Finish the trip first', 'You can sign out after you end this trip.'); onSignOut(); }} /></View><Button kind="plain" label="Close" style={{ margin: 16, marginBottom: inset.bottom + 16 }} onPress={() => setExtra('none')} /></View>;
-  else if (extra === 'report') body = <ReportScreen at={live?.position ?? job?.ambulance.position ?? [77.058, 28.45]} onCancel={() => setExtra('none')} onDone={m => { setToast(m); setExtra('none'); }} />;
-  else if (!job) body = <WaitingScreen last={last} error={error} onPrefs={() => setExtra('prefs')} />;
-  else if (job.status === 'requested') body = <RequestScreen job={job} busy={busy} error={error} onAccept={g => void move('accept', g)} />;
-  else if (job.status === 'at_pickup') body = <PickupScreen job={job} busy={busy} error={error} onLeave={() => void move('left_pickup')} />;
-  else if (job.status === 'arrived') body = <HandoverScreen job={job} busy={busy} error={error} onFinish={() => void move('done')} />;
-  else if (live) body = <NavScreen s={live} job={job} muted={!prefs.voice} busy={busy} onMute={() => { change({ voice: !prefs.voice }); void Speech.stop(); }} onReport={report} onArrived={() => void move(job.status === 'accepted' ? 'at_pickup' : 'arrived')} onTake={() => void run.current?.session.takeOffer().catch(e => setToast(errorText(e)))} onKeep={() => run.current?.session.dismissAlert()} />;
-  else body = <View style={{ flex: 1, backgroundColor: t.page, justifyContent: 'center', padding: 24, gap: 14 }}><T kind="title">{error ? 'Guidance has not started' : 'Starting guidance'}</T><T>{error || 'Finding the best route.'}</T>{!!error && <Button label="Try again" onPress={() => { setError(''); void startLeg(job); }} />}</View>;
-  return <View style={{ flex: 1 }}>{body}
-    {!!toast && <View accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 14, right: 14, bottom: (driving ? 230 : 110) + inset.bottom, backgroundColor: DEEP, borderRadius: 16, padding: 16 }}><T color="#fff">{toast}</T></View>}
+  const out = () => { const go = () => { void share.stop().finally(onSignOut); }; if (sends) Alert.alert('A job is running', 'If you sign out, nobody sees where you are.', [{ text: 'Stay', style: 'cancel' }, { text: 'Sign out', onPress: go }]); else go(); };
+  const at: LngLat | null = share.fix && share.state === 'on' ? [share.fix.lon, share.fix.lat] : null;
+  return <View style={{ flex: 1, backgroundColor: t.page }}>
+    <Banner top={inset.top} text={error ? `${error} Showing the last update.` : cases && !live ? 'Connecting again. News may be late.' : ''} />
+    <View style={{ flex: 1 }}>{tab === 'prefs' ? <PrefsScreen prefs={prefs} onChange={change} onSignOut={out} /> : tab === 'report' ? <ReportScreen at={at} onDone={m => { say(m); setTab('job'); }} onCancel={() => setTab('job')} /> : c ? <Job key={c.id} c={c} at={at} onChange={replace} say={say} /> : <ScrollView contentContainerStyle={{ padding: 16, paddingTop: inset.top + 16, gap: 14 }}><T kind="title">{cases ? 'No job right now' : 'My job'}</T><Card><T>{cases ? 'A new job appears here by itself.' : error || 'Loading'}</T></Card><ShareCard /></ScrollView>}</View>
+    <Dock<Tab> bottom={inset.bottom} value={tab} onChange={setTab} items={[['job', 'My job', 'ambulance'], ['report', 'Report', 'plus'], ['prefs', 'Settings', 'prefs']]} />{toast}
   </View>;
+}
+function Job({ c, at, onChange, say }: { c: Case; at: LngLat | null; onChange(c: Case): void; say(t: string): void }) {
+  const inset = useSafeAreaInsets(), t = useTheme(), { busy, error, run } = useRun(), { inside } = useShare(), [line, setLine] = useState<LngLat[]>([]), [asking, setAsking] = useState(false), step = c.driver_step, next = c.next_step;
+  const pickup = !step || ['accepted', 'started', 'reached_patient'].includes(step), target = pickup ? c.sending_hospital! : c.receiving_hospital!, goal: LngLat = [target.lon, target.lat], driving = !!step && MOVING.includes(step);
+  useEffect(() => { let over = false; const ask = () => server.caseRoute(c.id).then(r => { if (!over) setLine(toLine(r.coords)); }).catch(() => { if (!over) setLine([]); }); void ask(); const h = setInterval(() => void ask(), 10000); return () => { over = true; clearInterval(h); }; }, [c.id, step, target.id]);
+  const act = (f: () => Promise<Case>, done: string) => void run(async () => { onChange(await f()); say(done); setAsking(false); });
+  const seen: LngLat | null = at ?? (c.position ? [c.position.lon, c.position.lat] : null), route = useMemo<Route>(() => ({ id: 'way', via: '', geometry: line.length > 1 ? line : [seen ?? [c.sending_hospital!.lon, c.sending_hospital!.lat], goal], steps: [], distanceKm: 0, etaMinutes: 0, restrictions: [] }), [line, goal[0], goal[1], seen?.[0], seen?.[1]]);
+  return <View style={{ flex: 1 }}><RaahiMap mode="route" route={route} hideRoute={line.length < 2} position={seen ?? undefined} vehicle destination={goal} top={inset.top} bottom={420} />
+    <Sheet style={{ marginTop: 'auto', maxHeight: '64%', paddingBottom: 4 }}><ScrollView contentContainerStyle={{ gap: 14, paddingBottom: 10 }}>
+      <Row style={{ justifyContent: 'space-between' }}><View style={{ flex: 1 }}><T kind="big">{c.eta ? `${Math.max(1, Math.round(c.eta.minutes))} min` : 'Time not known'}</T><T kind="small">{pickup ? 'Pick up at' : 'Drive to'} {target.name}</T></View>{c.priority && <Tag text={PRIORITY[c.priority]} tone={c.priority === 'critical' ? 'critical' : c.priority === 'urgent' ? 'warn' : 'good'} />}</Row>
+      {inside === c.receiving_hospital?.id && next === 'reached_hospital' && <T kind="bold">Your phone is inside the grounds of the hospital. Tap the button when you have arrived.</T>}
+      <ErrorText>{error}</ErrorText>
+      {next ? <Button label={busy ? 'Please wait' : STEP[next].todo} disabled={busy} onPress={() => act(() => server.step(c.id, next), STEP[next].done)} /> : c.status === 'waiting_for_confirmation' && <T kind="bold">Handed over. The hospital must confirm it.</T>}
+      <View><Fact label="Now" value={stage(c)[0]} /><Fact label="Patient code" value={c.patient_code ?? ''} /><Fact label="Needs" value={(c.needs ?? []).map(n => (n === 'other' ? c.other_need || 'Other' : NEED[n])).join(', ') || 'Nothing special'} /><Fact label="Hospital entrance" value={c.readiness?.entry_gate ?? 'Not told'} /><Fact label="Your place" value={c.position ? `${c.position.stale ? 'Old, ' : ''}${ago(c.position.age_s)}` : driving ? 'Not shared' : 'Not needed yet'} last /></View>
+      <ShareCard /><Kit c={c} busy={busy} onSave={i => act(() => server.equipmentCheck(c.id, i), 'Checked')} />
+      {asking ? <Card style={{ gap: 8 }}><T kind="bold">What do you need?</T>{Object.entries(HELP).map(([k, l]) => <Button key={k} kind="plain" label={l} disabled={busy} onPress={() => act(() => server.askHelp(c.id, k as Raw.HelpIn['kind']), 'The ambulance service was asked for help')} />)}<Button kind="link" label="Back" onPress={() => setAsking(false)} /></Card>
+        : c.status === 'open' && <Button kind="outline" label={c.help ? (c.help.seen_at ? 'Help is coming. Ask again' : 'Help was asked') : 'I need help'} onPress={() => setAsking(true)} />}
+      <T kind="small" color={t.soft}>{line.length > 1 ? 'The line is a preview with assumed speeds. It is not navigation and is not checked for ambulances.' : 'No line is shown: it needs your place.'} Road signs and your judgement come first.</T>
+    </ScrollView></Sheet></View>;
+}
+function Kit({ c, busy, onSave }: { c: Case; busy: boolean; onSave(i: Raw.EquipmentIn['items']): void }) {
+  const need = c.equipment_needed ?? [], [on, setOn] = useState<Record<string, boolean>>(() => c.equipment_check?.items ?? {});
+  if (!need.length) return null;
+  return <Card><T kind="bold">Equipment on board</T><T kind="small">{c.equipment_check ? (c.equipment_check.missing.length ? 'Something is missing' : 'Checked') : 'Please check'}</T>{need.map(n => <Tick key={n.id} on={!!on[n.id]} label={KIT[n.id] ?? n.label.en} onPress={() => setOn({ ...on, [n.id]: !on[n.id] })} />)}<Button kind="plain" label="Save the check" disabled={busy} onPress={() => onSave(Object.fromEntries(need.map(n => [n.id, !!on[n.id]])))} /></Card>;
 }

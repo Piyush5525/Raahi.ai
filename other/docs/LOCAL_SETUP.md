@@ -9,10 +9,13 @@ powershell -ExecutionPolicy Bypass -File backend\scripts\dev.ps1 services
 powershell -ExecutionPolicy Bypass -File backend\scripts\dev.ps1 backend
 ```
 
-Then open http://127.0.0.1:8000/ . All six roles sign in there. Hospital access checks are at http://127.0.0.1:8000/gurugram/ ,
-the older screens at http://127.0.0.1:8000/classic/ . Ctrl+C stops the server.
+Then open http://127.0.0.1:8000/ . All six roles sign in there. The older screens are still at http://127.0.0.1:8000/classic/ and
+http://127.0.0.1:8000/gurugram/ . Ctrl+C stops the server.
 
-Sign in as `operator` to check access points, or `sender` to look only. The passwords are in `backend\.env`, in the lines that start with `RAAHI_DEMO_PASSWORD_`.
+It starts empty, because nothing is made up. To see a transfer: sign in as `dispatcher` and register an ambulance for `driver` (page "Ambulances"); as `receiver` say what the hospital can take;
+as `driver` switch on "Share my place"; then send a patient as `sender`. Use a different browser window for each. Do not type real patient names.
+
+ The passwords are in `backend\.env`, in the lines that start with `RAAHI_DEMO_PASSWORD_`.
 
 ## First time on a new computer
 
@@ -31,13 +34,32 @@ Sign in as `operator` to check access points, or `sender` to look only. The pass
 | `services` | database, cache, router, tables, hospital data |
 | `map` | road map, once |
 | `build` | the screens |
-| `backend` | the server. Another port: `backend -Port 8010` |
+| `backend` | the server. Another port: `backend -Port 8010` (the Google map then does not work) |
+| `demo` | the same with made-up patients and ambulances, in a database of its own |
 | `frontend` | the screens while you change them, http://localhost:5173/ . Needs `RAAHI_FRONTEND_ORIGINS=http://localhost:5173` in `backend\.env` |
 | `health` | what is running |
 | `verify` | a few live requests to TomTom, Google and Cesium |
+| `peak` | what Google, Mapbox and Mappls answer now for all hospitals and main roads; about 55 requests, 3 minutes. Stores nothing |
 | `report` | hospital data reports in `backend\results\v1` |
 | `test` | all tests |
 | `stop` | stops the Docker services; the data stays |
+
+## Keys
+
+| Key | File |
+|---|---|
+| `Google_Routes_API`, `VITE_GOOGLE_MAPS_API_KEY`, `Mappls_MapmyIndia`, `cesium_ion`, `MAPBOX_API` | `.env` in the main folder |
+| `RAAHI_MAPBOX_TOKEN` (public, `pk.`) | `frontend\apps\.env` |
+| passwords, database | `backend\.env` |
+
+Never put these files in Git. Without a key the page works with the maps that are left.
+
+## Back up the database
+
+```powershell
+docker exec raahi-v1-db-1 sh -c 'pg_dump -Fc -U "$POSTGRES_USER" -f /tmp/raahi.dump "$POSTGRES_DB"'
+docker cp raahi-v1-db-1:/tmp/raahi.dump data\backups\raahi.dump
+```
 
 ## If something fails
 
@@ -51,3 +73,5 @@ Sign in as `operator` to check access points, or `sender` to look only. The pass
 | Docker says no space | drive C: is nearly full. Free some space there |
 
 Never run `docker compose down -v`: it deletes the database.
+
+Windows app: `DESKTOP_APP_STATUS.md`. Phone: `GPS_TRACKING_STATUS.md` and `MOBILE_APP_STATUS.md`.

@@ -121,7 +121,7 @@ def test_only_for_the_one_who_started_it_and_not_for_long(slow):
 def test_nothing_is_stored_or_printed(slow, capfd):
     one = slow.post("sender", PATH, {"text": f"{MARK} chest pain", "typed": ["reason"]})["id"]
     done(slow, one)
-    assert MARK.encode() not in slow.db.read_bytes() and MARK not in "".join(capfd.readouterr())
+    assert MARK not in "".join(slow.tables().values()) and (slow.where or MARK.encode() not in slow.db.read_bytes()) and MARK not in "".join(capfd.readouterr())
     assert slow.flow.store._run("SELECT COUNT(*) AS n FROM wf_events")[0]["n"] == 0 and slow.get("sender", "/cases")["cases"] == []
 
 

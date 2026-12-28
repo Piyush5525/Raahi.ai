@@ -35,8 +35,44 @@ export interface HospitalPlace {
   hospital_id: string; name: string; address: string; campus: { lat: number; lon: number; note: string | null }; contact_phone: string | null; emergency_phone: string | null; published_service: string | null;
   bed_availability: string; transfer_acceptance: string; ambulance_routing: string; reviewed_on: string | null; access: Record<string, Access | null>;
 }
-export interface Access { status: 'unverified' | 'verified' | 'rejected'; lat: number | null; lon: number | null; label: string | null; verified_on: string | null; verification_source: string | null; notes: string | null; version: number }
-export interface AccessIn { status: Access['status']; lat?: number; lon?: number; label?: string; source?: string; verified_on?: string; notes?: string; from_feature?: number; version: number }
+/** One way as Google or Mapbox gives it, judged by our server. `path` is [lat, lon]. */
+export interface PlanWay {
+  id: number; shortest: boolean; by: string[]; metres: number; seconds: number; calm_seconds: number | null; delay_s: number | null; path: LatLon[]; warnings: string[];
+  traffic: { from: number; to: number; level: TrafficWord }[]; unknown_share: number | null; jam_share: number | null; limits_known_share?: number | null;
+  incidents: { id: string; source: string; category: string; severity: string | null; closed: boolean; description: string; geometry: LatLon[]; created_at: string | null; verified_by_us: false }[];
+  blocked_by: string[]; blocked_sure: boolean; doubtful: string[];
+}
+export type TrafficWord = 'low' | 'moderate' | 'heavy' | 'severe' | 'closed' | 'unknown';
+export interface PlanAdvice { kind: 'unavailable' | 'changed' | 'blocked' | 'no_route' | 'faster' | 'keep' | 'verify' | 'warn' | 'no_traffic'; text: string; route?: number }
+export interface Plan {
+  provider: 'google' | 'mapbox'; provider_name: string; state: string; why: string; origin: string; destination: string; mark: string; calculated_at: string; operational: false; label: string;
+  routes: PlanWay[]; current: number | null; advice: PlanAdvice[]; obstructions: Obstruction[]; time_kind: string; calm_kind: string;
+}
+export interface Obstruction { kind: 'closed' | 'partial' | 'warning'; road: string; line: LatLon[]; why: string; sure: boolean }
+export interface StatusReport { id: string; type: string; status: string; road_state: string; lat: number; lon: number; road: string; direction: string; age_s: number; decided_by: 'operator' | 'authority' | null }
+/** `mark` changes when a road is closed, limited or opened again: then a shown way should be asked for once more. */
+export interface RoadStatusNow { mark: string; obstructions: Obstruction[]; reports: StatusReport[]; as_of: string }
+export interface MapplsTimes {
+  calm: { metres: number; seconds: number } | null; calm_state: string; calm_why: string; traffic: { metres: number; seconds: number } | null; traffic_state: string; traffic_why: string;
+  comparable: boolean; delay_s: number | null; asked_at: string; note: string | null;
+}
+export interface MapConfig { centre: { lat: number; lon: number }; cesium_token: string | null; google_maps_key: string | null; google_map_id: string | null; mode: 'live' | 'demo' }
+export interface Figure { id: string; label: string; value: number | null; kind: 'live' | 'historical' | 'static'; source: string; why: string | null; as_of: string }
+export interface Overview { figures: Figure[]; recent: { at: string; by: string; action: string; case: string | null }[]; hidden: string }
+export interface Provider {
+  id: string; name: string; use: string; traffic: string; limits: string; attribution: string; configured: boolean; state: string; last: { state: string; why: string; at: string } | null; used_today: number | null; per_day: number | null; can_check: boolean;
+}
+export interface IncidentSource { id: string; name: string; state: string; kind: 'own' | 'third_party' | 'official'; why: string }
+export interface Tracking { state: 'live' | 'stale' | 'off' | 'never'; age_s: number | null; accuracy_m: number | null; connected: boolean }
+export interface DriverRow { driver: string; ambulance: string | null; lat: number | null; lon: number | null; tracking: Tracking }
+export interface AmbulanceIn { plate: string; type: 'basic' | 'advanced'; equipment: string[]; driver: string; call_name?: string }
+export interface DutyFix { lat: number; lon: number; age_s: number; accuracy_m: number | null; speed_kmh: number | null; heading: number | null }
+export interface Duty { sharing: boolean; since: string | null; last: (DutyFix & { at: string }) | null; tracking: Tracking; stale_after_s: number }
+export interface Capacity { hospital: string; told: { can: Partial<Record<string, number>>; at: string; by: string } | null; state: 'never told' | 'too old' | 'current'; valid_hours: number; needs: { id: string; label: { en: string; hi: string } }[] }
+export interface Boundary { hospital_id: string; status: 'verified' | 'rejected' | 'unverified'; from_feature: number; verification_source: string | null; verified_on: string | null; notes: string | null; version: number }
+export interface BoundaryIn { status: 'verified' | 'rejected'; from_feature: number; source: string; verified_on: string; notes?: string; version: number }
+export interface Access { status: 'unverified' | 'verified' | 'rejected'; lat: number | null; lon: number | null; label: string | null; verified_on: string | null; verification_source: string | null; notes: string | null; restrictions?: string | null; emergency_access?: boolean | null; verified_by?: string | null; version: number }
+export interface AccessIn { status: Access['status']; restrictions?: string; emergency_access?: boolean; lat?: number; lon?: number; label?: string; source?: string; verified_on?: string; notes?: string; from_feature?: number; version: number }
 export interface Geo { type: 'FeatureCollection'; features: { type: 'Feature'; properties: Record<string, unknown>; geometry: { type: string; coordinates: unknown } }[] }
 
 export interface RouteWay { id: number; coords: LatLon[]; metres: number; eta_s: number; eta_low_s: number; eta_high_s: number; by: string[]; gates: number; warnings: string[] }
@@ -139,6 +175,27 @@ export class Backend {
   compare(origin: string, destination: string) { return this.get<Comparison>(`/v1/routes/compare?origin=${enc(origin)}&destination=${enc(destination)}`); }
   simulate(r: SimRequest) { return this.post<SimPlan>('/v1/simulation/plan', r); }
   simRoad(lat: number, lon: number) { return this.get<{ segments: SimSegment[] }>(`/v1/simulation/road?lat=${lat}&lon=${lon}`).then(r => r.segments); }
+
+  mapConfig() { return this.get<MapConfig>('/v1/map/config'); }
+  /** Ways with traffic, for the map of the same provider only. `current`: the way on the screen, kept unless there is a reason. */
+  plan(provider: 'google' | 'mapbox', origin: string, destination: string, current: LatLon[] = []) { return this.post<Plan>('/v1/routes/plan', { provider, origin, destination, current }); }
+  roadStatus() { return this.get<RoadStatusNow>('/v1/roads/status'); }
+  mappls(origin: string, destination: string) { return this.get<MapplsTimes>(`/v1/routes/mappls?origin=${enc(origin)}&destination=${enc(destination)}`); }
+  boundaries() { return this.get<{ boundaries: Boundary[] }>('/v1/hospitals/boundaries').then(r => r.boundaries); }
+  checkBoundary(id: string, b: BoundaryIn) { return this.post<{ boundary: Boundary }>(`/v1/hospitals/${enc(id)}/boundary`, b); }
+  providers() { return this.get<{ providers: Provider[]; incident_sources: IncidentSource[] }>('/v1/providers'); }
+  checkProvider(id: string) { return this.post<Provider>(`/v1/providers/${enc(id)}/check`); }
+
+  /* live operation */
+  overview() { return this.get<Overview>('/v1/overview'); }
+  drivers() { return this.get<{ drivers: DriverRow[] }>('/v1/drivers').then(r => r.drivers); }
+  addAmbulance(a: AmbulanceIn) { return this.post<Raw.FleetAmbulance>('/v1/ambulances', a); }
+  changeAmbulance(a: AmbulanceIn) { return this.post<Raw.FleetAmbulance>(`/v1/ambulances/${enc(a.plate)}`, a); }
+  retireAmbulance(plate: string, reason: string) { return this.post<{ id: string }>(`/v1/ambulances/${enc(plate)}/retire`, { reason }); }
+  duty() { return this.get<Duty>('/v1/driver/location'); }
+  shareLocation(sharing: boolean, fix?: DutyFix) { return this.post<Duty>('/v1/driver/location', { sharing, ...fix }); }
+  capacity() { return this.get<Capacity>('/v1/hospital/capacity'); }
+  tellCapacity(can: Record<string, number>) { return this.post<Capacity>('/v1/hospital/capacity', { can }); }
 
   /**
    * One open line to the server. It opens again by itself, waiting a little longer each time (at most 15 s), and counts

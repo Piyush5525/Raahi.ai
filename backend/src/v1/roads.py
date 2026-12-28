@@ -57,6 +57,23 @@ def fetch():
     print("roads.osm", (DATA / "roads.osm").stat().st_size // 1_000_000, "MB; places", len(json.loads((DATA / "places.json").read_bytes())["elements"]))
 
 
+def read_ways():
+    """[(OpenStreetMap way number, its tags, [(lon, lat)])] of the downloaded file."""
+    import xml.etree.ElementTree as etree
+
+    points, ways = {}, []
+    for _, item in etree.iterparse(DATA / "roads.osm"):
+        if item.tag == "node":
+            points[item.get("id")] = float(item.get("lon")), float(item.get("lat"))
+        elif item.tag == "way":
+            line = [points[n.get("ref")] for n in item.findall("nd") if n.get("ref") in points]
+            if len(line) > 1:
+                ways.append((int(item.get("id")), {t.get("k"): t.get("v") for t in item.findall("tag")}, line))
+        if item.tag in ("node", "way", "relation"):
+            item.clear()
+    return ways
+
+
 def draw(graph):
     """The roads a screen draws: main roads everywhere, every road near the hospitals. One line per road, both directions."""
     import csv

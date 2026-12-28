@@ -1,20 +1,24 @@
 """The /v1 addresses, added to the existing server: same sign-in, same roles. Without the V1 database they answer 503 and the rest works."""
+import time
 from contextlib import contextmanager
 from datetime import date
 from functools import cached_property
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import Depends, Query
+from fastapi import Depends, Path, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
+from shapely.geometry import shape
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError, TimeoutError
 
 from api_service import Refused
-from v1 import db, hospitals, preview
+from v1 import db, hospitals, preview, sources
 from v1.providers import EMPTY_NOTE, Answer
 from v1.providers.cesium import Maps
 from v1.providers.google import GoogleRoutes
+from v1.providers.mapbox import MapboxRoutes
+from v1.providers.mappls import Mappls
 from v1.providers.osrm import Osrm
 from v1.providers.tomtom import Feed, TomTomFlow, TomTomIncidents
 from v1.providers.web import Limit, Web
@@ -30,8 +34,16 @@ secret = lambda s: s.get_secret_value() if s else None
 class Hub:
     """Everything V1 is made of, each part made when it is first needed."""
 
-    def __init__(self, config=None):
-        self.config = config or settings()
+    def __init__(self, config=None, mode="demo"):
+        self.config, self.mode = config or settings(), mode
+        self.known_edges, self.edges_at = {}, float("-inf")
+
+    def _web(self, name, key):
+        return Web(name, secret(key), Limit(name, **CFG["limits"][name], cache=self.cache), told=self.health.told)
+
+    @cached_property
+    def health(self):
+        return sources.Health(self.database)
 
     @cached_property
     def cache(self):
@@ -56,7 +68,27 @@ class Hub:
 
     @cached_property
     def google(self):  # for a screen of its own, never on our maps
-        return GoogleRoutes(Web("google", secret(self.config.google_key), Limit("google", 10, 100, self.cache)))
+        return GoogleRoutes(self.google_web)
+
+    @cached_property
+    def google_web(self):
+        return self._web("google", self.config.google_key)
+
+    @cached_property
+    def mapbox_web(self):
+        return self._web("mapbox", self.config.mapbox_token)
+
+    @cached_property
+    def mapbox(self):
+        return MapboxRoutes(self.mapbox_web)
+
+    @cached_property
+    def mappls_web(self):
+        return self._web("mappls", self.config.mappls_key)
+
+    @cached_property
+    def mappls(self):
+        return Mappls(self.mappls_web)
 
     @cached_property
     def router(self):
@@ -64,7 +96,10 @@ class Hub:
 
     @cached_property
     def maps(self):
-        return Maps(CFG, secret(self.config.cesium_token))
+        browser, routes = secret(self.config.google_browser_key), secret(self.config.google_key)
+        if browser and browser == routes:  # the key of a paid service must never reach a screen
+            browser = None
+        return Maps(CFG, secret(self.config.cesium_token), browser, self.config.google_map_id, self.mode)
 
     @cached_property
     def tracker(self):
@@ -79,6 +114,17 @@ class Hub:
             raise Refused(503, str(error)) from None
         except (OperationalError, TimeoutError):
             raise Refused(503, "the V1 database is not running: run backend/scripts/dev.ps1 services") from None
+
+    def edges(self):
+        """{hospital: outline} of the boundaries that an operator verified, as shapes of longitude and latitude. Empty if nobody has, or without the database."""
+        if time.monotonic() - self.edges_at > 60:
+            self.edges_at = time.monotonic()
+            try:
+                with self.database() as s:
+                    self.known_edges = {b["hospital_id"]: shape(b["geometry"]) for b in hospitals.boundaries(s) if b["status"] == "verified"}
+            except Refused:
+                pass
+        return self.known_edges
 
     def status(self):
         """What is there, without asking any paid service. "configured" is not "working": see dev.ps1 verify for that."""
@@ -107,6 +153,18 @@ class Access(BaseModel):
     verified_on: date | None = None
     notes: str | None = None
     from_feature: int | None = Field(None, ge=1, le=2**31 - 1)
+    restrictions: str | None = None
+    emergency_access: bool | None = None
+    version: int = Field(0, ge=0, le=2**31 - 1)
+
+
+class Boundary(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_max_length=300)
+    status: Literal["verified", "rejected"]
+    from_feature: int = Field(ge=1, le=2**31 - 1)
+    source: str = Field(min_length=3)
+    verified_on: date
+    notes: str | None = None
     version: int = Field(0, ge=0, le=2**31 - 1)
 
 
@@ -144,6 +202,33 @@ def add(app, user, hub):
         with hub.database() as s:
             row, warnings = hospitals.check_access(s, hub.router, who, hospital_id, kind, **body.model_dump())
         return {"access": row, "warnings": warnings, "ambulance_routing": "disabled"}
+
+    @app.get("/v1/hospitals/boundaries")
+    def boundaries(who=Depends(user)):
+        with hub.database() as s:
+            return {"boundaries": hospitals.boundaries(s)}
+
+    @app.post("/v1/hospitals/{hospital_id}/boundary")
+    def check_boundary(hospital_id: Annotated[str, Path(pattern=r"^H\d{3}$")], body: Boundary, who=Depends(user)):
+        with hub.database() as s:
+            found = hospitals.check_boundary(s, who, hospital_id, **body.model_dump())
+        hub.edges_at = float("-inf")
+        return {"boundary": found, "ambulance_routing": "disabled"}
+
+    @app.get("/v1/providers")
+    def providers(who=Depends(user)):
+        return {"providers": sources.listing(hub), "incident_sources": sources.incident_sources(hub)}
+
+    @app.post("/v1/providers/{name}/check")
+    def check_provider(name: str, who=Depends(user)):
+        if who[1] not in ("operator", "authority"):
+            raise Refused(403, "only an operator or authority may ask a provider for a check")
+        if name not in sources.CHECKS:
+            raise Refused(404, "this provider cannot be checked from the server")
+        if not hub.health.may_check(name):
+            raise Refused(429, "checked a moment ago; each check is a counted request, so wait 5 minutes")
+        sources.CHECKS[name](hub)
+        return next(p for p in sources.listing(hub) if p["id"] == name)
 
     @app.get("/v1/routes/preview")
     def route_preview(origin: str = Id(), destination: str = Id(), who=Depends(user)):

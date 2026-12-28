@@ -13,16 +13,18 @@
     "@fontsource-variable/figtree": "^5.3.1",
     "@fontsource-variable/jost": "^5.3.1",
     "@raahi/shared": "*",
+    "cesium": "1.148.1",
     "mapbox-gl": "^3.37.1",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@types/geojson": "^7946.0.16",
+    "@types/google.maps": "^3.67.1",
     "@types/react": "~19.3.0",
     "@types/react-dom": "~19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "typescript": "~6.0.3",
-    "vite": "^8.4.5",
-    "@types/geojson": "^7946.0.16"
+    "vite": "^8.4.5"
   }
 }

@@ -5,14 +5,38 @@ export interface CityTrip { id: string; line: LngLat[]; at: LngLat | null; to: L
 /** Mapbox and the built-in models follow this, so the screens do not care which one is showing. */
 export interface CityEngine { setTrips?(trips: CityTrip[], onPick: (id: string) => void): void; setData(incidents: Incident[], selected: string): void; setNight(night: boolean): void; setView(v: '3d' | 'top'): void; focus(p: LngLat): void; move(m: Move): void; destroy(): void }
 
-export type Tone = 'main' | 'other' | 'closed' | 'slow' | 'mark';
+export type Tone = 'main' | 'other' | 'closed' | 'slow' | 'mark' | 'seg';
 export interface Spot { id: string; name: string; at: LngLat; tone: 'plain' | 'on' | 'from' | 'to' }
-export interface Line { id: string; line: LngLat[]; tone: Tone }
+/** `seg`: a stretch of the chosen way in the colour of its traffic (`color`), drawn on top of it. */
+export interface Line { id: string; line: LngLat[]; tone: Tone; color?: string }
+/** What a map needs to know of a road report. */
+export type Mark = Pick<Incident, 'id' | 'path' | 'status' | 'road' | 'needsReview'>;
 export interface TrafficState { state: 'loading' | 'shown' | 'nothing' | 'failed'; at: number }
 export type TrafficLevel = 'low' | 'moderate' | 'heavy' | 'severe' | 'closed' | 'none';
+export type MapKind = 'mapbox' | 'google' | 'osm' | 'cesium';
+export const MAP_NAME: Record<MapKind, string> = { google: 'Google Maps', mapbox: 'Mapbox', osm: 'OpenStreetMap', cesium: 'Cesium 3D' };
+/** Which maps have live traffic of their own. The other two show none, and never that of another provider. */
+export const HAS_TRAFFIC: Record<MapKind, boolean> = { google: true, mapbox: true, osm: false, cesium: false };
+export type Layer = 'traffic' | 'hospitals' | 'ambulances' | 'incidents' | 'routes';
+export type Layers = Record<Layer, boolean>;
+export interface Camera { center: LngLat; zoom: number }
+/** The scene without what the person has switched off. */
+export function shown(s: Scene, l: Layers): Scene {
+  return { ...s, traffic: l.traffic, hospitals: l.hospitals ? s.hospitals : s.hospitals.filter(h => h.tone === 'from' || h.tone === 'to'), features: l.hospitals ? s.features : null, incidents: l.incidents ? s.incidents : [],
+    lines: l.routes ? s.lines : s.lines.filter(x => x.tone === 'closed' && l.incidents), trips: l.ambulances ? (l.routes ? s.trips : s.trips.map(t => ({ ...t, line: [] }))) : [], car: l.ambulances ? s.car : null };
+}
+/** How many pixels of the map are covered at each side, measured on the screen: cards, the sheet of a phone, the head and the dock. */
+export function covered(): { left: number; right: number; top: number; bottom: number } {
+  const box = (q: string) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? r : null; }, out = { left: 24, right: 24, top: (box('.head')?.bottom ?? 0) + 24, bottom: 40 };
+  if (innerWidth >= 900) { const l = box('.col.left > .card'), r = box('.col.right > .card'); if (l) out.left = l.right + 40; if (r) out.right = innerWidth - r.left + 90; out.bottom = 110; }
+  else { const s = box('.cols') ?? box('.dock'), m = box('.stagebox'); if (s && m && s.left < m.right - 4 && s.right > m.left + 4) out.bottom = Math.max(0, m.bottom - s.top) + 24; out.right = 64; }
+  // a sheet that is pulled up leaves almost nothing: the map keeps at least a third for its subject
+  const m = box('.stagebox'), h = m?.height ?? innerHeight, w = m?.width ?? innerWidth; if (out.top + out.bottom > h * 0.72) out.bottom = Math.max(40, h * 0.72 - out.top); if (out.left + out.right > w * 0.8) { out.left = 24; out.right = 64; }
+  return out;
+}
 /** Everything one page wants to see on the map. */
 export interface Scene {
-  hospitals: Spot[]; features: Geo | null; incidents: Incident[]; selected: string; trips: CityTrip[]; lines: Line[];
+  hospitals: Spot[]; features: Geo | null; incidents: Mark[]; selected: string; trips: CityTrip[]; lines: Line[];
   /** The vehicle of the simulation or of the driver. `lost`: only its last known place is known. */
   car: { at: LngLat; lost: boolean } | null;
   /** Keep the camera on the vehicle. */
@@ -22,14 +46,15 @@ export interface Scene {
 const nothing = () => {};
 export const EMPTY: Scene = { hospitals: [], features: null, incidents: [], selected: '', trips: [], lines: [], car: null, follow: false, traffic: false, pin: null, onPick: nothing, onPlace: nothing, onTraffic: nothing };
 export interface MapEngine {
-  setScene(s: Scene): void; setNight(night: boolean): void; setView(v: '3d' | 'top'): void; focus(p: LngLat, zoom?: number): void; fit(points: LngLat[]): void; move(m: Move): void; destroy(): void;
-  /** How much of the main roads in view the traffic provider knows something about. */
-  coverage?(roads: LngLat[][]): Coverage;
+  setScene(s: Scene): void; setNight(night: boolean): void; setView(v: '3d' | 'top'): void; focus(p: LngLat, zoom?: number): void; fit(points: LngLat[]): void; move(m: Move): void; destroy(): void; camera(): Camera; look(c: Camera): void;
+  /** Which part of the main-road length in view has a traffic colour. Null when it cannot be measured, for example from too far away. */
+  coverage?(roads: LngLat[][]): Coverage | null;
 }
-export interface Coverage { checked: number; known: number; levels: Record<TrafficLevel, number> }
+/** Kilometres of main road in view, and how many of them have a colour. It says nothing about whether the colours are right. */
+export interface Coverage { km: number; knownKm: number }
 
 export const STATUS_COLOR: Record<RoadStatus, string> = { open: '#1c9a69', partial: '#ee9b1d', closed: '#d93636', uncertain: '#3d7cc4' };
-export const LINE_COLOR: Record<Tone, string> = { main: '#4f55e0', other: '#8e95bd', closed: '#a01c2c', slow: '#ef7d1a', mark: '#3d7cc4' };
+export const LINE_COLOR: Record<Tone, string> = { main: '#4f55e0', other: '#8e95bd', closed: '#a01c2c', slow: '#ef7d1a', mark: '#3d7cc4', seg: '#4f55e0' };
 export const TRAFFIC_COLOR: Record<TrafficLevel, string> = { low: '#22a45d', moderate: '#f2c31b', heavy: '#f07f1c', severe: '#d62828', closed: '#1d2147', none: '#9aa0c4' };
 export const HOME: { center: LngLat; zoom: number } = { center: [77.0635, 28.4465], zoom: 12.4 };
 /** Where the chosen trip ends, unless a hospital mark already stands there. */

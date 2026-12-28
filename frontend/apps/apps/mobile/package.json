@@ -13,8 +13,6 @@
     "@raahi/shared": "*",
     "@expo-google-fonts/figtree": "^0.4.1",
     "@expo-google-fonts/jost": "^0.4.2",
-    "@react-native-community/slider": "5.2.1",
-    "@react-native-google-signin/google-signin": "^17.0.0",
     "@rnmapbox/maps": "^10.3.19",
     "dotenv": "^18.0.10",
     "expo": "~58.1.5",
@@ -32,8 +30,6 @@
     "react-native-safe-area-context": "~5.11.1",
     "react-native-svg": "15.16.0",
     "expo-system-ui": "~58.0.7",
-    "expo-document-picker": "~58.0.5",
-    "expo-image-picker": "~58.0.10",
     "expo-linear-gradient": "~58.0.4"
   },
   "devDependencies": {

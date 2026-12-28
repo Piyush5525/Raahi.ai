@@ -208,6 +208,7 @@ def typescript(schemas):
     names = " | ".join(json.dumps(n) for n in SENT)
     out += [f"export type EventType = {names};\n", "/** What /api/live sends. */",
             'export type LiveMessage =\n  | { type: "hello"; last_id: number }\n  | { type: "ping" }\n'
+            '  | { type: "presence"; drivers: Record<string, string> }\n'
             '  | { type: "position"; case_id?: string; alert_id?: string; position: PositionInfo | null; eta: Estimate | null }\n'
             '  | (Omit<LiveEvent, "type"> & { type: EventType });\n']
     return "\n".join(out)
@@ -338,7 +339,7 @@ def examples():
 def openapi(made):
     """What the server says about itself, without the old app, and with our words."""
     whole = json.loads(json.dumps(made.openapi()))
-    whole["info"] = {"title": "Raahi.ai transfer API", "version": "1.5.2", "description": "SIMULATED demo. See API.md."}
+    whole["info"] = {"title": "Raahi.ai transfer API", "version": "1.6.0", "description": "See API.md. A prototype, not for real emergencies."}
     whole["paths"] = {k: v for k, v in whole["paths"].items() if k.startswith("/api/")}
     used, new = set(), set(re.findall(r"#/components/schemas/(\w+)", json.dumps(whole["paths"]))) | {"PositionInfo", "Estimate", "LiveEvent"}
     while new - used:

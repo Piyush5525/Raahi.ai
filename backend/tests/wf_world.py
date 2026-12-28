@@ -3,10 +3,14 @@ import contextlib
 import functools
 import hashlib
 import json
+import os
+import secrets
+import sqlite3
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import psycopg
 import pytest
 import yaml
 from fastapi.testclient import TestClient
@@ -85,27 +89,48 @@ quick_scrypt = functools.lru_cache(None)(lambda password, salt: hashlib.sha256(s
 
 class World:
     """Sends calls as any user. `tick` moves the clock and lets the server do its every-second work."""
+    where = None  # an address of PostgreSQL, else the file `db`
 
     def __init__(self, folder, reader=None, sender=None, rules=None):
+        # RAAHI_TEST_POSTGRES=postgresql://... runs the same tests on PostgreSQL, each world in a schema of its own (scripts/test_postgres.py)
+        address = os.environ.get("RAAHI_TEST_POSTGRES")
+        self.where = address and f"{address}#t_{secrets.token_hex(6)}"
         self.db, self.clock, self.reader, self.sender, self.rules = Path(folder) / "wf.db", Clock(), reader or Off(), sender, {**RULES, **(rules or {})}
         self.tokens, self.seq = {}, 0
         self.start()
 
     def start(self):
-        store = Store(self.db)
+        store = Store(self.where or self.db)
         self.service = Service(Grid(), store, self.clock, reader=self.reader)
         for name, role in ACCOUNTS.items():
             self.service.create_user(name, f"secret-{name}", role)
-        self.flow = Workflow(self.service, WorkflowStore(self.db), self.rules, DEMO, self.sender)
+        self.flow = Workflow(self.service, WorkflowStore(self.where or self.db), self.rules, DEMO, self.sender)
         self.flow.notes = NoteReader(self.reader, self.rules["ai"], self.clock)
         self.app = create_app(self.service, lambda app, user: workflow_api.add(app, self.flow, user))
         self.client = TestClient(self.app, raise_server_exceptions=False)
 
     def restart(self, away=0):
         """The server stops, some seconds pass, and it starts again on the same database."""
-        self.flow.store.db.close()
+        self.close()
         self.clock.now += timedelta(seconds=away)
         self.start()
+
+    def close(self):
+        self.flow.store.db.close()
+        self.service.store.db.close()
+
+    def tables(self):
+        """Everything in the database, by table: {name: all its rows as text}."""
+        if self.where:
+            schema = self.where.partition("#")[2]
+            with psycopg.connect(self.where.partition("#")[0].replace("postgresql+psycopg:", "postgresql:")) as db:
+                names = [r[0] for r in db.execute("SELECT table_name FROM information_schema.tables WHERE table_schema=%s", (schema,))]
+                return {n: json.dumps(db.execute(f'SELECT * FROM {schema}."{n}"').fetchall(), default=str) for n in names}
+        db = sqlite3.connect(self.db)
+        names = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+        out = {n: json.dumps(db.execute(f"SELECT * FROM {n}").fetchall(), default=str) for n in names}
+        db.close()
+        return out
 
     def token(self, user):
         if user not in self.tokens:
@@ -216,7 +241,7 @@ def w(tmp_path, monkeypatch):
     monkeypatch.setattr(api_service, "scrypt", quick_scrypt)
     world = World(tmp_path)
     yield world
-    world.flow.store.db.close()
+    world.close()
 
 
 line = lambda x0, y0, x1, y1, step=60: [  # noqa: E731  points along a straight road

@@ -1,6 +1,54 @@
-# Browser test of the new screens
+# Browser and system tests
 
-28 December 2026, in Microsoft Edge with Playwright, against a separate test server with its own databases. For the owner and for whoever tests next. Pictures are in `other/docs/screenshots` on this computer only.
+28 December 2026. For the owner and for whoever tests next.
+
+**Result:** everything below passed on the last build. The pictures are in `other/docs/screenshots` on this computer only, because they show Google and Mapbox maps.
+
+Two rounds were made this day. The first part of this page is the newest round, in live operation. The second part is the earlier round, when transfers still had made-up ambulances.
+
+# Newest round: live operation
+
+Microsoft Edge with Playwright, against a separate server with a database made for the test and dropped after it. No test record entered your real database.
+
+| Real | Set by the test |
+|---|---|
+| server, rules, PostgreSQL, Redis, both WebSockets, roads, hospitals, Google, Mapbox, Cesium | the people who type; the position that the browser gives; patient codes |
+
+| Test | Steps passed |
+|---|---|
+| Whole transfer: ambulance registered, hospital says what it can take, request, answer, assignment, position, pickup, handover, finish | 19 of 19 |
+| Maps, a report that nobody checked, a closure, both providers' ways through it, reopening, two people at once, a driver's rights | 31 of 31 |
+| Faults: no permission for the place, provider limit reached, no Mapbox, wrong password, session over, no internet, connection comes back, wrong role, no sign-in, simulation refused | 17 of 17 |
+| An old way is marked old | 4 of 4 |
+| Windows app | 5 of 5 |
+| All pages in 8 sizes, by day and by night | 178 pictures, nothing cut off |
+
+Messages in the browser's console: the refusals (401, 403, 409) and broken connections that the test provokes, and once a warning by the browser about its own cache. No page error.
+
+The pictures were taken shortly before the last two small repairs (the count of open reports, and the server address in the Windows app). All other checks ran on the final build.
+
+**Real provider tests** (not in the automatic tests, because they cost requests): Google 20 of 20 directions, Mapbox 20 of 20 and 12 main roads, twice; Mappls one pair and one table, twice. See `TRAFFIC_ROUTING_VALIDATION.md`.
+
+## Automatic tests
+
+Outside services are played by stand-ins here; no request leaves the computer.
+
+| Tests | Result |
+|---|---|
+| Server, rules, ML | 1,760 of 1,760, in 54 files |
+| The transfer rules once more on PostgreSQL | 666 of 666. The first run found two faults, both mended (`PHASE_4_AUDIT.md`, 11 and 13); those files were run again and pass |
+| Shared part of the screens | 48 of 48 |
+| Type check: shared, web, phone | no error |
+| Older screens in a browser (`frontend/e2e`, one file at a time) | 58 of 58 |
+| Migration up, down and up again | passes; going down is refused while there are records |
+
+## Not tested
+
+A real phone, a real drive, the installer, the rush hours, many users at once in live operation, and a person with a screen reader.
+
+# Earlier round, with made-up ambulances
+
+In Microsoft Edge with Playwright, against a separate test server with its own databases. The simulation in this part is now only in the demo.
 
 **Result:** every step below passed in the last run. No page error and no failed request, apart from the wrong password and the wrong token that the test sends on purpose.
 

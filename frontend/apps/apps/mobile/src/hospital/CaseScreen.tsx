@@ -1,39 +1,34 @@
-import { AMBULANCE_LABEL, DOCUMENT_LABEL, errorText, type Transfer } from '@raahi/shared';
-import { useState } from 'react';
-import { Linking, Pressable, ScrollView, View } from 'react-native';
+import { AGE, NEED, PRIORITY, stage, toLine, TYPE, type LngLat, type Raw, type Role, type Route } from '@raahi/shared';
+import { useEffect, useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Card, Fact, Header, Row, T, Tile } from '../components/ui';
-import { care } from '../config';
-import { DEEP, FONT, RED, SOLID, useTheme } from '../theme';
-import { call, time, who } from './common';
+import { Tick, useRun } from '../components/parts';
+import { RaahiMap } from '../components/RaahiMap';
+import { Button, Card, ErrorText, Fact, Field, Header, Row, T } from '../components/ui';
+import { server } from '../config';
+import { ago, type Case } from '../useCases';
 
-const TABS = ['Patient', 'Documents', 'Driver'] as const;
-export function CaseScreen({ transfer: c, mine, onBack, onToast }: { transfer: Transfer; mine: boolean; onBack(): void; onToast(m: string): void }) {
-  const t = useTheme(), inset = useSafeAreaInsets(), [tab, setTab] = useState<(typeof TABS)[number]>('Patient'), p = c.patient, a = c.ambulance;
-  const o2 = Number(p.oxygen), pulse = Number(p.pulse), sys = Number(p.bloodPressure.split('/')[0]), adult = Number(p.age) >= 18;
-  /* Only plain adult ranges are flagged. Staff decide what the numbers mean. */
-  const readings: [string, string, boolean][] = [[p.oxygen && `${p.oxygen}%`, 'Oxygen', !!o2 && o2 < 94], [p.pulse, 'Pulse per minute', adult && !!pulse && (pulse > 100 || pulse < 50)], [p.bloodPressure, 'Blood pressure', adult && !!sys && (sys >= 140 || sys < 90)]];
-  const ask = async () => { try { await care.askForDocument(c.id); onToast(`${c.from.name} has been asked`); } catch (e) { onToast(errorText(e)); } };
-  return <ScrollView contentContainerStyle={{ paddingTop: inset.top + 18, paddingBottom: 14, gap: 12 }}>
-    <Header onBack={onBack} title={who(c)} sub={mine ? `To ${c.to?.name}, arrives ${time(c.times.arrives)}` : `From ${c.from.name}, arrives ${time(c.times.arrives)}`} />
-    <Card style={{ marginHorizontal: 14, borderRadius: 26, padding: 4, flexDirection: 'row' }}>{TABS.map(x => <Pressable key={x} accessibilityRole="tab" accessibilityState={{ selected: tab === x }} onPress={() => setTab(x)} style={{ flex: 1, minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === x ? SOLID : 'transparent' }}><T kind="bold" color={tab === x ? '#fff' : t.ink} style={{ fontSize: 16 }}>{x}</T></Pressable>)}</Card>
+type Ask = { label: string; go: string; optional?: boolean; start?: string; done(text: string): void } | null;
+const ANSWER = { waiting: 'No answer yet', accepted: 'Accepted', accepted_with_limits: 'Accepted with limits', declined: 'Declined' } as const;
+/** One transfer: where the ambulance really is, what the hospital answered, and what this person can do now. */
+export function CaseScreen({ c, role, onBack, onChange, say }: { c: Case; role: Role; onBack(): void; onChange(c: Case): void; say(t: string): void }) {
+  const inset = useSafeAreaInsets(), { busy, error, run } = useRun(), [ask, setAsk] = useState<Ask>(null), [text, setText] = useState(''), [line, setLine] = useState<LngLat[]>([]), r = c.referral, answer = c.hospital_answer.state;
+  const act = (f: () => Promise<Case>, done: string) => void run(async () => { onChange(await f()); say(done); setAsk(null); }), want = (a: NonNullable<Ask>) => { setText(a.start ?? ''); setAsk(a); }, reply = (a: Raw.AnswerIn, done: string) => act(() => server.answer(c.id, a), done);
+  const track = c.status === 'open' && !!c.ambulance && c.driver_step !== 'reached_hospital', can = c.status === 'open' && c.driver_step !== 'reached_hospital', late = c.status === 'waiting_for_confirmation' || (c.status === 'open' && c.driver_step === 'reached_hospital'), receives = role === 'receiving_hospital';
+  useEffect(() => { if (!track) return setLine([]); let over = false; const go = () => server.caseRoute(c.id).then(x => { if (!over) setLine(toLine(x.coords)); }).catch(() => { if (!over) setLine([]); }); void go(); const h = setInterval(() => void go(), 10000); return () => { over = true; clearInterval(h); }; }, [c.id, track, c.driver_step]);
+  const goal: LngLat | null = c.receiving_hospital ? [c.receiving_hospital.lon, c.receiving_hospital.lat] : null, from: LngLat | null = c.sending_hospital ? [c.sending_hospital.lon, c.sending_hospital.lat] : null, seen: LngLat | undefined = c.position ? [c.position.lon, c.position.lat] : undefined;
+  const route: Route = { id: 'way', via: '', geometry: line.length > 1 ? line : [from ?? [77.05, 28.45], goal ?? [77.05, 28.45]], steps: [], distanceKm: 0, etaMinutes: 0, restrictions: [] };
+  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: inset.top + 12, paddingBottom: 20, gap: 12 }}><Header onBack={onBack} title={c.patient_code ?? 'Transfer'} sub={stage(c)[0]} />
+    {track && goal && <View style={{ height: 240, marginHorizontal: 14, borderRadius: 20, overflow: 'hidden' }}><RaahiMap mode="route" route={route} hideRoute={line.length < 2} destination={goal} position={seen} vehicle top={0} bottom={0} /></View>}
     <View style={{ paddingHorizontal: 14, gap: 12 }}>
-      {tab === 'Patient' && <>
-        <View style={{ backgroundColor: p.urgency === 'critical' ? RED : DEEP, borderRadius: 18, padding: 16 }}><T color="#fff" style={{ fontFamily: FONT.head, fontSize: 22, lineHeight: 27 }}>{{ critical: 'Critical', urgent: 'Urgent', stable: 'Stable' }[p.urgency]}</T><T color="#fff">{p.problem}</T></View>
-        <Row>{readings.map(([v, l, odd]) => <Card key={l} style={{ flex: 1, padding: 12, borderRadius: 16, ...(odd ? { backgroundColor: t.status.closed[1] } : {}) }}><T style={{ fontFamily: FONT.head, fontSize: 23, lineHeight: 28 }}>{v || '--'}</T><T kind="small" color={odd ? t.status.closed[0] : undefined}>{l}</T></Card>)}</Row>
-        <T kind="small">Entered by {c.from.name}</T>
-        <Card style={{ paddingVertical: 4 }}><Fact label="Allergies" value={p.allergies} color={/^none/i.test(p.allergies) ? undefined : t.status.closed[0]} /><Fact label="Blood group" value={p.bloodGroup} /><Fact label="Conditions" value={p.conditions} /><Fact label="Treatment given" value={p.treatmentGiven} /><Fact label="Family contact" value={p.familyContact} /><Fact label="Hospital ID" value={p.hospitalId} last /></Card>
-      </>}
-      {tab === 'Documents' && <>
-        <Card style={{ paddingVertical: 4 }}>{c.documents.map((d, i) => <Row key={d.id} style={{ minHeight: 68, gap: 12, borderTopWidth: i ? 1 : 0, borderColor: t.line }}><Tile name="doc" /><View style={{ flex: 1 }}><T kind="bold">{DOCUMENT_LABEL[d.kind]}</T><T kind="small">{d.addedBy}, {time(d.addedAt)}</T></View><Button kind="plain" label="Open" size={15} style={{ minHeight: 48 }} a11y={`Open ${DOCUMENT_LABEL[d.kind]}`} onPress={() => (d.url ? void Linking.openURL(d.url) : onToast('This document has no file to open'))} /></Row>)}{!c.documents.length && <T style={{ paddingVertical: 12 }}>No documents yet.</T>}</Card>
-        {!mine && <Button kind="outline" label={`Ask ${c.from.name} for a document`} size={16} onPress={() => void ask()} />}
-        <T kind="small">Only staff on this case can open these.</T>
-      </>}
-      {tab === 'Driver' && (a ? <>
-        <Row style={{ gap: 14 }}><View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: SOLID, alignItems: 'center', justifyContent: 'center' }}><T color="#fff" style={{ fontFamily: FONT.head, fontSize: 25, lineHeight: 31 }}>{a.driver.split(' ').map(w => w[0]).join('')}</T></View><View><T kind="title" style={{ fontSize: 23, lineHeight: 28 }}>{a.driver}</T><T kind="soft">Driver</T></View></Row>
-        <Button icon="phone" label="Call driver" onPress={() => call(a.phone, a.driver)} />
-        <Card style={{ paddingVertical: 4 }}><Fact label="Vehicle" value={a.name} /><Fact label="Number plate" value={a.plate} /><Fact label="Type" value={AMBULANCE_LABEL[a.type]} /><Fact label="Paramedic" value={a.paramedic} /><Fact label="Reached pickup" value={time(c.times.reachedPickup)} /><Fact label="Left pickup" value={time(c.times.leftPickup)} /><Fact label={c.times.arrived ? 'Arrived' : 'Arrives'} value={`${time(c.times.arrived ?? c.times.arrives)}, ${c.to?.gate ?? ''}`} color={t.status.open[0]} /><Fact label="Leaves, about" value={time(c.times.leaves)} last /></Card>
-      </> : <T>No ambulance yet.</T>)}
-    </View>
-  </ScrollView>;
+      <Card><Fact label="Ambulance" value={c.ambulance ? `${c.ambulance.id}, ${TYPE[c.ambulance.type].toLowerCase()}` : 'Not chosen yet'} /><Fact label="Its place" value={c.position ? `${c.position.stale ? 'Old, ' : ''}${ago(c.position.age_s)}` : 'Tracking not available'} /><Fact label="Time" value={c.eta ? `About ${Math.round(c.eta.minutes)} min, assumed speeds` : 'Not known'} last /></Card>
+      <ErrorText>{error}</ErrorText>
+      {ask ? <Card style={{ gap: 10 }}><Field label={ask.label} autoCapitalize="sentences" maxLength={280} value={text} onChangeText={setText} /><T kind="small">Do not write names, phone numbers or ID numbers.</T><Row><Button kind="plain" label="Back" style={{ flex: 1 }} onPress={() => setAsk(null)} /><Button label={ask.go} style={{ flex: 1 }} disabled={busy || (!ask.optional && !text.trim())} onPress={() => ask.done(text.trim())} /></Row></Card> : receives ? <>
+        {answer === 'waiting' && can && <><Button label="Accept the patient" disabled={busy} onPress={() => reply({ answer: 'accepted' }, 'Accepted. The other hospital was told.')} /><Row><Button kind="plain" style={{ flex: 1 }} label="With limits" disabled={busy} onPress={() => want({ label: 'What are the limits?', go: 'Accept', done: x => reply({ answer: 'accepted_with_limits', limits: x }, 'Accepted with limits') })} /><Button kind="plain" style={{ flex: 1 }} label="Decline" disabled={busy} onPress={() => want({ label: 'Why can you not take the patient?', go: 'Decline', done: x => reply({ answer: 'declined', reason: x }, 'Declined. The other hospital was told.') })} /></Row></>}
+        {late && !c.confirmation?.hospital_at && <><Button label="Patient received" disabled={busy} onPress={() => act(() => server.received(c.id), 'Patient received')} /><Button kind="plain" label="The patient is not here" disabled={busy} onPress={() => want({ label: 'Anything to add? Optional', go: 'Not here', optional: true, done: x => act(() => server.notArrived(c.id, x || undefined), 'Reported as not here') })} /></>}
+        {can && answer !== 'waiting' && answer !== 'declined' && <Button kind="plain" label="Tell the driver the entrance" disabled={busy} onPress={() => want({ label: 'Which gate should the ambulance use?', go: 'Tell the driver', start: c.readiness?.entry_gate ?? '', done: x => act(() => server.gate(c.id, x), 'The driver was told') })} />}
+      </> : can && <><T kind="small">{answer === 'declined' ? 'This hospital declined. Choose another one on the web dashboard, or cancel.' : ''}</T><Button kind="plain" label="Cancel the transfer" disabled={busy} onPress={() => want({ label: 'Why is the transfer cancelled?', go: 'Cancel it', done: x => act(() => server.cancelCase(c.id, x), 'Transfer cancelled') })} /></>}
+      {!!c.checklist?.length && c.status === 'open' && answer !== 'waiting' && <Card><T kind="bold">{receives ? 'Prepare' : `${c.receiving_hospital?.name} is preparing`}</T><T kind="small">{c.checklist.filter(i => i.status === 'ready').length} of {c.checklist.length} ready</T>{c.checklist.map(i => receives ? <Tick key={i.id} on={i.status === 'ready'} label={i.label.en} onPress={() => { if (!busy) act(() => server.checklist(c.id, i.id, i.status === 'ready' ? 'not_started' : 'ready'), 'Saved'); }} /> : <Fact key={i.id} label={i.label.en} value={i.status === 'ready' ? 'Ready' : i.status === 'arranging' ? 'Being arranged' : 'Not started'} />)}</Card>}
+      <Card><Fact label="From" value={c.sending_hospital?.name ?? ''} /><Fact label="To" value={c.receiving_hospital?.name ?? ''} /><Fact label="Answer" value={ANSWER[answer]} /><Fact label="Urgency" value={c.priority ? PRIORITY[c.priority] : ''} /><Fact label="Problem" value={r?.reason ?? ''} /><Fact label="Age" value={AGE[r?.age_group ?? 'unknown']} /><Fact label="Needs" value={(c.needs ?? []).map(n => (n === 'other' ? c.other_need || 'Other' : NEED[n])).join(', ') || 'Nothing special'} last /></Card>
+    </View></ScrollView>;
 }

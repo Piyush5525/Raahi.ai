@@ -7,7 +7,7 @@ import { MAPBOX_TOKEN } from '../config';
 import { FONT, STATUS_COLOR, useTheme } from '../theme';
 
 if (MAPBOX_TOKEN) void Mapbox.setAccessToken(MAPBOX_TOKEN);
-export interface MapProps { mode: 'city' | 'route' | 'drive'; route?: Route; others?: Route[]; position?: LngLat; heading?: number; destination?: LngLat; pin?: LngLat; alert?: AlertCard | null; vehicle?: boolean; label?: string; top?: number; bottom?: number; onPress?(p: LngLat): void }
+export interface MapProps { mode: 'city' | 'route' | 'drive'; route?: Route; /** The points of `route` only choose the view; no line is drawn. */ hideRoute?: boolean; others?: Route[]; position?: LngLat; heading?: number; destination?: LngLat; pin?: LngLat; alert?: AlertCard | null; vehicle?: boolean; label?: string; top?: number; bottom?: number; onPress?(p: LngLat): void }
 export const RaahiMap = (p: MapProps) => (MAPBOX_TOKEN ? <MapboxView {...p} /> : <PlainMap {...p} />);
 
 const line = (coordinates: LngLat[]) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates } });
@@ -17,7 +17,7 @@ const Pin = ({ vehicle }: { vehicle?: boolean }) => <Image source={vehicle ? CAR
 const Target = ({ color }: { color: string }) => <Svg width={34} height={46} viewBox="0 0 34 46" style={{ marginBottom: 44 }}><Path d="M17 44C-2 26 1 2 17 2s19 24 0 42z" fill={color} stroke="#fff" strokeWidth={2.5} /><Circle cx={17} cy={16} r={5} fill="#fff" /></Svg>;
 
 /** Mapbox Standard: tilted, with 3D buildings and day or night light. The map stays Mapbox's; the route comes from the backend. */
-function MapboxView({ mode, route, others = [], position, heading, destination, pin, alert, vehicle, top = 60, bottom = 320, onPress }: MapProps) {
+function MapboxView({ mode, route, hideRoute, others = [], position, heading, destination, pin, alert, vehicle, top = 60, bottom = 320, onPress }: MapProps) {
   const t = useTheme(), drive = mode === 'drive' && position;
   const area = useMemo(() => fit(mode === 'route' && route ? [route, ...others].flatMap(r => r.geometry) : CITY_BOUNDARY), [mode, route, others]);
   const pad = { paddingTop: top + 30, paddingBottom: bottom + 20, paddingLeft: 40, paddingRight: 40 };
@@ -28,7 +28,7 @@ function MapboxView({ mode, route, others = [], position, heading, destination, 
       : <Camera bounds={{ ...area, ...pad }} pitch={0} heading={0} animationMode="easeTo" animationDuration={700} defaultSettings={{ centerCoordinate: CITY_CENTER, zoomLevel: 11.3 }} />}
     <ShapeSource id="city" shape={line([...CITY_BOUNDARY, CITY_BOUNDARY[0]])}><LineLayer id="city-line" slot="top" style={{ lineColor: '#3d7cc4', lineWidth: 2, lineDasharray: [2, 2], lineEmissiveStrength: 1 }} /></ShapeSource>
     <ShapeSource id="others" shape={{ type: 'FeatureCollection', features: others.map(r => line(r.geometry)) }}><LineLayer id="others-line" slot="middle" style={{ lineColor: '#8e95bd', lineWidth: 6, lineCap: 'round', lineJoin: 'round', lineEmissiveStrength: 1 }} /></ShapeSource>
-    <ShapeSource id="route" shape={{ type: 'FeatureCollection', features: route && !alert?.noRoute ? [line(route.geometry)] : [] }}><LineLayer id="route-edge" slot="middle" style={{ lineColor: '#ffffff', lineWidth: drive ? 15 : 11, lineCap: 'round', lineJoin: 'round', lineEmissiveStrength: 1 }} /><LineLayer id="route-line" slot="middle" style={{ lineColor: t.path, lineWidth: drive ? 10 : 7, lineCap: 'round', lineJoin: 'round', lineEmissiveStrength: 1 }} /></ShapeSource>
+    <ShapeSource id="route" shape={{ type: 'FeatureCollection', features: route && !hideRoute && !alert?.noRoute ? [line(route.geometry)] : [] }}><LineLayer id="route-edge" slot="middle" style={{ lineColor: '#ffffff', lineWidth: drive ? 15 : 11, lineCap: 'round', lineJoin: 'round', lineEmissiveStrength: 1 }} /><LineLayer id="route-line" slot="middle" style={{ lineColor: t.path, lineWidth: drive ? 10 : 7, lineCap: 'round', lineJoin: 'round', lineEmissiveStrength: 1 }} /></ShapeSource>
     <ShapeSource id="alert" shape={{ type: 'FeatureCollection', features: alert?.segment ? [line(alert.segment)] : [] }}><LineLayer id="alert-line" slot="middle" style={{ lineColor: STATUS_COLOR[alert?.status ?? 'open'], lineWidth: 6, lineCap: 'round', lineEmissiveStrength: 1 }} /></ShapeSource>
     {destination && <MarkerView coordinate={destination} allowOverlap><Target color="#ee4748" /></MarkerView>}
     {pin && <MarkerView coordinate={pin} allowOverlap><Target color="#3d7cc4" /></MarkerView>}
@@ -37,7 +37,7 @@ function MapboxView({ mode, route, others = [], position, heading, destination, 
 }
 
 /** Used until a Mapbox token is added: a simple drawing of the roads. */
-function PlainMap({ mode, route, others = [], position, destination, pin, alert, vehicle, top = 60, bottom = 320, onPress }: MapProps) {
+function PlainMap({ mode, route, hideRoute, others = [], position, destination, pin, alert, vehicle, top = 60, bottom = 320, onPress }: MapProps) {
   const t = useTheme(), [size, setSize] = useState({ w: 0, h: 0 });
   const pts = mode === 'route' && route ? [route, ...others].flatMap(r => r.geometry) : mode === 'drive' && position ? ([[-0.012, -0.007], [0.012, 0.016]] as LngLat[]).map(d => [position[0] + d[0], position[1] + d[1]] as LngLat) : pin ? ([[-0.02, -0.015], [0.02, 0.015]] as LngLat[]).map(d => [pin[0] + d[0], pin[1] + d[1]] as LngLat) : CITY_BOUNDARY;
   const { sw, ne } = fit(pts), kx = 0.879, vh = Math.max(80, size.h - top - bottom - 80), k = Math.min((size.w - 90) / Math.max(0.01, (ne[0] - sw[0]) * kx), vh / Math.max(0.01, ne[1] - sw[1])), mx = (sw[0] + ne[0]) / 2, my = (sw[1] + ne[1]) / 2, cy = top + 40 + vh / 2;
@@ -47,7 +47,7 @@ function PlainMap({ mode, route, others = [], position, destination, pin, alert,
       <Polygon points={S(CITY_BOUNDARY)} fill={t.land} stroke="#3d7cc4" strokeWidth={2} strokeDasharray="8 6" />
       {EDGES.filter((_, i) => i % 2 === 0).map(e => <Polyline key={e.id} points={S(edgeLine(e.id))} fill="none" stroke={t.road} strokeWidth={mode === 'drive' ? 16 : 7} strokeLinecap="round" />)}
       {others.map(r => <Polyline key={r.id} points={S(r.geometry)} fill="none" stroke="#8e95bd" strokeWidth={6} strokeLinejoin="round" />)}
-      {route && !alert?.noRoute && <Polyline points={S(route.geometry)} fill="none" stroke={t.path} strokeWidth={8} strokeLinejoin="round" strokeLinecap="round" />}
+      {route && !hideRoute && !alert?.noRoute && <Polyline points={S(route.geometry)} fill="none" stroke={t.path} strokeWidth={8} strokeLinejoin="round" strokeLinecap="round" />}
       {alert?.segment && <Polyline points={S(alert.segment)} fill="none" stroke={STATUS_COLOR[alert.status]} strokeWidth={6} strokeLinecap="round" />}
       {JUNCTIONS.filter(j => mode !== 'city' || pin || ['CYB', 'IFF', 'RAJ', 'VAT', 'S56'].includes(j.id)).map(j => { const [x, y] = P(j.position); return x > 0 && x < size.w && <SvgText key={j.id} x={x} y={y - 9} fontSize={14} fontFamily={FONT.bold} fill={t.ink} textAnchor="middle">{j.name}</SvgText>; })}
       {[destination && [destination, '#ee4748'] as const, pin && [pin, '#3d7cc4'] as const].map(m => { if (!m) return null; const [x, y] = P(m[0]); return <Circle key={m[1]} cx={x} cy={y} r={11} fill={m[1]} stroke="#fff" strokeWidth={3} />; })}

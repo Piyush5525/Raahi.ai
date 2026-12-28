@@ -159,7 +159,7 @@ def test_the_sender_of_alerts_gets_every_start_move_and_end(tmp_path, monkeypatc
     kinds = [c[0] for c in calls]
     assert kinds[0] == "start" and kinds[-1] == "stop" and set(kinds[1:-1]) == {"move"} and len({c[1] for c in calls}) == 1
     assert [c[2] for c in calls[:-1]] == list(range(len(calls) - 1)), "the places warned before are given along"
-    w.flow.store.db.close()
+    w.close()
 
 
 FILES = ("workflow", "workflow_api", "workflow_store", "workflow_text", "alert_sender", "alert_area", "arrival", "note_reader")

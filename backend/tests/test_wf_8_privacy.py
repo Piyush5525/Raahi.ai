@@ -1,6 +1,5 @@
 """Area 8, privacy. Expected results: other/docs/backend_test_plan.md."""
 import json
-import sqlite3
 
 import pytest
 
@@ -10,12 +9,9 @@ PHONE = "98765 43210"
 
 
 def tables(w):
-    """Everything in the database, by table."""
-    db = sqlite3.connect(w.db)
-    names = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")]
-    out = {n: json.dumps(db.execute(f"SELECT * FROM {n}").fetchall(), default=str) for n in names}
-    db.close()
-    return out
+    found = w.tables()
+    assert "wf_cases" in found  # an empty look would prove nothing
+    return found
 
 
 def test_typed_text_is_not_in_the_server_output(w, capfd, caplog):

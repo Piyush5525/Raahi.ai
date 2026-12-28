@@ -1,38 +1,53 @@
 import { clock, ROLE_LABEL, type Session } from '@raahi/shared';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { server } from './config';
-import { CityMap, MapContext, type MapHandle } from './components/CityMap';
+import { CityMap, LAYERS, MapContext, missing, useMapConfig, type MapHandle, type MapState } from './components/CityMap';
+import { MapMenu } from './components/MapMenu';
 import { Broken } from './components/Broken';
 import { Dashboard } from './components/Dashboard';
 import { Icon, type IconName } from './components/icons';
 import { Login } from './components/Login';
 import { ActivityLog } from './components/Pages';
-import { ripple, tilt, ToastContext } from './components/ui';
+import { ripple, SignOutContext, tilt, ToastContext } from './components/ui';
 import { TransferList, TransfersPage } from './hospital/HospitalApp';
 import { SendPatient } from './hospital/SendPatient';
-import { EMPTY, type Scene } from './model/engine';
+import { EMPTY, type Layer, type Layers, type MapKind, type Scene, type TrafficState } from './model/engine';
+import { AccountPage } from './pages/AccountPage';
 import { AlertsPage } from './pages/AlertsPage';
+import { CapacityPage } from './pages/CapacityPage';
 import { DriverPage } from './pages/DriverPage';
+import { FleetPage } from './pages/FleetPage';
+import { OverviewPage } from './pages/OverviewPage';
 import { ReportPage } from './pages/ReportPage';
+import { SourcesPage } from './pages/SourcesPage';
+import { ShareProvider } from './share';
 
 const MapPage = lazy(() => import('./pages/MapPage').then(m => ({ default: m.MapPage })));
 type Account = NonNullable<Session['account']>;
-interface Page { id: string; name: string; icon: IconName; show(role: Account): ReactNode }
+const SimulationPage = lazy(() => import('./pages/Simulation').then(m => ({ default: m.SimulationPage })));
+interface Page { id: string; name: string; /** For the dock, where there is little room. */ short: string; icon: IconName; show(role: Account, name: string): ReactNode }
 const PAGE: Record<string, Page> = {
-  transfers: { id: 'transfers', name: 'Live map', icon: 'cube', show: r => <TransfersPage role={r} /> },
-  list: { id: 'patients', name: 'Transfers', icon: 'list', show: r => <TransferList role={r} /> },
-  send: { id: 'send', name: 'Send a patient', icon: 'plus', show: () => <SendPatient /> },
-  drive: { id: 'job', name: 'My job', icon: 'ambulance', show: () => <DriverPage /> },
-  alerts: { id: 'alerts', name: 'Emergencies', icon: 'bell', show: () => <AlertsPage /> },
-  roads: { id: 'roads', name: 'Road reports', icon: 'road', show: () => <Dashboard /> },
-  report: { id: 'report', name: 'Report a problem', icon: 'plus', show: r => <ReportPage role={r} /> },
-  log: { id: 'log', name: 'Activity log', icon: 'log', show: () => <ActivityLog /> },
-  map: { id: 'map', name: 'Routes and traffic', icon: 'route', show: r => <MapPage role={r} /> },
+  transfers: { id: 'transfers', name: 'Live map', short: 'Live map', icon: 'cube', show: r => <TransfersPage role={r} /> },
+  list: { id: 'patients', name: 'Transfers', short: 'Transfers', icon: 'list', show: r => <TransferList role={r} /> },
+  send: { id: 'send', name: 'Send a patient', short: 'Send', icon: 'plus', show: () => <SendPatient /> },
+  drive: { id: 'job', name: 'My job', short: 'My job', icon: 'ambulance', show: () => <DriverPage /> },
+  alerts: { id: 'alerts', name: 'Emergencies', short: 'Emergencies', icon: 'bell', show: () => <AlertsPage /> },
+  roads: { id: 'roads', name: 'Road reports', short: 'Reports', icon: 'road', show: () => <Dashboard /> },
+  report: { id: 'report', name: 'Report a problem', short: 'Report', icon: 'plus', show: r => <ReportPage role={r} /> },
+  log: { id: 'log', name: 'Activity log', short: 'Log', icon: 'log', show: () => <ActivityLog /> },
+  overview: { id: 'overview', name: 'Overview', short: 'Overview', icon: 'chart', show: r => <OverviewPage role={r} /> },
+  fleet: { id: 'ambulances', name: 'Ambulances', short: 'Ambulances', icon: 'ambulance', show: () => <FleetPage /> },
+  beds: { id: 'capacity', name: 'What we can take', short: 'Capacity', icon: 'bed', show: () => <CapacityPage /> },
+  account: { id: 'account', name: 'My account', short: 'Account', icon: 'person', show: (r, name) => <AccountPage role={r} name={name} /> },
+  sources: { id: 'sources', name: 'Where the data comes from', short: 'Sources', icon: 'feed', show: r => <SourcesPage role={r} /> },
+  sim: { id: 'simulation', name: 'Simulation', short: 'Simulation', icon: 'route', show: () => <SimulationPage /> },
+  map: { id: 'map', name: 'Routes and traffic', short: 'Routes', icon: 'route', show: r => <MapPage role={r} /> },
 };
 /** What each account can open. The server checks every request again. */
 const PAGES: Record<Account, Page[]> = {
-  sending_hospital: [PAGE.transfers, PAGE.list, PAGE.send, PAGE.map], receiving_hospital: [PAGE.transfers, PAGE.list, PAGE.map], ambulance_service: [PAGE.transfers, PAGE.list, PAGE.map],
-  driver: [PAGE.drive, PAGE.report], operator: [PAGE.roads, PAGE.report, PAGE.log, PAGE.map], authority: [PAGE.alerts, PAGE.roads, PAGE.report, PAGE.map],
+  sending_hospital: [PAGE.transfers, PAGE.list, PAGE.send, PAGE.map, PAGE.overview, PAGE.account], receiving_hospital: [PAGE.transfers, PAGE.list, PAGE.beds, PAGE.map, PAGE.overview, PAGE.account],
+  ambulance_service: [PAGE.transfers, PAGE.list, PAGE.fleet, PAGE.map, PAGE.overview, PAGE.account], driver: [PAGE.drive, PAGE.report, PAGE.account],
+  operator: [PAGE.roads, PAGE.report, PAGE.map, PAGE.log, PAGE.overview, PAGE.account], authority: [PAGE.alerts, PAGE.roads, PAGE.report, PAGE.map, PAGE.overview, PAGE.account],
 };
 
 const KEY = 'raahi.session';
@@ -42,6 +57,8 @@ const load = (): Session | null => { try { const s: unknown = JSON.parse(session
 const OLDER = ['raahi.gurugram', 'raahi_transfer_session'];
 const save = (s: Session | null) => { try { const old = s && JSON.stringify({ token: s.token, role: s.account, username: s.name }); if (s) sessionStorage.setItem(KEY, JSON.stringify(s)); else sessionStorage.removeItem(KEY); for (const k of OLDER) if (old) sessionStorage.setItem(k, old); else sessionStorage.removeItem(k); } catch { /* private window */ } };
 
+/** A driver's place goes on being sent while the driver moves between the pages. */
+const Around = ({ role, children }: { role: Account; children: ReactNode }) => (role === 'driver' ? <ShareProvider>{children}</ShareProvider> : <>{children}</>);
 export function App() {
   const [session, setSession] = useState<Session | null>(() => { const s = load(); server.setToken(s?.token ?? null); return s; }), [note, setNote] = useState('');
   const leave = useCallback((why = '') => { save(null); server.setToken(null); setNote(why); setSession(null); location.hash = ''; }, []);
@@ -50,10 +67,12 @@ export function App() {
   return <Signed key={session.token} session={session} onSignOut={() => leave()} />;
 }
 
+/** The map that this kind of user chose last on this device. A driver starts with the plain one: it needs no map service and little battery. */
+const kept = (role: string): MapKind => { try { const k = localStorage.getItem(`raahi.map.${role === 'driver' ? 'driver' : 'desk'}`); if (k === 'google' || k === 'mapbox' || k === 'osm' || k === 'cesium') return k; } catch { /* private window */ } return role === 'driver' ? 'osm' : 'mapbox'; };
 const place = () => location.hash.replace(/^#\/?/, '').split('/')[0];
 function Signed({ session, onSignOut }: { session: Session; onSignOut(): void }) {
-  const role = session.account!, pages = PAGES[role], [at, setAt] = useState(place), page = pages.find(p => p.id === at) ?? pages[0];
-  const [view, setView] = useState<'3d' | 'top'>('3d'), [flat, setFlat] = useState(false), [scene, setScene] = useState<Partial<Scene>>(EMPTY), [toast, setToast] = useState(''), [, tick] = useState(0);
+  const [config, asked] = useMapConfig(), role = session.account!, pages = PAGES[role], [at, setAt] = useState(place), page = pages.find(p => p.id === at) ?? (at === PAGE.sources.id ? PAGE.sources : at === PAGE.sim.id && config?.mode === 'demo' ? PAGE.sim : pages[0]);
+  const [view, setView] = useState<'3d' | 'top'>('3d'), [scene, setScene] = useState<Partial<Scene>>(EMPTY), [toast, setToast] = useState(''), [, tick] = useState(0);
   const [night, setNight] = useState(() => { try { const s = localStorage.getItem('raahi.night'); if (s) return s === '1'; } catch { /* ignore */ } return matchMedia('(prefers-color-scheme: dark)').matches; });
   const [online, setOnline] = useState(navigator.onLine), handle = useRef<MapHandle>(null), root = useRef<HTMLDivElement>(null);
   useEffect(() => { const f = () => setAt(place()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
@@ -61,18 +80,27 @@ function Signed({ session, onSignOut }: { session: Session; onSignOut(): void })
   useEffect(() => { document.documentElement.style.colorScheme = night ? 'dark' : 'light'; try { localStorage.setItem('raahi.night', night ? '1' : '0'); } catch { /* ignore */ } }, [night]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 5000); return () => clearTimeout(t); }, [toast]);
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 15000), f = () => setOnline(navigator.onLine); addEventListener('online', f); addEventListener('offline', f); return () => { clearInterval(t); removeEventListener('online', f); removeEventListener('offline', f); }; }, []);
-  const map = useMemo(() => ({ setScene, flat, map: { focus: (p, z) => handle.current?.focus(p, z), fit: p => handle.current?.fit(p), move: m => handle.current?.move(m), coverage: l => handle.current?.coverage(l) ?? null } as MapHandle }), [flat]);
+  const why = useMemo(() => missing(config, asked), [config, asked]), [wanted, setWanted] = useState<MapKind>(() => kept(role)), [failed, setFailed] = useState(''), [layers, setLayers] = useState<Layers>(LAYERS), [traffic, setTraffic] = useState<TrafficState>({ state: 'loading', at: 0 }), [focused, setFocused] = useState(false);
+  // Google's key comes from the server a moment later: until then nothing is drawn in its place
+  const waiting = wanted === 'google' && !asked, kind: MapKind = failed || (why[wanted] && !waiting) ? 'osm' : wanted;
+  const choose = useCallback((k: MapKind) => { setFailed(''); setTraffic({ state: 'loading', at: 0 }); setWanted(k); try { localStorage.setItem(`raahi.map.${role === 'driver' ? 'driver' : 'desk'}`, k); } catch { /* private window */ } }, [role]);
+  const steer = useMemo<MapHandle>(() => ({ focus: (p, z) => handle.current?.focus(p, z), fit: p => handle.current?.fit(p), move: m => handle.current?.move(m), coverage: l => handle.current?.coverage(l) ?? null, recenter: () => handle.current?.recenter() }), []);
+  const map = useMemo<MapState>(() => ({ setScene, map: steer, kind, choose, failed, why, layers, setLayer: (l: Layer, on: boolean) => setLayers(o => ({ ...o, [l]: on })), traffic, config, focused, setFocused }), [steer, kind, choose, failed, why, layers, traffic, config, focused]);
+  useEffect(() => { setFocused(false); }, [page.id]);
 
-  return <MapContext.Provider value={map}><ToastContext.Provider value={setToast}><div className="app hosp" ref={root} onPointerDown={e => ripple(root.current)(e)} onPointerMove={e => tilt(root.current)(e)}>
-    <div className="stagebox"><CityMap ref={handle} scene={scene} view={view} night={night} plain={role === 'driver'} onFlat={setFlat} /></div>
+  return <SignOutContext.Provider value={onSignOut}><MapContext.Provider value={map}><ToastContext.Provider value={setToast}><div className={`app hosp${focused ? ' focused' : ''}`} ref={root} onPointerDown={e => ripple(root.current)(e)} onPointerMove={e => tilt(root.current)(e)}>
+    <div className="stagebox">{!waiting && <CityMap ref={handle} kind={kind} scene={scene} layers={layers} view={view} night={night} config={config} onFail={setFailed} onTraffic={setTraffic} />}</div>
     <header className="head"><span className="mark"><img src="./logo.svg" alt="RAAHI" /></span><h1>{page.name}</h1>
-      {!flat && <div className="seg" role="group" aria-label="Map view">{([['3d', '3D', 'cube'], ['top', '2D', 'top']] as const).map(([v, t, i]) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}><Icon name={i} />{t}</button>)}</div>}
+      {kind !== 'osm' && <div className="seg" role="group" aria-label="Map view">{([['3d', '3D', 'cube'], ['top', '2D', 'top']] as const).map(([v, t, i]) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}><Icon name={i} />{t}</button>)}</div>}
+      <MapMenu />
       <button className="round" aria-label={night ? 'Use day display' : 'Use night display'} onClick={() => setNight(!night)}><Icon name={night ? 'sun' : 'moon'} /></button>
       <span className="clock"><i className={online ? '' : 'bad'} /><b>{clock()}</b> {new Date().toLocaleDateString('en-IN', { weekday: 'short' })}</span>
-      <span className="clock who"><Icon name="person" /><b>{session.name}</b><span>{ROLE_LABEL[role]}</span></span></header>
+      <a className="clock who" href="#/account" aria-label={`My account, ${session.name}`}><Icon name="person" /><b>{session.name}</b><span>{ROLE_LABEL[role]}</span></a></header>
+    {failed && <p className="banner" role="alert">{failed} OpenStreetMap is shown instead, without traffic. <button className="link" onClick={() => choose(wanted)}>Try again</button></p>}
+    {config?.mode === 'demo' && <p className="demo" role="status">DEMO SERVER: ambulances, beds and patients are made up</p>}
     {!online && <p className="banner" role="alert">No internet. Showing the last update.</p>}
-    <Suspense fallback={<p className="mapnote" role="status">Loading</p>}><main key={page.id}><Broken>{page.show(role)}</Broken></main></Suspense>
-    <nav className="dock" aria-label="Main">{pages.map(p => <button key={p.id} aria-current={p === page ? 'page' : undefined} aria-label={p.name} onClick={() => { location.hash = `/${p.id}`; }}><Icon name={p.icon} /><span>{p.name}</span></button>)}<button aria-label={`Sign out ${session.name}`} onClick={onSignOut}><Icon name="out" /><span>Sign out</span></button></nav>
+    <Around role={role}><Suspense fallback={<p className="mapnote" role="status">Loading</p>}><main key={page.id}><Broken>{page.show(role, session.name)}</Broken></main></Suspense></Around>
+    <nav className="dock" aria-label="Main">{pages.map(p => <button key={p.id} aria-current={p === page ? 'page' : undefined} aria-label={p.name} onClick={() => { location.hash = `/${p.id}`; }}><Icon name={p.icon} /><span>{p.short}</span></button>)}<button className="leave" aria-label={`Sign out ${session.name}`} onClick={onSignOut}><Icon name="out" /><span>Sign out</span></button></nav>
     {toast && <div className="toast" role="status">{toast}</div>}
-  </div></ToastContext.Provider></MapContext.Provider>;
+  </div></ToastContext.Provider></MapContext.Provider></SignOutContext.Provider>;
 }

@@ -8,6 +8,7 @@
 | [other](other) | `docs`, decisions, progress |
 
 **Main screens (28 December 2026):** http://127.0.0.1:8000/ for all six roles, on the Gurugram map. [How they fit together](other/docs/FRONTEND_BACKEND_INTEGRATION.md), [API table](other/docs/API_COMPATIBILITY.md), [live traffic](other/docs/MAPBOX_TRAFFIC_REPORT.md), [browser test](other/docs/BROWSER_TEST_REPORT.md), [what a person must do](other/docs/REMAINING_MANUAL_WORK.md).
+It starts without any made-up data: [where each value comes from](other/docs/REAL_DATA_AUDIT.md), [audit](other/docs/PHASE_4_AUDIT.md), [security](other/docs/SECURITY_AUDIT.md), [costs](other/docs/API_COST_REPORT.md).
 
 **Gurugram V1 (28 December 2026):** five hospitals on a 2D and a 3D map, at `/gurugram/`. [Setup](other/docs/LOCAL_SETUP.md), [architecture](other/docs/V1_ARCHITECTURE.md), [audit](other/docs/V1_AUDIT.md), [status](other/docs/DEPENDENCY_STATUS.md), [what a person must do](other/docs/MANUAL_REQUIREMENTS.md), [bus data audit](other/docs/DATASET_AUDIT.md).
 

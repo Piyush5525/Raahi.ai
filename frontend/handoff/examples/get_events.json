@@ -3,7 +3,7 @@
   {
    "id": 4,
    "type": "job_assigned",
-   "at": "2026-12-27T17:32:47.123413+00:00",
+   "at": "2026-12-28T08:28:06.880764+00:00",
    "urgent": true,
    "text": {
     "en": "New job. Pick up from Demo North Clinic (fictional).",
@@ -13,12 +13,12 @@
     "priority": "critical"
    },
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 8,
    "type": "step_done",
-   "at": "2026-12-27T17:32:47.567365+00:00",
+   "at": "2026-12-28T08:28:07.021836+00:00",
    "urgent": false,
    "text": {
     "en": "The driver accepted the job.",
@@ -28,12 +28,12 @@
     "step": "accepted"
    },
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 9,
    "type": "hospital_declined",
-   "at": "2026-12-27T17:32:47.581686+00:00",
+   "at": "2026-12-28T08:28:07.034884+00:00",
    "urgent": true,
    "text": {
     "en": "Demo South Hospital (fictional) cannot take the patient. Another hospital is being chosen.",
@@ -41,12 +41,12 @@
    },
    "data": {},
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 10,
    "type": "hospital_changed",
-   "at": "2026-12-27T17:32:47.798264+00:00",
+   "at": "2026-12-28T08:28:07.351482+00:00",
    "urgent": true,
    "text": {
     "en": "The hospital has changed. Go to Demo East Heart Centre (fictional).",
@@ -56,12 +56,12 @@
     "hospital_id": "demo-east"
    },
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 12,
    "type": "hospital_accepted_with_limits",
-   "at": "2026-12-27T17:32:48.112345+00:00",
+   "at": "2026-12-28T08:28:07.668357+00:00",
    "urgent": false,
    "text": {
     "en": "Demo East Heart Centre (fictional) accepted with limits. Read them.",
@@ -69,12 +69,12 @@
    },
    "data": {},
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 14,
    "type": "step_done",
-   "at": "2026-12-27T17:32:48.441077+00:00",
+   "at": "2026-12-28T08:28:07.992776+00:00",
    "urgent": false,
    "text": {
     "en": "The ambulance started for the patient.",
@@ -84,12 +84,12 @@
     "step": "started"
    },
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 16,
    "type": "help_seen",
-   "at": "2026-12-27T17:32:48.783589+00:00",
+   "at": "2026-12-28T08:28:08.235577+00:00",
    "urgent": false,
    "text": {
     "en": "The ambulance service has seen your call for help.",
@@ -97,12 +97,12 @@
    },
    "data": {},
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 17,
    "type": "step_done",
-   "at": "2026-12-27T17:32:48.796858+00:00",
+   "at": "2026-12-28T08:28:08.246243+00:00",
    "urgent": false,
    "text": {
     "en": "The ambulance reached the patient.",
@@ -112,12 +112,12 @@
     "step": "reached_patient"
    },
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 19,
    "type": "step_done",
-   "at": "2026-12-27T17:32:48.911676+00:00",
+   "at": "2026-12-28T08:28:08.325627+00:00",
    "urgent": false,
    "text": {
     "en": "The patient is on board.",
@@ -127,12 +127,12 @@
     "step": "patient_on_board"
    },
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 20,
    "type": "authority_acknowledged",
-   "at": "2026-12-27T17:32:49.029701+00:00",
+   "at": "2026-12-28T08:28:08.644980+00:00",
    "urgent": false,
    "text": {
     "en": "Traffic police have seen the emergency.",
@@ -140,12 +140,12 @@
    },
    "data": {},
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 21,
    "type": "authority_clearing",
-   "at": "2026-12-27T17:32:49.246882+00:00",
+   "at": "2026-12-28T08:28:08.760174+00:00",
    "urgent": false,
    "text": {
     "en": "Traffic police say they are clearing the way. Keep driving with care.",
@@ -153,12 +153,12 @@
    },
    "data": {},
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 22,
    "type": "step_done",
-   "at": "2026-12-27T17:32:49.357030+00:00",
+   "at": "2026-12-28T08:28:08.871039+00:00",
    "urgent": false,
    "text": {
     "en": "The ambulance left for the hospital.",
@@ -168,12 +168,12 @@
     "step": "on_the_way"
    },
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 27,
    "type": "public_alert_started",
-   "at": "2026-12-27T17:32:49.736176+00:00",
+   "at": "2026-12-28T08:28:09.502384+00:00",
    "urgent": false,
    "text": {
     "en": "SIMULATED public alert started on this road.",
@@ -181,7 +181,7 @@
    },
    "data": {
     "public_alert": {
-     "id": "PA-rognFnmg",
+     "id": "PA-kfvwwv0b",
      "state": "active",
      "simulated": true,
      "label": "SIMULATED",
@@ -196,7 +196,7 @@
       "hi": "इस सड़क पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
      },
      "approved_by": "authority",
-     "started_at": "2026-12-27T17:32:49.736176+00:00",
+     "started_at": "2026-12-28T08:28:09.502384+00:00",
      "moved_at": null,
      "moves": 0,
      "ended_at": null,
@@ -210,12 +210,12 @@
     }
    },
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 28,
    "type": "readiness_changed",
-   "at": "2026-12-27T17:32:50.099447+00:00",
+   "at": "2026-12-28T08:28:09.919851+00:00",
    "urgent": false,
    "text": {
     "en": "Demo East Heart Centre (fictional) is still arranging: ICU bed, Cath lab, Oxygen, Entry gate.",
@@ -250,12 +250,12 @@
     "entry_gate": "Gate 1, Ambulance bay"
    },
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 29,
    "type": "readiness_changed",
-   "at": "2026-12-27T17:32:50.313857+00:00",
+   "at": "2026-12-28T08:28:10.135993+00:00",
    "urgent": false,
    "text": {
     "en": "Demo East Heart Centre (fictional) is still arranging: Cath lab, Oxygen, Entry gate.",
@@ -285,12 +285,12 @@
     "entry_gate": "Gate 1, Ambulance bay"
    },
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 30,
    "type": "readiness_changed",
-   "at": "2026-12-27T17:32:50.322825+00:00",
+   "at": "2026-12-28T08:28:10.146055+00:00",
    "urgent": false,
    "text": {
     "en": "Demo East Heart Centre (fictional) is still arranging: Oxygen, Entry gate.",
@@ -315,12 +315,12 @@
     "entry_gate": "Gate 1, Ambulance bay"
    },
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 31,
    "type": "readiness_changed",
-   "at": "2026-12-27T17:32:50.333301+00:00",
+   "at": "2026-12-28T08:28:10.154050+00:00",
    "urgent": false,
    "text": {
     "en": "Demo East Heart Centre (fictional) is still arranging: Entry gate.",
@@ -340,12 +340,12 @@
     "entry_gate": "Gate 1, Ambulance bay"
    },
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 32,
    "type": "hospital_ready",
-   "at": "2026-12-27T17:32:50.342990+00:00",
+   "at": "2026-12-28T08:28:10.164959+00:00",
    "urgent": false,
    "text": {
     "en": "Demo East Heart Centre (fictional) is ready. Use Gate 1, Ambulance bay.",
@@ -358,12 +358,12 @@
     "entry_gate": "Gate 1, Ambulance bay"
    },
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 36,
    "type": "public_alert_ended",
-   "at": "2026-12-27T17:32:53.030472+00:00",
+   "at": "2026-12-28T08:28:12.711426+00:00",
    "urgent": false,
    "text": {
     "en": "SIMULATED public alert ended on Lodhi Road.",
@@ -371,14 +371,14 @@
    },
    "data": {
     "public_alert": {
-     "id": "PA-rognFnmg",
+     "id": "PA-kfvwwv0b",
      "state": "ended",
      "simulated": true,
      "label": "SIMULATED",
      "road": "Lodhi Road",
      "area": {
-      "lat": 28.59246,
-      "lon": 77.2364,
+      "lat": 28.59243,
+      "lon": 77.23621,
       "radius_m": 300
      },
      "text": {
@@ -386,10 +386,10 @@
       "hi": "Lodhi Road पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
      },
      "approved_by": "authority",
-     "started_at": "2026-12-27T17:32:49.736176+00:00",
-     "moved_at": "2026-12-27T17:32:52.747385+00:00",
+     "started_at": "2026-12-28T08:28:09.502384+00:00",
+     "moved_at": "2026-12-28T08:28:12.451024+00:00",
      "moves": 1,
-     "ended_at": "2026-12-27T17:32:53.030472+00:00",
+     "ended_at": "2026-12-28T08:28:12.711426+00:00",
      "end_reason": "paused by the authority",
      "nearest_m": null,
      "sent": {
@@ -400,12 +400,12 @@
     }
    },
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 42,
    "type": "public_alert_started",
-   "at": "2026-12-27T17:32:55.547321+00:00",
+   "at": "2026-12-28T08:28:15.227323+00:00",
    "urgent": false,
    "text": {
     "en": "SIMULATED public alert started on Lodhi Road.",
@@ -413,14 +413,14 @@
    },
    "data": {
     "public_alert": {
-     "id": "PA-0Gf43Lor",
+     "id": "PA-lUuKwyJO",
      "state": "active",
      "simulated": true,
      "label": "SIMULATED",
      "road": "Lodhi Road",
      "area": {
-      "lat": 28.59269,
-      "lon": 77.23896,
+      "lat": 28.59268,
+      "lon": 77.23876,
       "radius_m": 300
      },
      "text": {
@@ -428,7 +428,7 @@
       "hi": "Lodhi Road पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
      },
      "approved_by": "authority",
-     "started_at": "2026-12-27T17:32:55.547321+00:00",
+     "started_at": "2026-12-28T08:28:15.227323+00:00",
      "moved_at": null,
      "moves": 0,
      "ended_at": null,
@@ -442,12 +442,12 @@
     }
    },
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 59,
    "type": "public_alert_ended",
-   "at": "2026-12-27T17:33:16.766548+00:00",
+   "at": "2026-12-28T08:28:36.460394+00:00",
    "urgent": false,
    "text": {
     "en": "SIMULATED public alert ended on Lala Lajpat Rai Path.",
@@ -455,14 +455,14 @@
    },
    "data": {
     "public_alert": {
-     "id": "PA-0Gf43Lor",
+     "id": "PA-lUuKwyJO",
      "state": "ended",
      "simulated": true,
      "label": "SIMULATED",
      "road": "Lala Lajpat Rai Path",
      "area": {
-      "lat": 28.57181,
-      "lon": 77.23695,
+      "lat": 28.56958,
+      "lon": 77.23569,
       "radius_m": 300
      },
      "text": {
@@ -470,12 +470,12 @@
       "hi": "Lala Lajpat Rai Path पर एम्बुलेंस आ रही है। कृपया बाईं ओर रहें और रास्ता दें।"
      },
      "approved_by": "authority",
-     "started_at": "2026-12-27T17:32:55.547321+00:00",
-     "moved_at": "2026-12-27T17:33:09.880947+00:00",
+     "started_at": "2026-12-28T08:28:15.227323+00:00",
+     "moved_at": "2026-12-28T08:28:31.439503+00:00",
      "moves": 10,
-     "ended_at": "2026-12-27T17:33:16.766548+00:00",
+     "ended_at": "2026-12-28T08:28:36.460394+00:00",
      "end_reason": "the ambulance has passed",
-     "nearest_m": 137,
+     "nearest_m": 147,
      "sent": {
       "channel": "SIMULATED",
       "simulated": true,
@@ -484,12 +484,12 @@
     }
    },
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 62,
    "type": "step_done",
-   "at": "2026-12-27T17:33:17.507455+00:00",
+   "at": "2026-12-28T08:28:36.857061+00:00",
    "urgent": false,
    "text": {
     "en": "The ambulance reached the hospital.",
@@ -499,12 +499,12 @@
     "step": "reached_hospital"
    },
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 65,
    "type": "step_done",
-   "at": "2026-12-27T17:33:17.724127+00:00",
+   "at": "2026-12-28T08:28:37.070887+00:00",
    "urgent": false,
    "text": {
     "en": "The driver handed the patient over.",
@@ -514,20 +514,20 @@
     "step": "handover_done"
    },
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   },
   {
    "id": 67,
    "type": "case_closed",
-   "at": "2026-12-27T17:33:17.759592+00:00",
+   "at": "2026-12-28T08:28:37.097484+00:00",
    "urgent": false,
    "text": {
-    "en": "Transfer finished for patient P-TPYJB.",
-    "hi": "मरीज़ P-TPYJB का ट्रांसफ़र पूरा हुआ।"
+    "en": "Transfer finished for patient P-SKTH6.",
+    "hi": "मरीज़ P-SKTH6 का ट्रांसफ़र पूरा हुआ।"
    },
    "data": {},
    "simulated": true,
-   "case_id": "VqT0ERbzQ88l"
+   "case_id": "HV_huERwwehw"
   }
  ],
  "last_id": 67

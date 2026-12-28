@@ -1,6 +1,7 @@
 """The backend on the real road map of one city, on 127.0.0.1 only.
 
-    python backend/src/api_run.py                # Gurugram, http://127.0.0.1:8000
+    python backend/src/api_run.py                # Gurugram, live operation, records in PostgreSQL: http://127.0.0.1:8000
+    python backend/src/api_run.py --demo         # Gurugram with SIMULATED ambulances, beds and patients, in a file of its own. For development
     python backend/src/api_run.py --city delhi   # the first pilot, 5 km around AIIMS, with its own database
     python backend/src/api_run.py --same-wifi    # also for phones in the same Wi-Fi (same_wifi.py); off unless asked for
 
@@ -16,12 +17,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
+import psycopg
 import yaml
 from fastapi import Depends
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 import bus_recorder
+import live_api
 import live_bus
 import same_wifi
 import ways_api
@@ -176,8 +179,9 @@ class Screens(StaticFiles):
         return response
 
 
-def web_app(service, env, roads=None, workflow=None, origins=(), v1=None):
-    """The API plus the map data and the built screens. workflow: the patient transfers, if they are served too. v1: the Gurugram part."""
+def web_app(service, env, roads=None, workflow=None, origins=(), v1=None, live=False):
+    """The API plus the map data and the built screens. workflow: the patient transfers, if they are served too. v1: the Gurugram part.
+    live: no simulation, no guided drives, and only the main screens, because the older ones show demo things."""
     roads = roads or env.roads()
 
     def extra(app, user):
@@ -194,7 +198,10 @@ def web_app(service, env, roads=None, workflow=None, origins=(), v1=None):
         if v1:
             v1_api.add(app, user, v1)
         if workflow:
-            ways_api.add(app, user, workflow)
+            ways_api.add(app, user, workflow, v1)
+        if live:
+            live_api.add(app, user, workflow)
+            live_api.refuse_demo(app)
 
         @app.get("/map/roads")
         def map_roads(who=Depends(user)):
@@ -206,7 +213,9 @@ def web_app(service, env, roads=None, workflow=None, origins=(), v1=None):
 
         folders = [folder for folder in (NEW_WEB, WEB) if folder and (folder / "index.html").exists()]
         app.state.mapbox_page = bool(folders) and folders[0] == NEW_WEB
-        if app.state.mapbox_page and len(folders) > 1:
+        if live:
+            folders = folders[:1]
+        elif app.state.mapbox_page and len(folders) > 1:
             @app.get("/classic/", include_in_schema=False)
             def classic():  # the older transfer screens
                 return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
@@ -231,13 +240,28 @@ def environment(city):
     return PilotEnvironment(datetime.now(timezone.utc))
 
 
-def build(db=None, rules=None, city="delhi"):
-    """rules: replaces some of backend/config/workflow.yaml, for backend/scripts/run_workflow.py, which plays its cases in Delhi."""
+def places_only(demo):
+    """The hospitals and who works where, without the invented beds, ambulances and patients of the demo."""
+    return {"hospitals": [{k: v for k, v in h.items() if k != "can"} for h in demo["hospitals"]], "ambulances": [], "patients": [], "users": demo["users"]}
+
+
+def records():
+    """The address of the PostgreSQL database. Live operation has no second place to fall back to."""
+    address = v1_api.settings().database()
+    if not address:
+        raise SystemExit("Live operation needs its database. Run: backend\\scripts\\dev.ps1 services   (or start with --demo)")
+    return address
+
+
+def build(db=None, rules=None, city="delhi", live=False):
+    """rules: replaces some of backend/config/workflow.yaml, for backend/scripts/run_workflow.py, which plays its cases in Delhi.
+    live: nothing simulated or invented; the records are in PostgreSQL (db: another address, for the tests)."""
     place = CITIES[city]
-    db = db or place["db"]
-    rules = {**read_yaml("workflow.yaml"), **(rules or {})}
+    db = db or (records() if live else place["db"])
+    rules = {**read_yaml("workflow.yaml"), **(rules or {}), **({"demo_mode": False, "operational": True} if live else {})}
     env = environment(city)
-    db.parent.mkdir(parents=True, exist_ok=True)
+    if not live:
+        db.parent.mkdir(parents=True, exist_ok=True)
     ai = rules["ai"]  # one model for everything, loaded the first time it is needed
     reader = Off() if setting("RAAHI_AI") == "off" else LocalModel(
         min_gpu_gb=ai["min_free_gpu_gb"], min_ram_gb=ai["min_free_ram_gb"], retry_s=ai["retry_s"])
@@ -246,15 +270,17 @@ def build(db=None, rules=None, city="delhi"):
     accounts = {**ACCOUNTS, **place["accounts"]}
     for name, password in (demo_passwords(accounts=accounts) if place["accounts"] else demo_passwords()).items():
         service.create_user(name, password, accounts[name])
-    flow = Workflow(service, WorkflowStore(db), rules, read_yaml(place["demo"]))
+    flow = Workflow(service, WorkflowStore(db), rules, places_only(read_yaml(place["demo"])) if live else read_yaml(place["demo"]))
     flow.notes = NoteReader(reader, ai, service.clock)
     first, *_, last = [(h["lat"], h["lon"]) for h in flow.store.hospitals().values()]
     flow.arrivals.between(first, last)  # the first route after a start is ten times slower; no user should wait for it
     threading.Thread(target=flow.run, daemon=True).start()
-    hub = v1_api.Hub()
+    hub = v1_api.Hub(mode="live" if live else "demo")
+    if live:
+        flow.edges = hub.edges
     if hub.config.tomtom_polling:
         threading.Thread(target=hub.feed.run, args=(v1_api.CFG["tomtom"]["poll_s"], threading.Event()), daemon=True).start()
-    return web_app(service, env, workflow=flow, origins=frontend_origins(), v1=hub), service
+    return web_app(service, env, workflow=flow, origins=frontend_origins(), v1=hub, live=live), service
 
 
 def main():
@@ -264,6 +290,7 @@ def main():
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--city", choices=list(CITIES), default=None, help="default: RAAHI_CITY in .env, else gurugram")
     parser.add_argument("--db", default=None, help="default: the database of that city in backend/data/app")
+    parser.add_argument("--demo", action="store_true", help="SIMULATED ambulances, beds and patients, for development. Delhi is always a demo")
     parser.add_argument("--same-wifi", action="store_true", help="also answer phones in the same Wi-Fi. Only in a network you trust")
     parser.add_argument("--wifi-address", help="this computer's address in the Wi-Fi, if the wrong one is found")
     args = parser.parse_args()
@@ -273,16 +300,25 @@ def main():
     city = args.city or setting("RAAHI_CITY", "gurugram").lower() or "gurugram"
     if city not in CITIES:
         raise SystemExit(f"RAAHI_CITY must be one of: {', '.join(CITIES)}")
-    app, _ = build(args.db and Path(args.db), city=city)
+    live = city == "gurugram" and not args.demo
+    try:
+        app, _ = build(args.db and (args.db if live else Path(args.db)), city=city, live=live)
+    except psycopg.OperationalError:
+        raise SystemExit("The database does not answer. Run: backend\\scripts\\dev.ps1 services") from None
     base = f"http://127.0.0.1:{args.port}"
-    print(f"Raahi.ai ({city}):{' ' * (8 - len(city))} {base}/          one sign-in for every role\n"
-          f"  users: sender, dispatcher, driver, receiver, operator, authority (all in backend/config/{CITIES[city]['demo']})\n"
-          f"Transfer API:       {base}/api/      (see frontend/handoff/API.md)\n"
-          f"  screens allowed from: {', '.join(frontend_origins()) or 'this address only (RAAHI_FRONTEND_ORIGINS)'}\n"
-          f"Older screens:      {base}/classic/ and {base}/drive/ (user: driver)\n"
-          f"Operator dashboard: {base}/ops/     (users: operator, operator2, authority)\n"
-          f"Gurugram V1:        {base}/gurugram/ (any user; operator checks hospital access. Needs backend/scripts/dev.ps1 services)\n"
-          f"Passwords are in backend\\.env (RAAHI_DEMO_PASSWORD_...). Stop with Ctrl+C.", flush=True)
+    if live:
+        print(f"RAAHI, Gurugram, live operation (prototype, not for real emergencies): {base}/\n"
+              f"  one sign-in for every role. Records: PostgreSQL. No simulation runs here\n"
+              f"  passwords are in backend\\.env (RAAHI_DEMO_PASSWORD_...). Stop with Ctrl+C.", flush=True)
+    else:
+        print(f"Raahi.ai ({city}), DEMO with simulated data:{' ' * (8 - len(city))} {base}/          one sign-in for every role\n"
+              f"  users: sender, dispatcher, driver, receiver, operator, authority (all in backend/config/{CITIES[city]['demo']})\n"
+              f"Transfer API:       {base}/api/      (see frontend/handoff/API.md)\n"
+              f"  screens allowed from: {', '.join(frontend_origins()) or 'this address only (RAAHI_FRONTEND_ORIGINS)'}\n"
+              f"Older screens:      {base}/classic/ and {base}/drive/ (user: driver)\n"
+              f"Operator dashboard: {base}/ops/     (users: operator, operator2, authority)\n"
+              f"Gurugram V1:        {base}/gurugram/ (any user; operator checks hospital access. Needs backend/scripts/dev.ps1 services)\n"
+              f"Passwords are in backend\\.env (RAAHI_DEMO_PASSWORD_...). Stop with Ctrl+C.", flush=True)
     if city == "delhi":
         recorder = bus_recorder.status().splitlines()
         print("Bus recorder: " + " ".join(line for line in recorder[:2] if not line.startswith("last good")), flush=True)

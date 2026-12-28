@@ -8,6 +8,8 @@ driver_remind_s: 300       # the hospital has confirmed, but the driver has not 
 driver_late_s: 600         # ... and tell the ambulance service, who may then free the ambulance. It is never freed by itself
 near_minutes: [10, 5]      # tell the receiving hospital when the ambulance is this near
 position_stale_s: 30       # an older position is marked stale
+capacity_stale_h: 6        # live operation: what a hospital said it can take counts for this long
+forget_place_h: 12         # live operation: a driver's last known place is deleted after this long
 jump_m: 500                # farther than this AND faster than jump_kmh from the last position: not believed until a second one agrees
 jump_kmh: 200
 eta_refresh_s: 10          # how often the arrival estimate is worked out again

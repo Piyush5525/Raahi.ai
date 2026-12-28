@@ -1,12 +1,16 @@
 {
- "case_id": "VqT0ERbzQ88l",
+ "case_id": "HV_huERwwehw",
  "position": {
   "lat": 28.593,
   "lon": 77.23,
-  "at": "2026-12-27T17:32:48.462273+00:00",
+  "at": "2026-12-28T08:28:08.016254+00:00",
   "age_s": 0,
   "stale": false,
-  "simulated": false
+  "simulated": false,
+  "accuracy_m": null,
+  "speed_kmh": null,
+  "heading": null,
+  "received_at": "2026-12-28T08:28:08.016254+00:00"
  },
  "eta": {
   "label": "estimate, not validated for ambulances",
@@ -14,8 +18,8 @@
   "minutes_low": 7.5,
   "minutes_high": 13.0,
   "distance_m": 3249,
-  "arrive_at": "2026-12-27T17:42:26.985645+00:00",
-  "calculated_at": "2026-12-27T17:32:46.917953+00:00",
+  "arrive_at": "2026-12-28T08:37:46.837528+00:00",
+  "calculated_at": "2026-12-28T08:28:06.769836+00:00",
   "method": "road_map",
   "how": "Shortest time on our own road map, using 100% road type median speeds. No live traffic from Google.",
   "speed_sources": {
@@ -23,7 +27,7 @@
   },
   "live_bus_age_min": null,
   "bus_data_until": "2026-12-23T16:00:00+00:00",
-  "bus_data_age_h": 97.5,
+  "bus_data_age_h": 112.5,
   "to": "pickup",
   "live_position": true
  },

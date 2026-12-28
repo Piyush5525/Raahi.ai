@@ -3,16 +3,16 @@
   "cases": 1,
   "average_minutes": {
    "waiting_for_hospital": 0.01,
-   "waiting_for_ambulance": 0.07,
-   "driver_accepts": 0.01,
-   "getting_ready_to_go": 0.01,
-   "driving_to_patient": 0.01,
+   "waiting_for_ambulance": 0.06,
+   "driver_accepts": 0.0,
+   "getting_ready_to_go": 0.02,
+   "driving_to_patient": 0.0,
    "loading_patient": 0.0,
    "leaving": 0.01,
    "travel_to_hospital": 0.47,
    "handover": 0.0,
    "hospital_confirms": 0.0,
-   "total": 0.58
+   "total": 0.57
   },
   "slowest": "travel_to_hospital"
  },

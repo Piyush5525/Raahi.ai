@@ -2,8 +2,8 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Raahi.ai transfer API",
-  "version": "1.5.2",
-  "description": "SIMULATED demo. See API.md."
+  "version": "1.6.0",
+  "description": "See API.md. A prototype, not for real emergencies."
  },
  "paths": {
   "/api/login": {
@@ -3265,11 +3265,26 @@
       "title": "Driver Name"
      },
      "lat": {
-      "type": "number",
-      "title": "Lat"
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lat",
+      "description": "null: nobody knows where it is, because the driver's phone has not shared it"
      },
      "lon": {
-      "type": "number",
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Lon"
      },
      "free": {
@@ -3286,6 +3301,17 @@
        }
       ],
       "title": "Case Id"
+     },
+     "tracking": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Tracking"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "only in live operation, not in the demo"
      }
     },
     "additionalProperties": false,
@@ -3352,11 +3378,26 @@
       "title": "Driver Name"
      },
      "lat": {
-      "type": "number",
-      "title": "Lat"
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lat",
+      "description": "null: nobody knows where it is, because the driver's phone has not shared it"
      },
      "lon": {
-      "type": "number",
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Lon"
      },
      "free": {
@@ -3373,6 +3414,17 @@
        }
       ],
       "title": "Case Id"
+     },
+     "tracking": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Tracking"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "only in live operation, not in the demo"
      },
      "right_type": {
       "type": "boolean",
@@ -3400,7 +3452,15 @@
       "title": "Warnings"
      },
      "estimate": {
-      "$ref": "#/components/schemas/Estimate"
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Estimate"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null when nobody knows where the ambulance is"
      }
     },
     "additionalProperties": false,
@@ -4326,6 +4386,48 @@
       ],
       "title": "Age S",
       "description": "seconds since the phone measured it: (Date.now() - position.timestamp) / 1000. Left out: just now"
+     },
+     "accuracy_m": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 100000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accuracy M",
+      "description": "coords.accuracy, only as the phone gives it"
+     },
+     "speed_kmh": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 400.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Speed Kmh",
+      "description": "coords.speed * 3.6, only if the phone gives it"
+     },
+     "heading": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 360.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Heading",
+      "description": "coords.heading, only if the phone gives it"
      }
     },
     "additionalProperties": false,
@@ -4361,6 +4463,52 @@
      "simulated": {
       "type": "boolean",
       "title": "Simulated"
+     },
+     "accuracy_m": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accuracy M",
+      "description": "as the phone gave it; null if it did not"
+     },
+     "speed_kmh": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Speed Kmh"
+     },
+     "heading": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Heading"
+     },
+     "received_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Received At",
+      "description": "when the server got it; `at` is when the phone measured it"
      }
     },
     "additionalProperties": false,
@@ -4400,6 +4548,18 @@
         "type": "null"
        }
       ]
+     },
+     "inside_hospital": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Inside Hospital",
+      "description": "the ambulance is inside the verified edge of the receiving hospital: ask the driver \"are you there?\". Never a step by itself"
      },
      "ignored": {
       "anyOf": [
@@ -5098,6 +5258,25 @@
       "type": "array",
       "title": "Missing Text"
      },
+     "unknown": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "icu_bed",
+        "ventilator",
+        "oxygen",
+        "blood",
+        "specialist",
+        "cath_lab",
+        "operation_theatre",
+        "other"
+       ]
+      },
+      "type": "array",
+      "title": "Unknown",
+      "description": "the hospital has not said whether it has these: call them. Not the same as missing",
+      "default": []
+     },
      "ask_hospital": {
       "items": {
        "type": "string"
@@ -5434,6 +5613,57 @@
      "attempt"
     ],
     "title": "TimelineStep"
+   },
+   "Tracking": {
+    "properties": {
+     "state": {
+      "type": "string",
+      "enum": [
+       "live",
+       "stale",
+       "off",
+       "never"
+      ],
+      "title": "State",
+      "description": "off: the driver stopped sharing; never: no place was ever shared"
+     },
+     "age_s": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Age S"
+     },
+     "accuracy_m": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accuracy M"
+     },
+     "connected": {
+      "type": "boolean",
+      "title": "Connected",
+      "description": "the driver's screen has a live connection"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "state",
+     "age_s",
+     "accuracy_m",
+     "connected"
+    ],
+    "title": "Tracking"
    },
    "ValidationError": {
     "properties": {

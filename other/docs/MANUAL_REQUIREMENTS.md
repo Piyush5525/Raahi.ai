@@ -1,15 +1,19 @@
-# Things only a person can do
+# Accounts, keys and permissions that only you can arrange
 
-| what | why | needed for |
-|---|---|---|
-| Free space on drive C: (under 3 GB left) | Docker keeps its data there and stops when it is full | now |
-| Check the Cesium key at ion.cesium.com: only public reading, only our own addresses | browsers can see this key. The program could not read its rights | before anyone else uses the map |
-| Limit the Google key to the Routes API and set a daily limit | avoids costs if the key leaks | before anyone else uses the app |
-| Written permission from TomTom | the terms exclude live navigation and health-critical use (`tomtom_terms.md`) | showing or using live traffic |
-| Visit or call the five hospitals: entry gate, exit gate, drop-off, approach road, height limit, opening hours | 0 of 20 are verified; map data cannot prove them | any real ambulance route |
-| Ask the hospitals about beds and transfers | always shown as unknown | real transfers |
-| Keep a copy of the hospital files | `backend/data/hospitals` is not in Git | a new computer |
-| A real phone for the ambulance position | none was tried | live tracking |
-| Cesium paid plan | the free plan is not for commercial use | selling the product |
+28 December 2026. For the owner. The list of all other work for a person is in `REMAINING_MANUAL_WORK.md`.
 
-The list for each hospital is at the end of `backend/results/v1/access_verification.md`. After a visit, sign in as `operator`, choose the hospital and press "Check or correct". A source and a date are needed.
+| | What | Where | Why |
+|---|---|---|---|
+| 1 | Add this computer's public address to the key's allowed list | Mappls console | Mappls refused us part of the day |
+| 2 | Limit the browser key to `http://127.0.0.1:8000/*` and `http://localhost:8000/*` and to the Maps JavaScript API; limit the other key to the Routes API | Google console | a browser key can be read by anybody who sees the page |
+| 3 | A daily limit for both, and a budget warning | Google console | Google charges by itself above the free amount |
+| 4 | Limit the key to the same addresses | Mapbox account | the same |
+| 5 | Only public reading, and only our addresses | Cesium ion | the same |
+| 6 | Ask in writing whether use with ambulances is allowed | Google, Mapbox, Mappls, TomTom | Google's terms exclude emergency response; free Mapbox use is for trying out only |
+| 7 | A Map ID of your own (free) | Google console | real 3D buildings on the Google map |
+| 8 | Written permission for its road data | GMDA, by mail | `GOVERNMENT_DATA_REQUIREMENTS.md` |
+| 9 | Read the licence of the hospital directory and download it | AIKosh | a second source for hospital places |
+
+**No new key is needed** for what works today. `route_traffic` of Mappls and an incident feed would be extras and may cost money.
+
+The free plan of Cesium is not for commercial use.

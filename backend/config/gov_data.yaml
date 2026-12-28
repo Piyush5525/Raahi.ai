@@ -1,0 +1,15 @@
+# Government data. OFF: nothing is imported until a person sets enabled to true, and that needs a written permission or an open licence.
+enabled: false
+allowed_hosts: []        # official GIS services that we may ask, once their owner has agreed in writing. Example: [gis.example.gov.in]
+max_mb: 200
+max_features: 200000
+duplicate_hospital_m: 150    # ASSUMPTION: two records this near with a like name may be one hospital
+match:                       # ASSUMPTIONS for saying that a government line and an OpenStreetMap road are the same road
+  near_m: 15
+  angle_deg: 25
+  least_share: 0.6           # this much of the line must run along OpenStreetMap roads
+fresh_days:                  # older than this is history. No age makes a record a live closure
+  roads: 365
+  road_condition: 90
+  hospitals: 365
+  boundary: 1825

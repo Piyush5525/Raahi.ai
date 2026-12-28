@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILES, env_file_encoding="utf-8-sig", extra="ignore", env_ignore_empty=True)
 
     google_key: SecretStr | None = named("GOOGLE_MAPS_API_KEY", "Google_Routes_API")
+    # made for browsers and limited to our addresses at Google; never the key of Google Routes above
+    google_browser_key: SecretStr | None = named("VITE_GOOGLE_MAPS_API_KEY", "GOOGLE_MAPS_BROWSER_KEY")
+    google_map_id: str = "DEMO_MAP_ID"  # Google's own id for trying markers out; make one of your own in the Google console
+    mapbox_token: SecretStr | None = named("MAPBOX_ACCESS_TOKEN", "MAPBOX_API")  # a public token (pk.), asked from here so that its use is counted
+    mappls_key: SecretStr | None = named("MAPPLS_API_KEY", "Mappls_MapmyIndia")  # stays on this server
     cesium_token: SecretStr | None = named("CESIUM_ION_ACCESS_TOKEN", "cesium_ion")
     here_key: SecretStr | None = named("HERE_API_KEY")  # optional, no provider is written for it
     tomtom_key: SecretStr | None = named("TOMTOM_API_KEY")

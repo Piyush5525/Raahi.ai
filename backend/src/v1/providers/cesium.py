@@ -1,11 +1,12 @@
-"""What a screen needs for its map. The Cesium token is made to be used in a browser; it is given only to people who are signed in
-and is never built into the page."""
+"""What a screen needs for its maps. The Cesium token and Google's browser key are made to be used in a browser; they are given only to
+people who are signed in and are never built into the page."""
 
 
 class Maps:
-    def __init__(self, area, token):
-        self.area, self.token = area, token
+    def __init__(self, area, token, google_key=None, google_map_id=None, mode="demo"):
+        self.area, self.token, self.google_key, self.google_map_id, self.mode = area, token, google_key, google_map_id, mode
 
     def map_config(self):
         return {"centre": self.area["centre"], "bbox": self.area["bbox"], "cesium_token": self.token,
+                "google_maps_key": self.google_key, "google_map_id": self.google_map_id, "mode": self.mode,
                 "attribution": {"text": "© OpenStreetMap contributors, ODbL 1.0", "url": "https://www.openstreetmap.org/copyright"}}

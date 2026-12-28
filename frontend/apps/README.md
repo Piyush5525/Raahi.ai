@@ -6,7 +6,7 @@ Navigation for Gurugram that warns drivers about closures and delays, and a dash
 |---|---|
 | `apps/mobile` | One Android and iPhone app: hospital side and ambulance driver side (React Native, Expo, Mapbox) |
 | `apps/dashboard` | The web: hospital side and traffic control side (React, Mapbox) |
-| `apps/desktop` | The same dashboard as one Windows and Mac app (Electron) |
+| `apps/desktop` | A window onto the running server for Windows and Mac (Electron). It holds no pages of its own |
 | `packages/shared` | Rules, types and API client used by all of them |
 | `docs/API.md` | Backend calls for routes, road alerts and traffic control |
 | `docs/API-HOSPITAL.md` | Backend calls for hospitals and ambulance drivers |
@@ -15,9 +15,9 @@ Navigation for Gurugram that warns drivers about closures and delays, and a dash
 
 | Account role | Web | Android and iPhone |
 |---|---|---|
-| `hospital` | Yes | Yes |
-| `driver` | No | Yes |
-| `reviewer` (traffic control) | Yes | No |
+| sending hospital, receiving hospital | Yes | Yes |
+| driver | Yes | Yes |
+| ambulance service, operator, authority | Yes | No |
 
 The account decides which side opens.
 
@@ -34,7 +34,7 @@ After any change to `.env`, stop the app and start it again. Rebuild the phone a
 | To open | Run | Also needed |
 |---|---|---|
 | Web dashboard | `npm run web`, then open http://localhost:5173 | |
-| Desktop app | `npm run desktop` | |
+| Desktop app | `npm run desktop` | The backend running. Another server: `RAAHI_SERVER=https://...` |
 | Android app | `npm run android` | Android Studio, with an emulator running or a phone plugged in |
 | iPhone app | `npm run ios` | A Mac with Xcode |
 

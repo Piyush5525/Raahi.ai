@@ -4,15 +4,17 @@
 #   services   database, cache and road router in Docker; tables and hospital data. Safe to repeat
 #   map        Gurugram roads from OpenStreetMap (about 56 MB, once), road graph, OSRM files
 #   build      the screens
-#   backend    the server with the built screens: http://127.0.0.1:8000/   (Ctrl+C stops it)
+#   backend    the server with the built screens, live operation: http://127.0.0.1:8000/   (Ctrl+C stops it)
+#   demo       the same with SIMULATED ambulances and patients in a database of its own. For development only
 #   frontend   the screens while you change them: http://localhost:5173/   (needs backend too, and
 #              RAAHI_FRONTEND_ORIGINS=http://localhost:5173 in backend\.env)
 #   health     what is running
 #   verify     a few live requests to TomTom, Google and Cesium. Counts towards your free allowance
+#   peak       what Google, Mapbox and Mappls answer for the five hospitals and the main roads now (about 55 requests, 3 minutes)
 #   report     hospital data quality and access reports
-#   test       all tests
+#   test       all tests, also those that need PostgreSQL (in databases of their own)
 #   stop       stops the Docker services. The data stays
-param([Parameter(Position = 0)][ValidateSet("install", "services", "map", "build", "backend", "frontend", "health", "verify", "report", "test", "stop")][string]$Command = "health", [int]$Port = 8000)
+param([Parameter(Position = 0)][ValidateSet("install", "services", "map", "build", "backend", "demo", "frontend", "health", "verify", "peak", "report", "test", "stop")][string]$Command = "health", [int]$Port = 8000)
 
 $ErrorActionPreference = "Stop"
 $Root = (Resolve-Path "$PSScriptRoot\..\..").Path
@@ -51,10 +53,10 @@ switch ($Command) {
         Push-Location frontend\web; try { Invoke-Checked { npm run build } } finally { Pop-Location }
         Push-Location frontend\apps; try { Invoke-Checked { npm run build -w "@raahi/dashboard" } } finally { Pop-Location }
     }
-    "backend" {
+    { $_ -in "backend", "demo" } {
         if (Test-Port $Port) { throw "Port $Port is in use. Is the server running already? Or choose another: -Port 8010" }
         $env:RAAHI_AI = "off"   # V1 uses no AI model and no GPU
-        & $Python backend\src\api_run.py --port $Port
+        if ($Command -eq "demo") { & $Python backend\src\api_run.py --port $Port --demo } else { & $Python backend\src\api_run.py --port $Port }
     }
     "frontend" { Push-Location frontend\apps; try { npm run web } finally { Pop-Location } }
     "health" {
@@ -63,9 +65,11 @@ switch ($Command) {
         & $Python backend\src\v1\verify.py --local
     }
     "verify" { & $Python backend\src\v1\verify.py }
+    "peak" { & $Python backend\scripts\check_providers.py }
     "report" { Invoke-Checked { & $Python backend\src\v1\quality.py } }
     "test" {
         Invoke-Checked { & $Python -m pytest -q }
+        Invoke-Checked { & $Python backend\scripts\test_postgres.py }
         Push-Location frontend\apps; try { Invoke-Checked { npm test } } finally { Pop-Location }
     }
     "stop" { Invoke-Compose --profile routing stop; Write-Host "Stopped. The data is kept. A server started with 'backend' is stopped with Ctrl+C in its own window." }

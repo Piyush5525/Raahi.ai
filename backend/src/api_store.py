@@ -1,8 +1,9 @@
-"""Storage for the backend. SQLite today; every query is in this file so that PostgreSQL can replace it
-(see other/docs/storage.md). Incidents are not stored: System 5 works them out again from the stored events."""
+"""Storage for the backend: an SQLite file for the demo and the tests, PostgreSQL (pg_ops.py) for live operation.
+Every query is in this file (see other/docs/storage.md). Incidents are not stored: System 5 works them out again from the stored events."""
 import json
-import sqlite3
 import threading
+
+from pg_ops import connect
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (username TEXT PRIMARY KEY, role TEXT NOT NULL, salt BLOB NOT NULL,
@@ -20,8 +21,7 @@ CREATE TABLE IF NOT EXISTS track (trip_id TEXT NOT NULL, at TEXT NOT NULL, lat R
 
 class Store:
     def __init__(self, path):
-        self.db = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
-        self.db.row_factory = sqlite3.Row
+        self.db = connect(path)
         self.lock = threading.RLock()
         self.db.execute("PRAGMA secure_delete = ON")  # deleted tracks are overwritten, not only unlinked
         self.db.executescript(SCHEMA)

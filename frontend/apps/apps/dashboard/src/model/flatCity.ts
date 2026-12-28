@@ -1,5 +1,5 @@
 import { lineLength, pointAt, type Geo, type LngLat } from '@raahi/shared';
-import { EMPTY, HOME, LINE_COLOR, STATUS_COLOR, type MapEngine, type Move, type Scene } from './engine';
+import { covered, EMPTY, HOME, LINE_COLOR, STATUS_COLOR, type Camera, type MapEngine, type Move, type Scene } from './engine';
 
 const SIZE: Record<string, [number, number]> = { motorway: [5, 0], trunk: [5, 0], primary: [4, 0], secondary: [3, 0], tertiary: [2, 0], unclassified: [1.2, 13], residential: [1, 13.5], living_street: [1, 14], service: [0.8, 15], road: [1, 14] };
 interface Road { line: Float64Array; box: [number, number, number, number]; kind: string; name: string }
@@ -7,12 +7,13 @@ const X = (lng: number) => (lng + 180) / 360, Y = (lat: number) => { const s = M
 
 /** A plain flat map of our own OpenStreetMap roads. For the driver, and for a computer that cannot draw 3D. Uses no map service. */
 export class FlatCity implements MapEngine {
-  private c = document.createElement('canvas'); private s: Scene = EMPTY; private roads: Road[] = []; private night = false; private at = { x: X(HOME.center[0]), y: Y(HOME.center[1]), zoom: HOME.zoom }; private frame = 0; private watch: ResizeObserver;
+  private c = document.createElement('canvas'); private s: Scene = EMPTY; private roads: Road[] = []; private night = false; private at = { x: 0, y: 0, zoom: HOME.zoom }; private frame = 0; private watch: ResizeObserver;
   private held = new Map<number, { x: number; y: number }>(); private moved = 0; private note: HTMLElement;
-  constructor(private el: HTMLElement, roads: Promise<Geo>) {
+  constructor(private el: HTMLElement, roads: Promise<Geo>, start: Camera = HOME) {
+    this.look(start);
     this.c.className = 'flat'; this.c.tabIndex = 0; this.c.setAttribute('aria-label', 'Flat road map. Arrow keys move it, plus and minus zoom.'); el.append(this.c);
     this.note = document.createElement('p'); this.note.className = 'credit'; this.note.innerHTML = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>'; el.append(this.note);
-    this.watch = new ResizeObserver(() => this.draw()); this.watch.observe(el);
+    this.watch = new ResizeObserver(() => { this.clear = null; this.draw(); }); this.watch.observe(el);
     this.c.addEventListener('wheel', e => { e.preventDefault(); this.zoom(e.deltaY < 0 ? 0.3 : -0.3, e.offsetX, e.offsetY); }, { passive: false });
     this.c.addEventListener('pointerdown', e => { this.c.setPointerCapture(e.pointerId); this.held.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); if (this.held.size === 1) this.moved = 0; });
     this.c.addEventListener('pointermove', e => this.drag(e));
@@ -22,8 +23,11 @@ export class FlatCity implements MapEngine {
   }
   private road(l: LngLat[], kind: string, name: string): Road { const line = new Float64Array(l.length * 2), box: Road['box'] = [9, 9, -9, -9]; l.forEach((p, i) => { const x = X(p[0]), y = Y(p[1]); line[2 * i] = x; line[2 * i + 1] = y; box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); }); return { line, box, kind, name }; }
   private get k() { return 512 * 2 ** this.at.zoom; }
-  /** The middle of the free part of the map, clear of the side cards. */
-  private get middle() { const w = this.el.clientWidth, h = this.el.clientHeight; return innerWidth >= 900 && w > 900 ? { x: 310 + (w - 670) / 2, y: h / 2 } : { x: w / 2, y: h / 2 }; }
+  /** The middle of the free part of the map, clear of the cards. Fixed until the layout changes, so that the map does not jump. */
+  private get middle() { const w = this.el.clientWidth, h = this.el.clientHeight, c = (this.clear ??= covered()); return { x: c.left + (w - c.left - c.right) / 2, y: c.top + (h - c.top - c.bottom) / 2 }; }
+  private clear: ReturnType<typeof covered> | null = null;
+  camera() { return { center: [this.at.x * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - 2 * this.at.y))) * 180) / Math.PI] as LngLat, zoom: this.at.zoom }; }
+  look(c: Camera) { this.at = { x: X(c.center[0]), y: Y(c.center[1]), zoom: c.zoom }; this.draw(); }
   private px(p: LngLat) { const m = this.middle; return { x: (X(p[0]) - this.at.x) * this.k + m.x, y: (Y(p[1]) - this.at.y) * this.k + m.y }; }
   private place(x: number, y: number): LngLat { const m = this.middle, wx = (x - m.x) / this.k + this.at.x, wy = (y - m.y) / this.k + this.at.y; return [wx * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - 2 * wy))) * 180) / Math.PI]; }
   private shift(dx: number, dy: number) { this.at.x += dx / this.k; this.at.y += dy / this.k; this.draw(); }
@@ -50,16 +54,17 @@ export class FlatCity implements MapEngine {
     for (const kind of Object.keys(SIZE).reverse()) { const all = seen.filter(o => o.kind === kind); if (!all.length) continue; g.beginPath(); for (const o of all) { g.moveTo(o.line[0] * k + ox, o.line[1] * k + oy); for (let i = 2; i < o.line.length; i += 2) g.lineTo(o.line[i] * k + ox, o.line[i + 1] * k + oy); } g.lineWidth = SIZE[kind][0] * wide; g.strokeStyle = this.night ? (SIZE[kind][0] > 3 ? '#5b62a8' : '#363b70') : SIZE[kind][0] > 3 ? '#f3cf8a' : '#ffffff'; g.stroke(); }
     const stroke = (l: LngLat[], colour: string, width: number, dash: number[] = []) => { if (l.length < 2) return; g.beginPath(); l.forEach((p, i) => { const q = this.px(p); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); g.setLineDash(dash); g.strokeStyle = colour; g.lineWidth = width; g.stroke(); g.setLineDash([]); };
     for (const t of [...this.s.trips].sort((a, b) => Number(a.on) - Number(b.on))) { stroke(t.line, '#fff', t.on ? 11 : 6); stroke(t.line, t.on ? '#0fa968' : '#8e95bd', t.on ? 7 : 4); }
-    for (const tone of ['other', 'main', 'slow', 'mark', 'closed'] as const) for (const l of this.s.lines) if (l.tone === tone) { stroke(l.line, '#fff', tone === 'other' ? 7 : 11); stroke(l.line, LINE_COLOR[tone], tone === 'other' ? 4 : 7); if (tone === 'closed') stroke(l.line, '#fff', 3, [4, 6]); }
+    for (const tone of ['other', 'main', 'slow', 'mark', 'seg', 'closed'] as const) for (const l of this.s.lines) if (l.tone === tone) { if (tone !== 'seg') stroke(l.line, '#fff', tone === 'other' ? 7 : 12); stroke(l.line, l.color ?? LINE_COLOR[tone], tone === 'other' ? 4 : tone === 'seg' ? 4 : 8); if (tone === 'closed') stroke(l.line, '#fff', 3, [4, 6]); }
     for (const i of this.s.incidents) stroke(i.path, STATUS_COLOR[i.status], 6);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     const taken: [number, number, number, number][] = [], free = (x: number, y: number, a: number, b: number) => { if (taken.some(t => x < t[2] && a > t[0] && y < t[3] && b > t[1])) return false; taken.push([x, y, a, b]); return true; };
-    const words = (text: string, x: number, y: number, size: number) => { g.font = `600 ${size}px "Figtree Variable", "Segoe UI", sans-serif`; const half = g.measureText(text).width / 2 + 3; if (!free(x - half, y - size, x + half, y + size)) return; g.lineWidth = 4; g.strokeStyle = this.night ? '#14173a' : '#fff'; g.strokeText(text, x, y); g.fillStyle = this.night ? '#eef0ff' : '#1d2147'; g.fillText(text, x, y); };
+    const words = (text: string, x: number, y: number, size: number): boolean => { g.font = `600 ${size}px "Figtree Variable", "Segoe UI", sans-serif`; const half = g.measureText(text).width / 2 + 3; if (!free(x - half, y - size, x + half, y + size)) return false; g.lineWidth = 4; g.strokeStyle = this.night ? '#14173a' : '#fff'; g.strokeText(text, x, y); g.fillStyle = this.night ? '#eef0ff' : '#1d2147'; g.fillText(text, x, y); return true; };
     const dot = (p: LngLat, size: number, colour: string, sign: string) => { const q = this.px(p); g.beginPath(); g.arc(q.x, q.y, size, 0, 7); g.fillStyle = colour; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = `700 ${size}px "Figtree Variable", sans-serif`; g.fillText(sign, q.x, q.y + 1); free(q.x - size, q.y - size, q.x + size, q.y + size); return q; };
     for (const v of this.s.incidents) dot(lineLength(v.path) > 0 ? pointAt(v.path, lineLength(v.path) * 0.4) : v.path[0], v.id === this.s.selected ? 15 : 11, STATUS_COLOR[v.status], '!');
     const tone = { plain: ['#d93636', 'H'], on: ['#4f55e0', 'H'], from: ['#0b7a49', 'A'], to: ['#d93636', 'B'] } as const;
     const marks = this.s.hospitals.map(v => ({ v, q: dot(v.at, v.tone === 'plain' ? 12 : 16, tone[v.tone][0], tone[v.tone][1]) }));
-    for (const { v, q } of marks) words(v.name, q.x, q.y + 28, 13);
+    g.font = '600 13px "Figtree Variable", "Segoe UI", sans-serif';
+    for (const { v, q } of [...marks].sort((a, b) => Number(a.v.tone === 'plain') - Number(b.v.tone === 'plain'))) { const side = g.measureText(v.name).width / 2 + 24; [[0, 28], [0, -28], [side, 0], [-side, 0]].some(([x, y]) => words(v.name, q.x + x, q.y + y, 13)); }
     if (this.s.pin) dot(this.s.pin, 10, '#d93636', '+');
     for (const t of this.s.trips) if (t.at) this.car(g, t.at, t.on ? 18 : 14, t.urgent ? '#b82626' : '#4a50d9', 1);
     if (this.s.car) this.car(g, this.s.car.at, 19, '#4a50d9', this.s.car.lost ? 0.45 : 1);
@@ -69,8 +74,12 @@ export class FlatCity implements MapEngine {
   setScene(s: Scene) { const was = this.s.traffic; this.s = s; if (s.follow && s.car && !s.car.lost) { this.at.x = X(s.car.at[0]); this.at.y = Y(s.car.at[1]); this.at.zoom = Math.max(this.at.zoom, 14.8); } if (s.traffic && !was) s.onTraffic({ state: 'failed', at: Date.now() }); this.draw(); }
   setNight(n: boolean) { this.night = n; this.draw(); }
   setView() { /* there is only one */ }
-  focus(p: LngLat, zoom = 15.6) { this.at = { x: X(p[0]), y: Y(p[1]), zoom }; this.draw(); }
-  fit(points: LngLat[]) { if (points.length < 2) return; const xs = points.map(p => X(p[0])), ys = points.map(p => Y(p[1])), a = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], w = innerWidth >= 900 && this.el.clientWidth > 900 ? this.el.clientWidth - 740 : this.el.clientWidth - 60, h = this.el.clientHeight - 180; this.at = { x: (a[0] + a[1]) / 2, y: (a[2] + a[3]) / 2, zoom: Math.min(16, Math.log2(Math.min(Math.max(80, w) / Math.max(1e-9, a[1] - a[0]), Math.max(80, h) / Math.max(1e-9, a[3] - a[2])) / 512)) }; this.draw(); }
-  move(m: Move) { if (m === 'in') this.zoom(0.7); else if (m === 'out') this.zoom(-0.7); else if (m === 'home') { this.at = { x: X(HOME.center[0]), y: Y(HOME.center[1]), zoom: HOME.zoom }; this.draw(); } }
+  focus(p: LngLat, zoom = 15.6) { this.clear = null; this.at = { x: X(p[0]), y: Y(p[1]), zoom }; this.draw(); }
+  fit(points: LngLat[]) {
+    if (!points.length) return; if (points.length < 2) return this.focus(points[0]);
+    const xs = points.map(p => X(p[0])), ys = points.map(p => Y(p[1])), a = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], c = (this.clear = covered()), w = this.el.clientWidth - c.left - c.right, h = this.el.clientHeight - c.top - c.bottom;
+    this.at = { x: (a[0] + a[1]) / 2, y: (a[2] + a[3]) / 2, zoom: Math.min(16, Math.log2(Math.min(Math.max(80, w) / Math.max(1e-9, a[1] - a[0]), Math.max(80, h) / Math.max(1e-9, a[3] - a[2])) / 512)) }; this.draw();
+  }
+  move(m: Move) { if (m === 'in') this.zoom(0.7); else if (m === 'out') this.zoom(-0.7); else if (m === 'home') this.look(HOME); }
   destroy() { cancelAnimationFrame(this.frame); this.watch.disconnect(); this.c.remove(); this.note.remove(); }
 }

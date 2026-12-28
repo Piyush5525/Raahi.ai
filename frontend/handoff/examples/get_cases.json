@@ -1,23 +1,23 @@
 {
  "cases": [
   {
-   "id": "VqT0ERbzQ88l",
+   "id": "HV_huERwwehw",
    "status": "closed",
    "hospital_answer": {
     "state": "accepted_with_limits",
-    "asked_at": "2026-12-27T17:32:47.798264+00:00",
-    "answered_at": "2026-12-27T17:32:48.112345+00:00",
+    "asked_at": "2026-12-28T08:28:07.351482+00:00",
+    "answered_at": "2026-12-28T08:28:07.668357+00:00",
     "reason": null,
     "limits": "SIMULATED: ICU bed free in 30 minutes",
     "cannot_provide": [],
     "reminders": 0,
     "reminded_at": null
    },
-   "patient_code": "P-TPYJB",
+   "patient_code": "P-SKTH6",
    "simulated": true,
-   "created_at": "2026-12-27T17:32:43.186094+00:00",
-   "updated_at": "2026-12-27T17:33:17.759592+00:00",
-   "closed_at": "2026-12-27T17:33:17.759592+00:00",
+   "created_at": "2026-12-28T08:28:02.981606+00:00",
+   "updated_at": "2026-12-28T08:28:37.097484+00:00",
+   "closed_at": "2026-12-28T08:28:37.097484+00:00",
    "cancel_reason": null,
    "priority": "critical",
    "needs": [
@@ -64,7 +64,7 @@
       "lon": 77.209
      },
      "reason": "SIMULATED: cath lab is being repaired",
-     "at": "2026-12-27T17:32:47.581686+00:00"
+     "at": "2026-12-28T08:28:07.034884+00:00"
     }
    ],
    "ambulance": {
@@ -78,7 +78,7 @@
      "monitor",
      "blood_box"
     ],
-    "assigned_at": "2026-12-27T17:32:47.123413+00:00"
+    "assigned_at": "2026-12-28T08:28:06.880764+00:00"
    },
    "driver_step": "handover_done",
    "next_action": null,
@@ -91,18 +91,18 @@
     "missing": [
      "monitor"
     ],
-    "at": "2026-12-27T17:32:48.125769+00:00",
+    "at": "2026-12-28T08:28:07.678847+00:00",
     "blocks": false
    },
    "help": {
     "kind": "blocked",
-    "at": "2026-12-27T17:32:48.473084+00:00",
-    "seen_at": "2026-12-27T17:32:48.783589+00:00"
+    "at": "2026-12-28T08:28:08.024966+00:00",
+    "seen_at": "2026-12-28T08:28:08.235577+00:00"
    },
    "confirmation": {
     "state": "confirmed",
-    "driver_at": "2026-12-27T17:33:17.724127+00:00",
-    "hospital_at": "2026-12-27T17:33:17.759592+00:00",
+    "driver_at": "2026-12-28T08:28:37.070887+00:00",
+    "hospital_at": "2026-12-28T08:28:37.097484+00:00",
     "reminders": 0,
     "reminded_at": null,
     "not_arrived_at": null,
@@ -119,7 +119,7 @@
      },
      "status": "ready",
      "who": "ICU nurse in charge",
-     "updated_at": "2026-12-27T17:32:50.313857+00:00"
+     "updated_at": "2026-12-28T08:28:10.135993+00:00"
     },
     {
      "id": "cath_lab",
@@ -129,7 +129,7 @@
      },
      "status": "ready",
      "who": "ICU nurse in charge",
-     "updated_at": "2026-12-27T17:32:50.322825+00:00"
+     "updated_at": "2026-12-28T08:28:10.146055+00:00"
     },
     {
      "id": "oxygen",
@@ -139,7 +139,7 @@
      },
      "status": "ready",
      "who": "ICU nurse in charge",
-     "updated_at": "2026-12-27T17:32:50.333301+00:00"
+     "updated_at": "2026-12-28T08:28:10.154050+00:00"
     },
     {
      "id": "entry_gate",
@@ -149,7 +149,7 @@
      },
      "status": "ready",
      "who": null,
-     "updated_at": "2026-12-27T17:32:50.342990+00:00"
+     "updated_at": "2026-12-28T08:28:10.164959+00:00"
     }
    ],
    "readiness": {

@@ -1,9 +1,11 @@
-"""Storage of the patient transfer workflow: same SQLite file as the rest, on a connection of its own. Every query
+"""Storage of the patient transfer workflow: same database as the rest, on a connection of its own. Every query
 is here. A case is one JSON document; what must be unique or searched has its own column."""
 import contextlib
 import json
 import sqlite3
 import threading
+
+from pg_ops import connect
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS audit (seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, actor TEXT NOT NULL,
@@ -24,12 +26,15 @@ CREATE TABLE IF NOT EXISTS wf_inbox (who TEXT NOT NULL, seq INTEGER NOT NULL, PR
 CREATE TABLE IF NOT EXISTS wf_alerts (id TEXT PRIMARY KEY, case_id TEXT NOT NULL, open INTEGER NOT NULL,
     data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS wf_track (seq INTEGER PRIMARY KEY AUTOINCREMENT, case_id TEXT NOT NULL, at TEXT NOT NULL,
-    lat REAL NOT NULL, lon REAL NOT NULL, simulated INTEGER NOT NULL, phone_seq INTEGER);
+    lat REAL NOT NULL, lon REAL NOT NULL, simulated INTEGER NOT NULL, phone_seq INTEGER,
+    accuracy_m REAL, speed_kmh REAL, heading REAL, received_at TEXT);
+CREATE TABLE IF NOT EXISTS wf_duty (driver TEXT PRIMARY KEY, sharing INTEGER NOT NULL, since TEXT NOT NULL, data TEXT);
+CREATE TABLE IF NOT EXISTS wf_capacity (hospital TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS wf_track_case ON wf_track (case_id, seq);
 CREATE TABLE IF NOT EXISTS wf_step_times (case_ref TEXT PRIMARY KEY, simulated INTEGER NOT NULL, data TEXT NOT NULL);
 """
 TABLES = ("wf_members", "wf_hospitals", "wf_ambulances", "wf_cases", "wf_steps", "wf_events", "wf_inbox", "wf_alerts",
-          "wf_track", "wf_step_times")
+          "wf_track", "wf_step_times", "wf_duty", "wf_capacity")
 
 
 class Taken(Exception):
@@ -38,16 +43,17 @@ class Taken(Exception):
 
 class WorkflowStore:
     def __init__(self, path):
-        self.db = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None, timeout=30)
-        self.db.row_factory = sqlite3.Row
+        self.db = connect(path)
         self.lock = threading.RLock()
         self.version = 0  # one more at each change, so that a reader knows whether to look again
         self.places = {}  # case id -> its last position, or None
         self.kept = {}  # rows that hardly ever change but are needed in every answer; thrown away at each write
         self.db.execute("PRAGMA secure_delete = ON")  # deleted positions are overwritten, not only unlinked
         self.db.executescript(SCHEMA)
-        if "phone_seq" not in [r["name"] for r in self._run("PRAGMA table_info(wf_track)")]:  # a database from before 28 December 2026
-            self._run("ALTER TABLE wf_track ADD COLUMN phone_seq INTEGER")
+        have = [r["name"] for r in self._run("PRAGMA table_info(wf_track)")]  # nothing on PostgreSQL, whose tables are always new enough
+        for name, kind in (("phone_seq", "INTEGER"), ("accuracy_m", "REAL"), ("speed_kmh", "REAL"), ("heading", "REAL"), ("received_at", "TEXT")):
+            if have and name not in have:  # a file from before this column
+                self._run(f"ALTER TABLE wf_track ADD COLUMN {name} {kind}")
 
     def _run(self, sql, *values):
         with self.lock:
@@ -91,6 +97,54 @@ class WorkflowStore:
                 self._run("INSERT INTO wf_members VALUES (?,?)", name, org)
             self.kept.clear()
             self.places.clear()
+
+    def set_up(self, places):
+        """Live operation: the hospitals and who works where. Transfers, ambulances and positions are never touched."""
+        with self.together():
+            for h in places["hospitals"]:
+                self._run("INSERT INTO wf_hospitals (id, data) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data", h["id"], json.dumps(h))
+            for name, org in places["users"].items():
+                self._run("INSERT INTO wf_members VALUES (?,?) ON CONFLICT(username) DO UPDATE SET org=excluded.org", name, org)
+            self.kept.clear()
+
+    def save_ambulance(self, a, new):
+        """A new ambulance, or a change of one. ValueError if the number or the driver is taken."""
+        with self.together():
+            try:
+                if new:
+                    self._run("INSERT INTO wf_ambulances VALUES (?,?,?)", a["id"], a["driver"], json.dumps(a))
+                else:
+                    self._run("UPDATE wf_ambulances SET driver=?, data=? WHERE id=?", a["driver"], json.dumps(a), a["id"])
+            except sqlite3.IntegrityError:
+                raise ValueError("this number or this driver has an ambulance already") from None
+            self.kept.clear()
+
+    def duty(self):
+        """{driver: whether the phone shares its place, since when, and the last place}."""
+        return {r["driver"]: {"sharing": bool(r["sharing"]), "since": r["since"], "last": json.loads(r["data"]) if r["data"] else None}
+                for r in self._run("SELECT * FROM wf_duty")}
+
+    def save_duty(self, driver, sharing, since, last):
+        with self.lock:
+            self._run("INSERT INTO wf_duty VALUES (?,?,?,?) ON CONFLICT(driver) DO UPDATE SET sharing=excluded.sharing, since=excluded.since, data=excluded.data",
+                      driver, int(sharing), since, json.dumps(last) if last else None)
+            self.version += 1
+
+    def capacity(self):
+        """{hospital: what its own staff last said}."""
+        return {r["hospital"]: json.loads(r["data"]) for r in self._run("SELECT * FROM wf_capacity")}
+
+    def save_capacity(self, hospital, data):
+        with self.lock:
+            self._run("INSERT INTO wf_capacity VALUES (?,?) ON CONFLICT(hospital) DO UPDATE SET data=excluded.data", hospital, json.dumps(data))
+            self.version += 1
+
+    def recent_audit(self, limit, targets=None):
+        """The newest entries. targets: only these cases."""
+        if targets is not None and not targets:
+            return []
+        where = f" WHERE target IN ({','.join('?' * len(targets))})" if targets is not None else ""
+        return [dict(r) for r in self._run(f"SELECT at, role, action, target FROM audit{where} ORDER BY seq DESC LIMIT ?", *(targets or ()), limit)]
 
     def empty(self):
         return not self._run("SELECT 1 FROM wf_hospitals LIMIT 1")
@@ -211,18 +265,19 @@ class WorkflowStore:
         rows = self._run("SELECT data FROM wf_alerts" + (" WHERE open=1" if open_only else "") + " ORDER BY rowid DESC LIMIT 100")
         return [json.loads(r["data"]) for r in rows]
 
-    def add_position(self, case_id, at, lat, lon, simulated, phone_seq=None):
+    def add_position(self, case_id, at, lat, lon, simulated, phone_seq=None, accuracy_m=None, speed_kmh=None, heading=None, received_at=None):
         """Kept only while the case is open, also if it closes at this very moment."""
         with self.lock:
-            self._run("INSERT INTO wf_track (case_id, at, lat, lon, simulated, phone_seq) SELECT ?,?,?,?,?,? WHERE EXISTS "
-                      "(SELECT 1 FROM wf_cases WHERE id=? AND status='open')", case_id, at, lat, lon, int(simulated), phone_seq, case_id)
+            self._run("INSERT INTO wf_track (case_id, at, lat, lon, simulated, phone_seq, accuracy_m, speed_kmh, heading, received_at) "
+                      "SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS "
+                      "(SELECT 1 FROM wf_cases WHERE id=? AND status='open')", case_id, at, lat, lon, int(simulated), phone_seq, accuracy_m, speed_kmh, heading, received_at, case_id)
             self.places.pop(case_id, None)
             self.version += 1
 
     def position(self, case_id):
         with self.lock:
             if case_id not in self.places:
-                rows = self._run("SELECT seq, at, lat, lon, simulated, phone_seq FROM wf_track WHERE case_id=? ORDER BY seq DESC LIMIT 1", case_id)
+                rows = self._run("SELECT seq, at, lat, lon, simulated, phone_seq, accuracy_m, speed_kmh, heading, received_at FROM wf_track WHERE case_id=? ORDER BY seq DESC LIMIT 1", case_id)
                 self.places[case_id] = dict(rows[0]) if rows else None
             return self.places[case_id] and dict(self.places[case_id])
 

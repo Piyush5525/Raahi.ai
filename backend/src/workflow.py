@@ -11,6 +11,8 @@ import time
 from datetime import datetime, timedelta
 from urllib.parse import urlencode
 
+from shapely.geometry import Point
+
 import alert_area
 import arrival
 import workflow_text as words
@@ -94,7 +96,14 @@ class Workflow:
         self.jumps = {}  # case id -> a position that was too far away to believe, until a second one agrees
         self.help_at = {}
         self.notes = None  # the AI note reader, given by who builds the app
-        if store.empty():
+        self.real = bool(cfg.get("operational"))  # live operation: nothing simulated, nothing invented; what is not known is None
+        self.capacity = {}  # hospital -> what its staff last said it can take
+        self.edges = dict  # gives {hospital: outline} of the verified boundaries; none by default
+        self.watching = {}  # driver -> open live connections of the driver's screen
+        if self.real:
+            store.set_up(demo)
+            self.capacity = store.capacity()
+        elif store.empty():
             store.load_demo(demo)
 
     def now(self):
@@ -282,8 +291,21 @@ class Workflow:
             case = self._mine(username, "sending_hospital", case_id)
             gone = {d["hospital"] for d in case["declined"]}
         hospitals = self.store.hospitals()
+        if self.real:
+            hospitals = {n: self.with_capacity(h) for n, h in hospitals.items()}
         return {"hospitals": self.arrivals.shortlist(hospitals, hospitals[own], needs, {own, *gone}),
                 "how": "Simple rules: hospitals with everything you need first, then the shortest estimated time. You choose."}
+
+    def with_capacity(self, h):
+        """A hospital with what its own staff said, if that is not too old."""
+        told, hours = self.capacity.get(h["id"]), self.cfg["capacity_stale_h"]
+        if not told:
+            return {**h, "can": None, "note": "This hospital has not told RAAHI what it can take. Call them."}
+        at = datetime.fromisoformat(told["at"])
+        when = (at + timedelta(minutes=self.service.env.city["utc_offset_minutes"])).strftime("%d %b, %H:%M")
+        if self.now() - at > timedelta(hours=hours):
+            return {**h, "can": None, "note": f"Last told by the hospital on {when}, which is too old. Call them."}
+        return {**h, "can": {k: int(v) for k, v in told["can"].items()}, "asked": True, "note": f"Told by the hospital on {when}. They must still accept."}
 
     def answer(self, username, role, case_id, body):
         with self.lock:
@@ -391,9 +413,33 @@ class Workflow:
     # ---- ambulance service -------------------------------------------------------
 
     def fleet(self):
-        busy = self.store.busy()
-        return [{**{k: a[k] for k in ("id", "type", "equipment", "driver_name", "lat", "lon")}, "free": a["id"] not in busy,
-                 "case_id": busy.get(a["id"])} for a in self.store.ambulances().values()]
+        busy, duty = self.store.busy(), self.store.duty() if self.real else {}
+        out = []
+        for a in self.store.ambulances().values():
+            if a.get("retired"):
+                continue
+            row = {**{k: a.get(k) for k in ("id", "type", "equipment", "driver_name", "lat", "lon")}, "free": a["id"] not in busy, "case_id": busy.get(a["id"])}
+            if self.real:
+                row.update(self.whereabouts(duty.get(a["driver"]), a["driver"]))
+            out.append(row)
+        return out
+
+    def arrive(self, driver, change):
+        """A driver's screen opened or closed its live connection."""
+        with self.lock:
+            self.watching[driver] = max(0, self.watching.get(driver, 0) + change)
+
+    def presence(self):
+        """{ambulance: how its driver is connected}, for the ambulance service."""
+        return {a["id"]: f"{'connected' if a['tracking']['connected'] else 'disconnected'}, {a['tracking']['state']}" for a in self.fleet()}
+
+    def whereabouts(self, duty, driver):
+        """What is really known about where a driver is. Never a guess."""
+        last = duty and duty["last"]
+        age = last and max(0, round((self.now() - datetime.fromisoformat(last["at"])).total_seconds()))
+        state = "never" if not last else "off" if not duty["sharing"] else "stale" if age > self.cfg["position_stale_s"] else "live"
+        return {"lat": last and last["lat"], "lon": last and last["lon"],
+                "tracking": {"state": state, "age_s": age, "accuracy_m": last and last.get("accuracy_m"), "connected": bool(self.watching.get(driver))}}
 
     def _equipment_needed(self, case):
         items = ["stretcher", "oxygen", *(e for n in case["referral"]["needs"] for e in FOR_NEED.get(n, []))]
@@ -411,19 +457,25 @@ class Workflow:
         pickup = self.store.hospitals()[case["sending"]]
         to, place = (pickup["lat"], pickup["lon"]), lambda a: (a["lat"], a["lon"])
         out, counted = [], {True: 0, False: 0}
-        for a in sorted((a for a in self.fleet() if a["free"]), key=lambda a: arrival.metres(place(a), to)):
+        free = [a for a in self.fleet() if a["free"]]
+        for a in (a for a in free if a["lat"] is None):  # nobody knows where it is, so nobody knows how long it takes
             right, lacks, warnings = self._suits(case, a)
+            out.append({**a, "right_type": right, "missing_equipment": lacks, "warnings": [*warnings, "place not known: the driver's phone has not shared it"], "estimate": None})
+        for a in sorted((a for a in free if a["lat"] is not None), key=lambda a: arrival.metres(place(a), to)):
+            right, lacks, warnings = self._suits(case, a)
+            if self.real and a["tracking"]["state"] != "live":
+                warnings = [*warnings, "its place is old: the time may be wrong"]
             counted[right] += 1  # only the nearest of each kind on the road map: it takes time, and others wait for it
             near = counted[right] <= self.cfg["ambulances_on_map"]
             estimate = self.arrivals.between(place(a), to)["estimate"] if near else self.arrivals.rough(place(a), to)
             out.append({**a, "right_type": right, "missing_equipment": lacks, "warnings": warnings, "estimate": estimate})
-        return sorted(out, key=lambda a: (not a["right_type"], a["estimate"]["minutes"]))
+        return sorted(out, key=lambda a: (not a["right_type"], a["estimate"] is None, a["estimate"]["minutes"] if a["estimate"] else 0))
 
     def assign(self, username, role, case_id, ambulance_id, reason=None, basic_reason=None):
         with self.lock:
             case = self._open(username, role, case_id)
             a = self.store.ambulances().get(ambulance_id)
-            if not a:
+            if not a or a.get("retired"):
                 raise Refused(422, "no such ambulance")
             before = case["ambulance"]
             if before and before["id"] == ambulance_id:
@@ -462,6 +514,8 @@ class Workflow:
                 raise Refused(409, "that ambulance already has a job") from None
             for kept in (self.guides, self.sims, self.jumps):
                 kept.pop(case_id, None)
+            if self.real and not self.watching.get(a["driver"]):
+                warnings = [*warnings, "the driver's screen is not connected: call the driver"]
             return {**self.view(case, role), "warnings": warnings}
 
     @staticmethod
@@ -611,6 +665,8 @@ class Workflow:
 
     def _leave_at_hospital(self, change):
         case = change.case
+        if self.real:  # where it goes next is known from the driver's phone only
+            return
         a, h = self.store.ambulances()[case["ambulance"]["id"]], self.store.hospitals()[case["receiving"]]
         change.more["ambulance"] = {**a, "lat": h["lat"], "lon": h["lon"]}  # free again, at that hospital
 
@@ -719,6 +775,10 @@ class Workflow:
             place = self.store.hospitals()[case["sending"]]
         elif case["ambulance"]:
             place = self.store.ambulances()[case["ambulance"]["id"]]
+            if self.real:
+                place = (self.store.duty().get(place["driver"]) or {}).get("last")
+                if not place:
+                    return None, None
         else:
             return None, None
         return (place["lat"], place["lon"]), None
@@ -745,7 +805,7 @@ class Workflow:
         if seen:
             age = max(0, round((self.now() - datetime.fromisoformat(seen["at"])).total_seconds()))
             position = {"lat": seen["lat"], "lon": seen["lon"], "at": seen["at"], "age_s": age, "stale": age > self.cfg["position_stale_s"],
-                        "simulated": bool(seen["simulated"])}
+                        "simulated": bool(seen["simulated"]), **{k: seen[k] for k in ("accuracy_m", "speed_kmh", "heading", "received_at")}}
         guide = self._guide(case) if case["ambulance"] else None
         # an estimate from an old position, or from none, must not look like one from where the ambulance is now
         return position, guide and {**guide["estimate"], "live_position": bool(position) and not position["stale"]}
@@ -762,8 +822,8 @@ class Workflow:
         self.jumps[case_id] = (here, at)
         return True
 
-    def position(self, username, role, case_id, lat, lon, seq=None, age_s=0, simulated=False):
-        """age_s: how long ago the phone measured it, so that one sent late is not taken for new."""
+    def position(self, username, role, case_id, lat, lon, seq=None, age_s=0, simulated=False, **more):
+        """age_s: how long ago the phone measured it, so that one sent late is not taken for new. more: accuracy_m, speed_kmh, heading."""
         with self.lock:
             case = self._open(username, role, case_id)
             if case["driver_step"] in (None, "reached_hospital"):
@@ -777,7 +837,12 @@ class Workflow:
             elif not simulated and self._unbelievable(case_id, before, (lat, lon), at):
                 ignored = "jump"
             else:
-                self.store.add_position(case_id, at.isoformat(), lat, lon, simulated, seq if seq is not None else before and before["phone_seq"])
+                self.store.add_position(case_id, at.isoformat(), lat, lon, simulated, seq if seq is not None else before and before["phone_seq"],
+                                        received_at=self.now().isoformat(), **more)
+                if self.real:  # the phone is on: the same place says where the ambulance is after this job
+                    kept = self.store.duty().get(username)
+                    self.store.save_duty(username, True, kept["since"] if kept and kept["sharing"] else self.now().isoformat(),
+                                         {"lat": lat, "lon": lon, "at": at.isoformat(), "received_at": self.now().isoformat(), **more})
                 if (self.now() - at).total_seconds() <= self.cfg["position_stale_s"]:  # an old one tells nobody that the ambulance is near
                     self._nearing(case)
                     self._follow(case, before and (before["lat"], before["lon"]), (lat, lon))
@@ -785,7 +850,11 @@ class Workflow:
 
     def position_reply(self, case):
         position, eta = self.live(case)
-        return {"case_id": case["id"], "position": position, "eta": eta}
+        out = {"case_id": case["id"], "position": position, "eta": eta}
+        edge = self.edges().get(case["receiving"]) if position and not position["stale"] and case["driver_step"] == "on_the_way" else None
+        if edge and edge.covers(Point(position["lon"], position["lat"])):
+            out["inside_hospital"] = case["receiving"]  # asks the driver "are you there?"; the step itself is always a person's tap
+        return out
 
     def _nearing(self, case):
         """10 and 5 minutes away. If several apply at once, only the nearest is said."""
@@ -859,7 +928,7 @@ class Workflow:
         about = self._route_words(guide) if guide else {"roads": [], "direction": None, "note": "the destination is being chosen"}
         alert = {"id": "A-" + secrets.token_urlsafe(8), "case_id": case["id"], "ambulance": case["ambulance"]["id"], "state": "informed",
                  "route_area": about, "informed_at": change.at, "acknowledged_at": None, "clearing_at": None, "ended_at": None,
-                 "public_approval": {"state": "not_approved", "approved_at": None, "approved_by": None}, "public": [], "warned": [], "simulated": True}
+                 "public_approval": {"state": "not_approved", "approved_at": None, "approved_by": None}, "public": [], "warned": [], "simulated": case["simulated"]}
         case["alert_id"] = alert["id"]
         change.alerts.append(alert)
         change.note("authority_informed", target=alert["id"])
@@ -967,6 +1036,8 @@ class Workflow:
 
     def _public_action(self, change, alert, action):
         """One approval covers the trip to this destination. The authority can pause or stop at any time."""
+        if self.real:
+            raise Refused(403, "no service for public warnings is connected, so nobody would be warned")
         approval, case = alert["public_approval"], change.case
         state = approval["state"]
         if action in ("approve_public", "resume_public"):
@@ -1067,6 +1138,14 @@ class Workflow:
             self.notes.forget()
         for case_id in list(self.sims):
             self._alone(self._drive, case_id)
+        if self.real:
+            self._alone(self._forget_places, self.now())
+
+    def _forget_places(self, now):
+        """A driver's last place is of no use after some hours, and nobody's business any more."""
+        for driver, kept in self.store.duty().items():
+            if kept["last"] and (now - datetime.fromisoformat(kept["last"]["at"])).total_seconds() > self.cfg["forget_place_h"] * 3600:
+                self.store.save_duty(driver, kept["sharing"], kept["since"], None)
 
     @staticmethod
     def _alone(work, *args):

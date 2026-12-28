@@ -111,6 +111,9 @@ class PositionIn(In):
     seq: int | None = Field(None, ge=0, le=2 ** 53, description="rising number, for example Date.now(); older ones are ignored")
     age_s: float | None = Field(None, ge=0, le=604_800, allow_inf_nan=False,
                                 description="seconds since the phone measured it: (Date.now() - position.timestamp) / 1000. Left out: just now")
+    accuracy_m: float | None = Field(None, ge=0, le=100_000, allow_inf_nan=False, description="coords.accuracy, only as the phone gives it")
+    speed_kmh: float | None = Field(None, ge=0, le=400, allow_inf_nan=False, description="coords.speed * 3.6, only if the phone gives it")
+    heading: float | None = Field(None, ge=0, le=360, allow_inf_nan=False, description="coords.heading, only if the phone gives it")
 
 
 class ChecklistIn(In):
@@ -253,6 +256,7 @@ class ShortlistHospital(Hospital):
     matches: bool
     missing: list[Need]
     missing_text: list[Text]
+    unknown: list[Need] = Field([], description="the hospital has not said whether it has these: call them. Not the same as missing")
     ask_hospital: list[str]
     status: dict[str, int]
     status_note: str
@@ -337,6 +341,10 @@ class PositionInfo(Out):
     age_s: int
     stale: bool
     simulated: bool
+    accuracy_m: float | None = Field(None, description="as the phone gave it; null if it did not")
+    speed_kmh: float | None = None
+    heading: float | None = None
+    received_at: str | None = Field(None, description="when the server got it; `at` is when the phone measured it")
 
 
 class Confirmation(Out):
@@ -413,15 +421,23 @@ class CasesOut(Out):
     cases: list[CaseOut]
 
 
+class Tracking(Out):
+    state: Literal["live", "stale", "off", "never"] = Field(description="off: the driver stopped sharing; never: no place was ever shared")
+    age_s: int | None
+    accuracy_m: float | None
+    connected: bool = Field(description="the driver's screen has a live connection")
+
+
 class FleetAmbulance(Out):
     id: str
     type: AmbulanceType
     equipment: list[Equipment]
     driver_name: str
-    lat: float
-    lon: float
+    lat: float | None = Field(description="null: nobody knows where it is, because the driver's phone has not shared it")
+    lon: float | None
     free: bool
     case_id: str | None
+    tracking: Tracking | None = Field(None, description="only in live operation, not in the demo")
 
 
 class FleetOut(Out):
@@ -432,7 +448,7 @@ class FreeAmbulance(FleetAmbulance):
     right_type: bool
     missing_equipment: list[Equipment]
     warnings: list[str]
-    estimate: Estimate
+    estimate: Estimate | None = Field(description="null when nobody knows where the ambulance is")
 
 
 class FreeOut(Out):
@@ -451,6 +467,7 @@ class PositionOut(Out):
     case_id: str
     position: PositionInfo | None
     eta: Estimate | None
+    inside_hospital: str | None = Field(None, description="the ambulance is inside the verified edge of the receiving hospital: ask the driver \"are you there?\". Never a step by itself")
     ignored: Literal["older", "jump"] | None = Field(None, description="why the position just sent was not used: older than the last one, or a jump no vehicle can make")
 
 
@@ -710,7 +727,7 @@ def add(app, flow, user):
 
     @path("post", "/cases/{case_id}/position", PositionOut)
     def position(case_id: str, body: PositionIn, who=driver):
-        return flow.position(*who, case_id, body.lat, body.lon, body.seq, body.age_s)
+        return flow.position(*who, case_id, body.lat, body.lon, body.seq, body.age_s, accuracy_m=body.accuracy_m, speed_kmh=body.speed_kmh, heading=body.heading)
 
     @path("post", "/cases/{case_id}/checklist/{item_id}", CaseOut)
     def checklist(case_id: str, item_id: str, body: ChecklistIn, who=receiver):
@@ -764,6 +781,7 @@ def add(app, flow, user):
     @app.websocket("/api/live")
     async def live(socket: WebSocket):
         await socket.accept()
+        watched = None  # the driver whose screen this is
         clock = asyncio.get_running_loop().time
         try:
             # the token comes in the first message, not in the address, so it is not written to access logs
@@ -778,6 +796,9 @@ def add(app, flow, user):
             seen = newest if seen is None else min(max(int(seen), 0), newest)  # higher than any here: the database was made new
             await socket.send_json({"type": "hello", "last_id": newest})
             sent, beat, looked, version = {}, clock(), 0.0, None
+            if who[1] == "driver":
+                watched = who[0]
+                flow.arrive(watched, 1)
             while True:
                 if clock() - looked >= 1:
                     await run_in_threadpool(service.who, token)  # an expired login ends the stream
@@ -790,6 +811,11 @@ def add(app, flow, user):
                     version = version if found else before
                 if clock() - looked >= 1:
                     looked = clock()
+                    if flow.real and who[1] == "ambulance_service":
+                        now = await run_in_threadpool(flow.presence)
+                        if sent.get("presence") != now:
+                            sent["presence"] = now
+                            await socket.send_json({"type": "presence", "drivers": now})
                     for moved in await run_in_threadpool(flow.moving, *who):
                         key = moved.get("case_id") or moved.get("alert_id")
                         p = moved["position"]
@@ -812,3 +838,6 @@ def add(app, flow, user):
             print(f"live updates: {type(error).__name__}", flush=True)
             with contextlib.suppress(Exception):  # said clearly, so that the screen connects again
                 await socket.close(code=1011)
+        finally:
+            if watched:
+                flow.arrive(watched, -1)

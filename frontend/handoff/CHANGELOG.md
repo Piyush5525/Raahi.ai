@@ -2,6 +2,27 @@
 
 No endpoint, event or field is renamed or removed without a line here. New ones are listed too.
 
+## 1.6.0 (28 December 2026)
+
+No endpoint, event or field was renamed or removed. The server now has two ways to run: **live** (the normal start: no invented beds,
+ambulances or patients, records in PostgreSQL) and **demo** (`api_run.py --demo`: as before). Please read the first list if you show these fields.
+
+**May be empty now, in live operation**
+
+- `GET /api/ambulances`: `lat` and `lon` are null until the driver's phone has sent a place. Show "place not known", never a place of your own.
+- `GET /api/cases/{id}/ambulances`: `estimate` is null for the same reason.
+- `POST /api/hospitals/shortlist`: `matches` is false when nobody has told what a hospital has. The new list `unknown` says for which needs. Show "not known, call them", not "missing".
+- `POST /api/alerts/{id}/action`: `approve_public` answers 403 in live operation. No public alert is sent by this prototype.
+- `/api/demo/*`, `/v1/simulation/*` and `POST /trips*` answer 403 in live operation.
+
+**New, all optional**
+
+- `POST /api/cases/{id}/position` takes `accuracy_m`, `speed_kmh` and `heading`, and answers `inside_hospital` (true, false, or null when the boundary of the hospital is not verified). Ask the driver; never change the step because of it.
+- `position` has `accuracy_m`, `speed_kmh`, `heading` and `received_at`.
+- `GET /api/ambulances` has `tracking`: `state` (`live`, `stale`, `off`, `never`), `age_s`, `accuracy_m`, `connected`.
+- `/api/live` sends the ambulance service `{"type": "presence", "drivers": {...}}` when a driver's screen connects or goes away. Ignore types that you do not know.
+- Addresses under `/v1/` for the new screens (they are not in openapi.json): `overview`, `drivers`, `ambulances`, `driver/location`, `hospital/capacity`, `routes/plan`, `roads/status`, `providers`, `hospitals/boundaries`. See other/docs/FRONTEND_BACKEND_INTEGRATION.md.
+
 ## 1.5.2 (28 December 2026)
 
 No endpoint, event or field was renamed, removed or added. Screens made for 1.5.x keep working.

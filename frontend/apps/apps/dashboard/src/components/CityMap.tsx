@@ -1,12 +1,21 @@
-import type { LngLat } from '@raahi/shared';
-import { createContext, forwardRef, useContext, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { MAPBOX_TOKEN, roads } from '../config';
-import { EMPTY, type Coverage, type MapEngine, type Move, type Scene } from '../model/engine';
+import type { LngLat, MapConfig } from '@raahi/shared';
+import { createContext, forwardRef, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { MAPBOX_TOKEN, mapConfig, roads } from '../config';
+import { EMPTY, HOME, MAP_NAME, shown, type Camera, type Coverage, type Layer, type Layers, type MapEngine, type MapKind, type Move, type Scene, type TrafficState } from '../model/engine';
 import { FlatCity } from '../model/flatCity';
 
-export interface MapHandle { focus(p: LngLat, zoom?: number): void; fit(points: LngLat[]): void; move(m: Move): void; coverage(lines: LngLat[][]): Coverage | null }
+export interface MapHandle { focus(p: LngLat, zoom?: number): void; fit(points: LngLat[]): void; move(m: Move): void; coverage(lines: LngLat[][]): Coverage | null; /** Back to what was shown last. */ recenter(): void }
+export interface MapState {
+  setScene(s: Partial<Scene>): void; map: MapHandle;
+  /** The map on the screen now, which is OpenStreetMap when the chosen one failed. */
+  kind: MapKind; choose(k: MapKind): void; failed: string;
+  /** Why a map cannot be chosen, or nothing. */
+  why: Partial<Record<MapKind, string>>; layers: Layers; setLayer(l: Layer, on: boolean): void; traffic: TrafficState; config: MapConfig | null; focused: boolean; setFocused(on: boolean): void;
+}
+export const LAYERS: Layers = { traffic: true, hospitals: true, ambulances: true, incidents: true, routes: true };
+const still: MapHandle = { focus: () => {}, fit: () => {}, move: () => {}, coverage: () => null, recenter: () => {} };
 /** One map for the whole app. Each page says what it wants to see on it with useScene. */
-export const MapContext = createContext<{ setScene(s: Partial<Scene>): void; map: MapHandle; flat: boolean }>({ setScene: () => {}, flat: true, map: { focus: () => {}, fit: () => {}, move: () => {}, coverage: () => null } });
+export const MapContext = createContext<MapState>({ setScene: () => {}, map: still, kind: 'osm', choose: () => {}, failed: '', why: {}, layers: LAYERS, setLayer: () => {}, traffic: { state: 'nothing', at: 0 }, config: null, focused: false, setFocused: () => {} });
 export const useMap = () => useContext(MapContext);
 /** Give a memoised object. Leaving the page clears the map. */
 export function useScene(scene: Partial<Scene>) {
@@ -14,23 +23,38 @@ export function useScene(scene: Partial<Scene>) {
   useEffect(() => setScene(scene), [scene, setScene]);
   useEffect(() => () => setScene({}), [setScene]);
 }
+/** What the server gives for the maps: keys made for browsers, only to people who are signed in. */
+export function useMapConfig(): [MapConfig | null, boolean] {
+  const [c, setC] = useState<MapConfig | null>(null), [done, setDone] = useState(false);
+  useEffect(() => { let over = false; mapConfig().then(x => { if (!over) setC(x); }).catch(() => {}).finally(() => { if (!over) setDone(true); }); return () => { over = true; }; }, []);
+  return [c, done];
+}
+export const missing = (c: MapConfig | null, done: boolean): Partial<Record<MapKind, string>> => ({
+  ...(MAPBOX_TOKEN ? {} : { mapbox: 'No Mapbox token is set in frontend/apps/.env.' }), ...(c?.google_maps_key ? {} : { google: done ? 'No browser key for Google Maps is set on the server.' : 'Asking the server for the key.' }),
+});
 
-/** Mapbox when it can be used, else our own flat road map. `plain`: always the flat one. */
-export const CityMap = forwardRef<MapHandle, { scene: Partial<Scene>; view: '3d' | 'top'; night: boolean; plain?: boolean; onFlat(flat: boolean): void }>(function CityMap({ scene, view, night, plain, onFlat }, ref) {
-  const box = useRef<HTMLDivElement>(null), engine = useRef<MapEngine | null>(null), latest = useRef({ scene, view, night }), [failed, setFailed] = useState(''), [loading, setLoading] = useState(true), real = !!MAPBOX_TOKEN && !failed && !plain;
-  latest.current = { scene, view, night };
+interface Props { kind: MapKind; scene: Partial<Scene>; layers: Layers; view: '3d' | 'top'; night: boolean; config: MapConfig | null; onFail(why: string): void; onTraffic(t: TrafficState): void }
+/** Draws the chosen map, and only that one. The place and the zoom are kept when the map changes; nothing else goes from one provider to another. */
+export const CityMap = forwardRef<MapHandle, Props>(function CityMap({ kind, scene, layers, view, night, config, onFail, onTraffic }, ref) {
+  const box = useRef<HTMLDivElement>(null), engine = useRef<MapEngine | null>(null), camera = useRef<Camera>(HOME), wish = useRef<(() => void) | null>(null), early = useRef(false), [loading, setLoading] = useState(true), [note, setNote] = useState('');
+  const whole = useMemo<Scene>(() => shown({ ...EMPTY, ...scene, onTraffic: t => { onTraffic(t); scene.onTraffic?.(t); } }, layers), [scene, layers, onTraffic]);
+  const latest = useRef({ whole, view, night }); latest.current = { whole, view, night };
+  // Google's day and night colours are fixed when its map is made
+  const again = kind === 'google' ? night : false;
   useEffect(() => {
-    let gone = false; const el = box.current!; setLoading(true);
-    const ready = (e: MapEngine) => { if (gone) return e.destroy(); engine.current = e; const l = latest.current; e.setNight(l.night); e.setScene({ ...EMPTY, ...l.scene }); e.setView(l.view); setLoading(false); };
-    const fail = (why: string) => { if (!gone) setFailed(why); };
-    onFlat(!real);
-    if (real) import('../model/mapboxCity').then(m => { if (!gone) ready(new m.MapboxCity(el, MAPBOX_TOKEN, latest.current.night, fail)); }).catch((e: unknown) => fail(e instanceof Error && e.message.startsWith('This browser') ? e.message : 'The Mapbox map could not load.'));
-    else ready(new FlatCity(el, roads()));
-    return () => { gone = true; engine.current?.destroy(); engine.current = null; };
-  }, [real, onFlat]);
-  useEffect(() => engine.current?.setScene({ ...EMPTY, ...scene }), [scene]);
+    let gone = false; const el = box.current!, start = camera.current; setLoading(true); setNote('');
+    const fail = (e: unknown) => { if (!gone) onFail(typeof e === 'string' ? e : e instanceof Error && /^(This browser|Google)/.test(e.message) ? e.message : `${MAP_NAME[kind]} could not load.`); };
+    const ready = (e: MapEngine) => { if (gone) return e.destroy(); engine.current = e; const l = latest.current; e.setNight(l.night); e.setView(l.view); e.setScene(l.whole); setLoading(false); if (early.current) { early.current = false; wish.current?.(); } };
+    if (kind === 'mapbox') import('../model/mapboxCity').then(m => { if (!gone) ready(new m.MapboxCity(el, MAPBOX_TOKEN, latest.current.night, fail, start)); }).catch(fail);
+    else if (kind === 'google') import('../model/googleCity').then(m => m.GoogleCity.open(el, config?.google_maps_key ?? '', config?.google_map_id ?? 'DEMO_MAP_ID', latest.current.night, fail, start)).then(ready).catch(fail);
+    else if (kind === 'cesium') import('../model/cesiumCity').then(m => { if (!gone) ready(new m.CesiumCity(el, config?.cesium_token ?? null, roads(), t => { if (!gone) setNote(t); }, start)); }).catch(fail);
+    else { const kept = roads(); kept.catch(() => { if (!gone) setNote('The roads could not be loaded from the server.'); }); ready(new FlatCity(el, kept, start)); }
+    return () => { gone = true; if (engine.current) { try { camera.current = engine.current.camera(); } catch { /* the map was lost: the last place stays */ } engine.current.destroy(); engine.current = null; } };
+  }, [kind, again, config, onFail]);
+  useEffect(() => engine.current?.setScene(whole), [whole]);
   useEffect(() => engine.current?.setNight(night), [night]);
   useEffect(() => engine.current?.setView(view), [view]);
-  useImperativeHandle(ref, () => ({ focus: (p, z) => engine.current?.focus(p, z), fit: p => engine.current?.fit(p), move: m => engine.current?.move(m), coverage: l => engine.current?.coverage?.(l) ?? null }), []);
-  return <><div ref={box} className="stage" data-map={real ? 'mapbox' : 'flat'} role="region" aria-label="Map of Gurugram. What it shows is also written in the cards." />{loading && <p className="mapnote" role="status">Loading the map</p>}{failed && !plain && <p className="mapnote" role="status">{failed} Showing the flat map. <button className="link" onClick={() => setFailed('')}>Try again</button></p>}</>;
+  const ask = (f: () => void) => { wish.current = f; if (engine.current) f(); else early.current = true; };
+  useImperativeHandle(ref, () => ({ focus: (p, z) => ask(() => engine.current?.focus(p, z)), fit: p => ask(() => engine.current?.fit(p)), move: m => engine.current?.move(m), coverage: l => engine.current?.coverage?.(l) ?? null, recenter: () => (wish.current ? wish.current() : engine.current?.move('home')) }), []);
+  return <><div ref={box} className="stage" data-map={kind} role="region" aria-label={`Map of Gurugram, ${MAP_NAME[kind]}. What it shows is also written in the cards.`} />{(loading || note) && <p className="mapnote" role="status">{loading ? 'Loading the map' : note}</p>}</>;
 });
