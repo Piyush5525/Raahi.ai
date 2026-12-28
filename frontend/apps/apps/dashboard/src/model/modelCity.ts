@@ -16,19 +16,25 @@ const middle = (i: Incident) => { const l = i.path.map(flat); return along(l, le
 const ROADS = EDGES.filter((_, i) => i % 2 === 0).map(e => { const l = LINE[e.id], km = lengthOf(l), dashes: [P2, P2][] = []; for (let k = 0.2; k < km - 0.2; k += 0.3) dashes.push([along(l, k).p, along(l, k + 0.12).p]); return { l, dashes }; });
 const PARKS: [P2, number][] = [[flat([77.067, 28.4655]), 0.55], [flat([77.115, 28.46]), 1.2], [flat([77.108, 28.405]), 1.2], [flat([77.02, 28.41]), 0.6]];
 
-interface Tile { x: number; y: number; m: P2; q: number; park: boolean; size: number; height: number; tone: number; tree: boolean }
+interface Tile { x: number; y: number; m: P2; q: number; city: boolean; park: boolean; size: number; height: number; tone: number; tree: boolean }
 const TILES: Tile[] = [];
-for (let i = -28; i < 24; i++) for (let j = -25; j < 24; j++) {
+/** How far past the city outline the made-up surroundings reach, thinning out on the way, so no view ends in empty space. */
+const OUTSKIRTS = 11;
+const outside = (p: P2) => (insidePolygon(p, CITY) ? 0 : Math.min(...CITY.map((a, k) => toLine(p, a, CITY[(k + 1) % CITY.length]))));
+const [X0, X1, Y0, Y1] = [Math.min(...CITY.map(p => p[0])) - OUTSKIRTS, Math.max(...CITY.map(p => p[0])) + OUTSKIRTS, Math.min(...CITY.map(p => p[1])) - OUTSKIRTS, Math.max(...CITY.map(p => p[1])) + OUTSKIRTS];
+for (let i = Math.floor(X0 / CELL); i < X1 / CELL; i++) for (let j = Math.floor(Y0 / CELL); j < Y1 / CELL; j++) {
   const x = i * CELL, y = j * CELL, m: P2 = [x + CELL / 2, y + CELL / 2];
-  if (![m, [x, y] as P2, [x + CELL, y + CELL] as P2].every(p => insidePolygon(p, CITY))) continue;
-  const q = hash(i * 3 + 1, j * 5 + 2), u = hash(m[0] * 7, m[1] * 11), park = PARKS.some(k => gap(m, k[0]) < k[1]), road = Math.min(...ROADS.flatMap(r => r.l.slice(1).map((b, k) => toLine(m, r.l[k], b))));
-  const tower = gap(m, Q.CYB) < 0.9 || gap(m, Q.IFF) < 0.55 || gap(m, Q.SIK) < 0.6 ? 1 : gap(m, Q.RAJ) < 0.5 || gap(m, Q.GHT) < 0.6 ? 2 : 0, z = 0.04 + hash(j, i) * (road < 0.5 ? 0.17 : 0.08), built = !park && q > 0.2 && road > 0.17;
-  TILES.push({ x, y, m, q, park, size: built ? 0.05 + q * 0.045 : 0, height: tower ? z * 3.4 + 0.12 : z * (0.6 + u * 2.3) + 0.02, tone: tower && q > 0.45 ? tower : u > 0.86 ? 1 : u < 0.1 ? 2 : u > 0.6 ? 3 : 0, tree: !built && (park || q < 0.2) && road > 0.14 });
+  const inCity = [m, [x, y] as P2, [x + CELL, y + CELL] as P2].every(p => insidePolygon(p, CITY)), out = inCity ? 0 : outside(m);
+  /* Outside the city: the same kind of blocks, fewer the further out, with no roads and no towers. */
+  if (!inCity && (out > OUTSKIRTS || hash(i * 7 + 3, j * 13 + 1) > 0.75 - (0.75 * out) / OUTSKIRTS)) continue;
+  const q = hash(i * 3 + 1, j * 5 + 2), u = hash(m[0] * 7, m[1] * 11), park = PARKS.some(k => gap(m, k[0]) < k[1]) || (!inCity && hash(Math.floor(i / 4), Math.floor(j / 4)) < 0.18), road = inCity ? Math.min(...ROADS.flatMap(r => r.l.slice(1).map((b, k) => toLine(m, r.l[k], b)))) : 1;
+  const tower = !inCity ? 0 : gap(m, Q.CYB) < 0.9 || gap(m, Q.IFF) < 0.55 || gap(m, Q.SIK) < 0.6 ? 1 : gap(m, Q.RAJ) < 0.5 || gap(m, Q.GHT) < 0.6 ? 2 : 0, z = 0.04 + hash(j, i) * (road < 0.5 ? 0.17 : 0.08), built = !park && q > 0.2 && road > 0.17;
+  TILES.push({ x, y, m, q, city: inCity, park, size: built ? 0.05 + q * 0.045 : 0, height: tower ? z * 3.4 + 0.12 : z * (0.6 + u * 2.3) + 0.02, tone: tower && q > 0.45 ? tower : u > 0.86 ? 1 : u < 0.1 ? 2 : u > 0.6 ? 3 : 0, tree: !built && (park || q < 0.2) && road > 0.14 });
 }
 const CARS = EDGES.flatMap((e, i) => { const km = lengthOf(LINE[e.id]); return Array.from({ length: Math.max(1, Math.round(km * 1.1)) }, (_, j) => ({ e, km, off: hash(i, j) * km, color: Math.floor(hash(j, i + 3) * 6), v: 0.12 + hash(i + 7, j) * 0.05 })); });
 
-const DAY = { slab: '#f8f9ff', rim: ['#a9b0ea', '#bfc5f3'], shadow: '#5a5fd022', cell: ['#eceffd', '#f3f4ff', '#e6eafc'], park: '#c9eed8', road: '#c4cbf0', lane: '#ffffff', tone: [['#c6ccf4', '#a5ade8', '#b5bcee', '#d6daf9', '#ffffff'], ['#7f86f2', '#5f66dc', '#6d74e8', '#989df8', '#c3c7ff'], ['#6fc6f4', '#3fa3dc', '#55b4e8', '#93d6f9', '#d2effe'], ['#a5ade8', '#b5bcee', '#a5ade8', '#c6ccf4', '#d6daf9']], tree: ['#6bbd8e', '#8fd3ab'], ink: '#1d2147', card: '#ffffff', car: ['#4f55e0', '#ee5a5a', '#1aabf0', '#3a3f66', '#f2b13c', '#ffffff'] };
-const NIGHT: typeof DAY = { slab: '#20244a', rim: ['#2a2f62', '#363c78'], shadow: '#00000044', cell: ['#252a55', '#292e5c', '#22274f'], park: '#1f4a4a', road: '#3d4484', lane: '#8087cf', tone: [['#3a417c', '#2c3263', '#333970', '#454c8c', '#525aa0'], ['#666dea', '#474dba', '#555ccf', '#7b81f5', '#a9aeff'], ['#2f9fd8', '#1f79ab', '#278cc2', '#4db4e8', '#a5defa'], ['#2c3263', '#333970', '#2c3263', '#3a417c', '#454c8c']], tree: ['#235f52', '#2f7a68'], ink: '#eef0ff', card: '#1b1e3f', car: ['#ffe9a8', '#ff8a8a', '#8fdcff', '#ffffff', '#ffd27a', '#c9ccff'] };
+const DAY = { slab: '#f8f9ff', cell: ['#eceffd', '#f3f4ff', '#e6eafc'], park: '#c9eed8', road: '#c4cbf0', lane: '#ffffff', tone: [['#c6ccf4', '#a5ade8', '#b5bcee', '#d6daf9', '#ffffff'], ['#7f86f2', '#5f66dc', '#6d74e8', '#989df8', '#c3c7ff'], ['#6fc6f4', '#3fa3dc', '#55b4e8', '#93d6f9', '#d2effe'], ['#a5ade8', '#b5bcee', '#a5ade8', '#c6ccf4', '#d6daf9']], tree: ['#6bbd8e', '#8fd3ab'], ink: '#1d2147', card: '#ffffff', car: ['#4f55e0', '#ee5a5a', '#1aabf0', '#3a3f66', '#f2b13c', '#ffffff'] };
+const NIGHT: typeof DAY = { slab: '#20244a', cell: ['#252a55', '#292e5c', '#22274f'], park: '#1f4a4a', road: '#3d4484', lane: '#8087cf', tone: [['#3a417c', '#2c3263', '#333970', '#454c8c', '#525aa0'], ['#666dea', '#474dba', '#555ccf', '#7b81f5', '#a9aeff'], ['#2f9fd8', '#1f79ab', '#278cc2', '#4db4e8', '#a5defa'], ['#2c3263', '#333970', '#2c3263', '#3a417c', '#454c8c']], tree: ['#235f52', '#2f7a68'], ink: '#eef0ff', card: '#1b1e3f', car: ['#ffe9a8', '#ff8a8a', '#8fdcff', '#ffffff', '#ffd27a', '#c9ccff'] };
 
 interface Cam { x: number; y: number; d: number; yaw: number; tilt: number }
 interface Box { l: number; r: number; t: number; b: number }
@@ -42,17 +48,21 @@ function render(s: Scene): { hits: Hit[]; toGround(x: number, y: number): P2 } {
   const poly = (ps: P3[], color: string) => { if (ps.some(p => p[2] < 0.25)) return; g.beginPath(); ps.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.fillStyle = color; g.fill(); };
   const strip = (a: P2, b: P2, half: number, color: string, side = 0, z = 0) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, n = Math.max(1, Math.ceil(l / 0.8)); for (let i = 0; i < n; i++) { const p = (o: number, k: number) => pr(a[0] + dx * k + nx * (side + o), a[1] + dy * k + ny * (side + o), z); poly([p(-half, i / n), p(half, i / n), p(half, (i + 1) / n), p(-half, (i + 1) / n)], color); } };
   const solid = (base: P2[], z0: number, z1: number, colors: string[]) => { const lo = base.map(p => pr(p[0], p[1], z0)), hi = base.map(p => pr(p[0], p[1], z1)); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, A = lo[i], B = lo[j], D = hi[j]; if ((B[0] - A[0]) * (D[1] - A[1]) - (B[1] - A[1]) * (D[0] - A[0]) < 0) poly([A, B, D, hi[i]], colors[i]); } poly(hi, colors[4]); };
-  if (!s.tile) { poly(CITY.map(p => pr(p[0], p[1], -1.5)), P.shadow); CITY.forEach((a, i) => { const b = CITY[(i + 1) % CITY.length]; poly([pr(a[0], a[1], -0.42), pr(b[0], b[1], -0.42), pr(b[0], b[1]), pr(a[0], a[1])], P.rim[i % 2]); }); }
+  /* Ground everywhere below the horizon, so the land never stops at the edge of the city. */
+  if (!s.tile) { const top = cp > 0.01 ? Math.max(0, cy - (F * sp) / cp) : 0; if (top < h) { g.fillStyle = P.cell[1]; g.fillRect(0, top, w, h - top); } }
   poly(CITY.map(p => pr(p[0], p[1])), P.slab);
-  const reach = s.tile ? 1.7 : c.d * 1.25, things: { d: number; draw(): void }[] = [];
+  const reach = s.tile ? 1.7 : c.d * 2.4, things: { d: number; draw(): void }[] = [];
   for (const t of TILES) {
     if (Math.abs(t.m[0] - c.x) > reach || Math.abs(t.m[1] - c.y) > reach) continue;
     const q = pr(t.m[0], t.m[1]);
     if (q[2] < 0.4 || q[0] < -60 || q[0] > w + 60 || q[1] < -60 || q[1] > h + 60) continue;
     const e = 0.02, { x, y } = t;
-    poly([pr(x + e, y + e), pr(x + CELL - e, y + e), pr(x + CELL - e, y + CELL - e), pr(x + e, y + CELL - e)], t.park ? P.park : P.cell[Math.floor(t.q * 3)]);
-    if (t.size) { const [mx, my] = t.m, k = t.size; things.push({ d: q[2], draw: () => solid([[mx - k, my - k], [mx + k, my - k], [mx + k, my + k], [mx - k, my + k]], 0, t.height, P.tone[t.tone]) }); }
-    else if (t.tree) things.push({ d: q[2], draw: () => { const b = pr(t.m[0], t.m[1], 0.065), r = (F * 0.055) / q[2]; g.fillStyle = P.tree[0]; g.beginPath(); g.ellipse(b[0], b[1], r, r * 1.15, 0, 0, 7); g.fill(); g.fillStyle = P.tree[1]; g.beginPath(); g.ellipse(b[0] - r * 0.2, b[1] - r * 0.3, r * 0.68, r * 0.72, 0, 0, 7); g.fill(); } });
+    /* Paving outside the city, or a few pixels wide, would not show: the ground below has nearly the same colour. */
+    if (t.park || (t.city && (F * CELL) / q[2] > 7)) poly([pr(x + e, y + e), pr(x + CELL - e, y + e), pr(x + CELL - e, y + CELL - e), pr(x + e, y + CELL - e)], t.park ? P.park : P.cell[Math.floor(t.q * 3)]);
+    /* Far away, a building is a few pixels wide: one block of colour instead of its sides and roof, one circle for a tree. */
+    const far = (F * CELL) / q[2] < 16;
+    if (t.size) { const [mx, my] = t.m, k = t.size; things.push({ d: q[2], draw: far ? () => { const top = pr(mx, my, t.height), half = (F * k) / q[2]; g.fillStyle = P.tone[t.tone][1]; g.fillRect(q[0] - half, top[1] - half * 0.5, half * 2, q[1] - top[1] + half * 0.5); g.fillStyle = P.tone[t.tone][4]; g.fillRect(q[0] - half, top[1] - half * 0.5, half * 2, half); } : () => solid([[mx - k, my - k], [mx + k, my - k], [mx + k, my + k], [mx - k, my + k]], 0, t.height, P.tone[t.tone]) }); }
+    else if (t.tree) things.push({ d: q[2], draw: () => { const b = pr(t.m[0], t.m[1], 0.065), r = (F * 0.055) / q[2]; g.fillStyle = P.tree[0]; g.beginPath(); g.ellipse(b[0], b[1], r, r * 1.15, 0, 0, 7); g.fill(); if (far || !t.city) return; g.fillStyle = P.tree[1]; g.beginPath(); g.ellipse(b[0] - r * 0.2, b[1] - r * 0.3, r * 0.68, r * 0.72, 0, 0, 7); g.fill(); } });
   }
   for (const r of ROADS) r.l.slice(1).forEach((b, k) => strip(r.l[k], b, 0.115, P.road, 0, 0.002));
   for (const j of JUNCTIONS) poly(Array.from({ length: 12 }, (_, i) => pr(Q[j.id][0] + 0.19 * Math.cos(i * 0.5236), Q[j.id][1] + 0.19 * Math.sin(i * 0.5236), 0.003)), P.road);
