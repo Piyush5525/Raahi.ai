@@ -296,3 +296,16 @@ Resume from here with "continue". Before: 1168 tests, slowest of 20 cases at onc
 | handoff | 1.5.2 written |
 | 3 AI notes | improved on `practice2_notes.jsonl` only. `final2_notes.jsonl` (20) is NOT run yet: run it once at the very end, change nothing after it |
 | 5 final check | stopped by the owner. Done: all tests once on the last code (1538 pass), documents, secret check. NOT done on the last code: tests 2 more times, 3 workflow runs, AI run, speed runs, final2 notes, fresh copy check |
+
+## Gurugram V1 (28 December 2026)
+
+| phase | status |
+|---|---|
+| 0 audit | done: `docs/V1_AUDIT.md` |
+| 1 installation, Docker, roads, database, outside services | done: `docs/DEPENDENCY_STATUS.md` |
+| 2A five hospitals, 18 access features, 2D and 3D map, previews, operator checks | done. 0 access points verified; ambulance routing off |
+| bus recordings | audited: 0 of 1,099,268 records are in Gurugram (`docs/DATASET_AUDIT.md`) |
+| tests | 1,614 of 1,614 pass (1,538 old, 76 new); browser test of the new page passes |
+| next | waits for the owner. Open: evening traffic check, TomTom permission, visits to the hospitals (`docs/MANUAL_REQUIREMENTS.md`) |
+
+Not pushed to GitHub: the owner said so for V1.

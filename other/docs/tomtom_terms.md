@@ -1,7 +1,11 @@
-# TomTom live traffic: not used
+# TomTom live traffic: tested, not shown to users
 
 Read on 2026-12-23: https://docs.tomtom.com/legal/terms-and-conditions (the text loads only in a browser).
-No request was made with the key.
+
+**Now (28 December 2026):** a few test requests were made to see if the key and the area work (see
+`DEPENDENCY_STATUS.md`). The answers were looked at and not stored. The app does not show TomTom data, does not
+ask for it by itself, and does not use it to choose a road. Two settings keep it so: `TOMTOM_DISPLAY_APPROVED=false`
+and `TOMTOM_POLLING=false`. Change them only after TomTom has agreed in writing.
 
 | Clause | What it says | Why it matters here |
 |---|---|---|

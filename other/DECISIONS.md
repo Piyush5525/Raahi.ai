@@ -326,3 +326,12 @@ Full test of backend and ML (28 December 2026, handoff 1.5.2):
 156. After a cancelled or replaced trip the ambulance is still listed at its last known base, not where it really is: its track was deleted for privacy. The owner may decide otherwise.
 157. The old table `ML/results/size_comparison.md` was made before the counting rules changed on 23 December 2026 and cannot be made again exactly. It was left as it is.
 158. The friend's screens (50439c9) were joined by an ordinary merge, so no commit is lost. CCU, ICCU and HDU go under "other need", like NICU; MICU and SICU count as ICU.
+159. The V1 documents are in `other/docs`, not in a new `docs` folder, so the main folder keeps its four folders.
+160. The Gurugram part runs in the same server under `/v1`, with the same sign-in. No old address was changed. SQLite stays for the transfer workflow; PostGIS holds the new map data.
+161. TomTom works but its data is not shown, stored or used for a route: its terms exclude live navigation and health-critical use without a written agreement (`other/docs/tomtom_terms.md`). Two settings, both off.
+162. The gate near Max Hospital has its own class, "nearby gate", because the file says neither its direction nor whose it is. It was not made an entry gate.
+163. `routing_enabled` stays false even after an operator verifies an access point. Turning it on is a decision for a person in a later phase.
+164. The 2D map draws our own OpenStreetMap roads, so no outside map tiles are needed.
+165. The Cesium key is given to the browser only after sign-in.
+166. In a full test run the files under `ML/tests` run one at a time and the others two at a time. Two AI files at once made the Windows page file grow until drive C: was full.
+167. No Gurugram copy of the bus recordings was saved: it would be empty. City boundary: OpenStreetMap relation 10398244, because no outline of the Municipal Corporation exists there.

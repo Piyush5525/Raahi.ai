@@ -1,0 +1,48 @@
+# Raahi.ai V1: database, cache and (only when asked for) a road router. Reachable from this computer only.
+# Start with backend\scripts\dev.ps1 services. The password is made on the first run and kept in backend\.env.
+name: raahi-v1
+
+services:
+  db:
+    image: postgis/postgis:17-3.5-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?run backend/scripts/dev.ps1 services}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    command: postgres -c shared_buffers=128MB -c max_connections=40 -c work_mem=8MB
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
+    volumes: ["db-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB} -h 127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 768m
+    restart: unless-stopped
+
+  cache:
+    image: redis:8.4-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+    # nothing here must survive a restart, so nothing is written to disk
+    command: sh -c 'exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory 128mb --maxmemory-policy allkeys-lru --save "" --appendonly no'
+    ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 192m
+    restart: unless-stopped
+
+  osrm:
+    profiles: ["routing"]
+    image: ghcr.io/project-osrm/osrm-backend:v6.0.0
+    command: osrm-routed --algorithm mld --max-table-size 100 /data/roads.osrm
+    ports: ["127.0.0.1:${OSRM_PORT:-5000}:5000"]
+    volumes: ["./data/gurugram/osrm:/data"]
+    mem_limit: 1g
+    restart: unless-stopped
+
+volumes:
+  db-data:

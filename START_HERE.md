@@ -1,5 +1,7 @@
 # Start here
 
+**Newest: the Gurugram hospital map (V1).** How to start it: [other/docs/LOCAL_SETUP.md](other/docs/LOCAL_SETUP.md).
+
 **New: patient transfers (backend only, no screens yet).** To see one whole SIMULATED transfer run by itself, about a minute:
 
 ```powershell

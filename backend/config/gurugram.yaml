@@ -1,0 +1,22 @@
+# Raahi.ai V1 works in Gurugram only. The older Delhi demo keeps its own file (pilot.yaml).
+centre: {lat: 28.4595, lon: 77.0466}
+# south, west, north, east: the edges of Gurugram tehsil in OpenStreetMap (relation 10398244, read 28 December 2026), a little wider.
+bbox: {south: 28.31, west: 76.86, north: 28.545, east: 77.135}
+boundary_relation: 3577685     # Gurugram district, for deciding which hospitals are in Gurugram
+# road kinds a vehicle may use; footways, cycleways and steps are left out
+highways: [motorway, trunk, primary, secondary, tertiary, unclassified, residential, living_street, service, road]
+routing:
+  snap_warn_m: 60          # ASSUMPTION: a campus point further than this from a road is worth checking
+  max_snap_m: 300          # ASSUMPTION: further than this is no road of that hospital
+tomtom:
+  poll_s: 120              # how often the incident feed asks, if TOMTOM_POLLING is on
+  stale_after_s: 300       # older than this is never shown as live
+  per_minute: 20           # own limits, well under TomTom's
+  per_day: 1500            # the free plan is said to allow 2,500 a day; check your own plan
+  coverage_points:         # main roads used by the coverage check
+    - {name: "NH 48, Rajiv Chowk", lat: 28.4460, lon: 77.0330}
+    - {name: "NH 48, IFFCO Chowk", lat: 28.4722, lon: 77.0720}
+    - {name: "Golf Course Road, Sector 54", lat: 28.4410, lon: 77.1010}
+    - {name: "Sohna Road, Sector 48", lat: 28.4150, lon: 77.0410}
+    - {name: "HUDA City Centre", lat: 28.4590, lon: 77.0725}
+    - {name: "Old Gurugram, Sadar Bazar", lat: 28.4600, lon: 77.0265}

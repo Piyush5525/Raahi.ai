@@ -17,7 +17,7 @@ def stale():
     """True when the built screens are missing or older than their source."""
     built = WEB / "dist" / "drive" / "index.html"
     sources = [p for p in (WEB / "src").rglob("*") if p.is_file()]
-    sources += [WEB / name for name in ("index.html", "ops/index.html", "drive/index.html", "package.json",
+    sources += [WEB / name for name in ("index.html", "ops/index.html", "drive/index.html", "gurugram/index.html", "package.json",
                                         "vite.config.ts")]
     return not built.exists() or max(p.stat().st_mtime for p in sources) > built.stat().st_mtime
 

@@ -121,6 +121,10 @@ def create_app(service, extra=None):
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; "
             "connect-src 'self' ws://127.0.0.1:* ws://localhost:*")
+        if request.url.path.startswith(("/gurugram/", "/cesium/")):  # the 3D map: its own workers, and terrain and buildings from Cesium ion
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; "
+                "img-src 'self' data: blob: https://*.cesium.com; connect-src 'self' data: blob: https://*.cesium.com")
         return response
 
     @app.exception_handler(Refused)

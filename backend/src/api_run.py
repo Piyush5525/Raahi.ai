@@ -35,6 +35,7 @@ from note_reader import NoteReader
 from report_reader import LocalModel, Off
 from roads import PILOT
 from route_map import IST, ROUNDABOUT_NAME, PilotMap
+from v1 import api as v1_api
 from workflow import Workflow
 from workflow_store import WorkflowStore
 
@@ -149,8 +150,8 @@ class PilotEnvironment(Environment):
         return {"type": "FeatureCollection", "features": features}
 
 
-def web_app(service, env, roads=None, workflow=None, origins=()):
-    """The API plus the map data and the built screens. workflow: the patient transfers, if they are served too."""
+def web_app(service, env, roads=None, workflow=None, origins=(), v1=None):
+    """The API plus the map data and the built screens. workflow: the patient transfers, if they are served too. v1: the Gurugram part."""
     roads = roads or env.roads()
     latest = env.pilot.latest_time()
 
@@ -165,6 +166,8 @@ def web_app(service, env, roads=None, workflow=None, origins=()):
                                allow_headers=["Authorization", "Content-Type"])
         if workflow:
             workflow_api.add(app, workflow, user)
+        if v1:
+            v1_api.add(app, user, v1)
 
         @app.get("/map/roads")
         def map_roads(who=Depends(user)):
@@ -207,7 +210,10 @@ def build(db=DB, rules=None):
     first, *_, last = [(h["lat"], h["lon"]) for h in flow.store.hospitals().values()]
     flow.arrivals.between(first, last)  # the first route after a start is ten times slower; no user should wait for it
     threading.Thread(target=flow.run, daemon=True).start()
-    return web_app(service, env, workflow=flow, origins=frontend_origins()), service
+    hub = v1_api.Hub()
+    if hub.config.tomtom_polling:
+        threading.Thread(target=hub.feed.run, args=(v1_api.CFG["tomtom"]["poll_s"], threading.Event()), daemon=True).start()
+    return web_app(service, env, workflow=flow, origins=frontend_origins(), v1=hub), service
 
 
 def main():
@@ -229,6 +235,7 @@ def main():
           f"  screens allowed from: {', '.join(frontend_origins()) or 'this address only (RAAHI_FRONTEND_ORIGINS)'}\n"
           f"Driver app:         {base}/drive/   (user: driver)\n"
           f"Operator dashboard: {base}/ops/     (users: operator, operator2, authority)\n"
+          f"Gurugram V1:        {base}/gurugram/ (any user; operator checks hospital access. Needs backend/scripts/dev.ps1 services)\n"
           f"Passwords are in backend\\.env (RAAHI_DEMO_PASSWORD_...). Stop with Ctrl+C.", flush=True)
     recorder = bus_recorder.status().splitlines()
     print("Bus recorder: " + " ".join(line for line in recorder[:2] if not line.startswith("last good")), flush=True)

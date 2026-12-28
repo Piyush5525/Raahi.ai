@@ -7,6 +7,8 @@
 | [ML](ML) | `src` (AI readers, vehicle detection), `scripts`, `data`, `models` (this computer only), `config`, `tests`, `results` |
 | [other](other) | `docs`, decisions, progress |
 
+**Gurugram V1 (28 December 2026):** five hospitals on a 2D and a 3D map, at `/gurugram/`. [Setup](other/docs/LOCAL_SETUP.md), [architecture](other/docs/V1_ARCHITECTURE.md), [audit](other/docs/V1_AUDIT.md), [status](other/docs/DEPENDENCY_STATUS.md), [what a person must do](other/docs/MANUAL_REQUIREMENTS.md), [bus data audit](other/docs/DATASET_AUDIT.md).
+
 Run every command from this folder. New here? Read [START_HERE.md](START_HERE.md).
 
 **The plan has changed (27 December 2026).** Raahi.ai now cuts the time of the whole patient transfer, from the referral at one

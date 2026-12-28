@@ -13,3 +13,11 @@ matplotlib==3.11.2
 PyYAML==6.0.5
 requests==2.34.2
 gtfs-realtime-bindings==3.0.0
+# V1, Gurugram: PostgreSQL with PostGIS, cache, settings
+SQLAlchemy==2.1.10
+GeoAlchemy2==0.21.0
+alembic==1.20.1
+psycopg[binary]==3.3.11
+redis==8.2.1
+pydantic-settings==2.16.4
+polyline==2.0.5
