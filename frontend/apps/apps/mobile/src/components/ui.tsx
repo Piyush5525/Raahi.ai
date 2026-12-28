@@ -1,0 +1,63 @@
+import { type RoadStatus, STATUS_LABEL } from '@raahi/shared';
+import { LinearGradient } from 'expo-linear-gradient';
+import { type ReactNode, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, type TextInputProps, type TextProps, View, type ViewStyle } from 'react-native';
+import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
+import { DEEP, FONT, GRADIENT, GREEN, RED, SOLID, useTheme } from '../theme';
+
+const PATHS = {
+  open: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 12l3 3 5-6', partial: 'M12 3 22 20H2zM12 10v4M12 17h.01', closed: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M7 12h10', uncertain: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 17h.01',
+  pin: 'M12 21C5 13 6 4 12 4s7 9 0 17zM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4', prefs: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4', speaker: 'M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11', mute: 'M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6',
+  list: 'M4 6l2 2 3-4M4 14l2 2 3-4M13 7h7M13 15h7', person: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c1-9 15-9 16 0', back: 'M20 12H5M11 5l-7 7 7 7', next: 'm9 5 7 7-7 7', phone: 'M6 3h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a3 3 0 0 1-3 3A17 17 0 0 1 3 6a3 3 0 0 1 3-3z', doc: 'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5', plus: 'M12 5v14M5 12h14', search: 'M11 4.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13M16 16l4.500 4.500', camera: 'M4 8h4l2-3h4l2 3h4v11H4zM12 9.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7', upload: 'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4', check: 'm5 12 5 5 9-10', ambulance: 'M2 6h12v11H2zM14 10h4l4 4v3h-8zM7 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4M18 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4',
+  straight: 'M12 20V5M6 11l6-6 6 6', left: 'M16 20v-6q0-4-4-4H5M10 5 5 10l5 5', right: 'M8 20v-6q0-4 4-4h7M14 5l5 5-5 5', arrive: 'M12 4a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12 14v7',
+};
+export type IconName = keyof typeof PATHS;
+export const Icon = ({ name, size = 24, color, width = 2.2 }: { name: IconName; size?: number; color: string; width?: number }) => <View><Svg width={size} height={size} viewBox="0 0 24 24" fill="none"><Path d={PATHS[name]} stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" /></Svg></View>;
+
+export const Logo = ({ height = 58 }: { height?: number }) => <Svg width={(height * 375) / 525} height={height} viewBox="215 45 375 525">
+  <Defs><SvgGradient id="a" x1="0" y1="0" x2="0" y2="1"><Stop offset="0.25" stopColor="#1aabf0" /><Stop offset="1" stopColor="#0479b4" /></SvgGradient><SvgGradient id="b" x1="0" y1="0" x2="1" y2="0"><Stop offset="0.1" stopColor="#077dbb" /><Stop offset="0.85" stopColor="#1aabf0" /></SvgGradient><SvgGradient id="c" x1="0" y1="0" x2="0" y2="1"><Stop offset="0.3" stopColor="#0573ad" /><Stop offset="0.7" stopColor="#0a8fd2" /></SvgGradient></Defs>
+  <Path fill="#ee4748" fillRule="evenodd" d="M225 533a177 28 0 1 0 354 0a177 28 0 1 0-354 0zM324 527a78 13 0 1 0 156 0a78 13 0 1 0-156 0z" /><Path fill="url(#c)" d="M230 275Q262 395 402 527L471 457 430 407Q310 400 230 275z" /><Path fill="url(#a)" d="M572 284A177 177 0 1 0 226 250Q262 294 348 303 329 262 329 231A73 73 0 1 1 454 284z" /><Path fill="url(#b)" d="M226 245Q258 294 348 304H565Q546 356 511 407H430Q290 400 226 245z" />
+</Svg>;
+export const Dot = ({ size = 16, color }: { size?: number; color: string }) => <Svg width={size} height={size}><Circle cx={size / 2} cy={size / 2} r={size / 2 - 1.5} fill="#fff" stroke={color} strokeWidth={3} /></Svg>;
+
+type Kind = 'body' | 'soft' | 'bold' | 'title' | 'big' | 'small';
+const KIND: Record<Kind, { fontSize: number; lineHeight: number; fontFamily: string }> = { body: { fontSize: 16, lineHeight: 23, fontFamily: FONT.regular }, soft: { fontSize: 16, lineHeight: 23, fontFamily: FONT.regular }, small: { fontSize: 14, lineHeight: 19, fontFamily: FONT.regular }, bold: { fontSize: 17, lineHeight: 23, fontFamily: FONT.bold }, title: { fontSize: 28, lineHeight: 33, fontFamily: FONT.head }, big: { fontSize: 36, lineHeight: 40, fontFamily: FONT.head } };
+export function T({ kind = 'body', color, style, ...p }: TextProps & { kind?: Kind; color?: string }) { const t = useTheme(); return <Text accessibilityRole={kind === 'title' ? 'header' : undefined} {...p} style={[KIND[kind], { color: color ?? (kind === 'soft' || kind === 'small' ? t.soft : t.ink) }, style]} />; }
+
+type ButtonKind = 'main' | 'plain' | 'link' | 'dark' | 'outline' | 'go' | 'warn';
+export function Button({ label, onPress, kind = 'main', disabled, style, icon, a11y, size = 17 }: { label?: string; onPress(): void; kind?: ButtonKind; disabled?: boolean; style?: ViewStyle; icon?: IconName; a11y?: string; size?: number }) {
+  const t = useTheme(), bg = { main: SOLID, plain: t.fill, link: 'transparent', dark: DEEP, outline: t.bg, go: GREEN, warn: t.status.partial[1] }[kind], fg = { main: '#fff', plain: t.ink, link: t.blue, dark: '#fff', outline: t.blue, go: '#fff', warn: t.status.partial[0] }[kind];
+  return <Pressable accessibilityRole="button" accessibilityLabel={a11y ?? label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} android_ripple={{ color: '#ffffff33' }} style={({ pressed }) => [s.button, { backgroundColor: bg, opacity: disabled ? 0.55 : pressed ? 0.88 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }, kind === 'outline' && { borderWidth: 2, borderColor: t.blue }, kind === 'link' && { minHeight: 48 }, style]}>
+    {kind === 'main' && <LinearGradient colors={GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
+    {icon && <Icon name={icon} color={fg} size={24} />}{label && <Text style={{ color: fg, fontFamily: FONT.bold, fontSize: size, textAlign: 'center' }}>{label}</Text>}
+  </Pressable>;
+}
+export const Card = ({ children, style }: { children: ReactNode; style?: ViewStyle }) => { const t = useTheme(); return <View style={[s.card, { backgroundColor: t.bg }, style]}>{children}</View>; };
+export const Tag = ({ text, tone }: { text: string; tone: 'good' | 'warn' | 'bad' | 'plain' | 'critical' }) => { const t = useTheme(), [fg, bg] = tone === 'critical' ? ['#fff', RED] : tone === 'plain' ? [t.ink, t.fill] : t.status[tone === 'good' ? 'open' : tone === 'warn' ? 'partial' : 'closed']; return <View style={{ backgroundColor: bg, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4, alignSelf: 'center' }}><Text style={{ color: fg, fontFamily: FONT.bold, fontSize: 14 }}>{text}</Text></View>; };
+export const Tile = ({ name, size = 44 }: { name: IconName; size?: number }) => { const t = useTheme(); return <View style={{ width: size, height: size, borderRadius: 13, backgroundColor: t.fill, alignItems: 'center', justifyContent: 'center' }}><Icon name={name} size={22} color={t.blue} /></View>; };
+export const CheckBox = ({ on, size = 30 }: { on: boolean; size?: number }) => { const t = useTheme(); return <View style={{ width: size, height: size, borderRadius: 9, borderWidth: 2.5, borderColor: on ? GREEN : t.edge, backgroundColor: on ? GREEN : t.bg, alignItems: 'center', justifyContent: 'center' }}>{on && <Icon name="check" size={size - 10} color="#fff" width={3.2} />}</View>; };
+export const Fact = ({ label, value, color, last }: { label: string; value: string; color?: string; last?: boolean }) => { const t = useTheme(); return <View accessible style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 16, paddingVertical: 10, borderBottomWidth: last ? 0 : 1, borderColor: t.line }}><T kind="soft">{label}</T><T color={color} style={{ flex: 1, textAlign: 'right', fontFamily: FONT.bold }}>{value || 'Not added'}</T></View>; };
+export const Header = ({ title, sub, onBack }: { title: string; sub?: string; onBack?(): void }) => { const t = useTheme(); return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingBottom: 10 }}>{onBack && <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={[s.card, { backgroundColor: t.bg, width: 48, height: 48, borderRadius: 24, padding: 0, alignItems: 'center', justifyContent: 'center' }]}><Icon name="back" color={t.ink} /></Pressable>}<View style={{ flex: 1 }}><T kind="title" style={{ fontSize: 26, lineHeight: 31 }}>{title}</T>{sub && <T kind="small" style={{ fontSize: 15 }}>{sub}</T>}</View></View>; };
+/** The floating menu from the web dashboard. */
+export function Dock<V extends string>({ items, value, onChange, bottom }: { items: [V, string, IconName][]; value: V; onChange(v: V): void; bottom: number }) {
+  const t = useTheme();
+  return <View accessibilityRole="tablist" style={[s.card, { backgroundColor: t.bg, marginHorizontal: 14, marginTop: 8, marginBottom: bottom + 12, borderRadius: 32, padding: 6, flexDirection: 'row' }]}>{items.map(([v, l, i]) => { const on = v === value; return <Pressable key={v} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(v)} style={{ flex: 1, minHeight: 52, borderRadius: 26, overflow: 'hidden', flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' }}>{on && <LinearGradient colors={GRADIENT} style={StyleSheet.absoluteFill} />}<Icon name={i} size={21} color={on ? '#fff' : t.ink} /><Text style={{ color: on ? '#fff' : t.ink, fontFamily: FONT.bold, fontSize: 15 }}>{l}</Text></Pressable>; })}</View>;
+}
+/** Colour, icon and words together, so nothing depends on colour alone. */
+export function StatusChip({ status, label }: { status: RoadStatus; label?: string }) { const [fg, bg] = useTheme().status[status]; return <View style={[s.chip, { backgroundColor: bg }]}><Icon name={status} size={18} color={fg} /><Text style={{ color: fg, fontFamily: FONT.bold, fontSize: 15 }}>{label ?? STATUS_LABEL[status]}</Text></View>; }
+export function Choices<V extends string>({ items, value, onChange }: { items: [V, string][]; value: V | null; onChange(v: V): void }) {
+  const t = useTheme();
+  return <View style={s.wrap} accessibilityRole="radiogroup">{items.map(([v, l]) => <Pressable key={v} accessibilityRole="radio" accessibilityState={{ checked: v === value }} onPress={() => onChange(v)} style={[s.choice, { backgroundColor: v === value ? SOLID : t.fill }]}><Text style={{ color: v === value ? '#fff' : t.ink, fontFamily: FONT.bold, fontSize: 16 }}>{l}</Text></Pressable>)}</View>;
+}
+export function Field({ label, prefix, secret, ...p }: TextInputProps & { label: string; prefix?: string; secret?: boolean }) {
+  const t = useTheme(), [show, setShow] = useState(false);
+  return <View style={{ gap: 4 }}><T kind="small" color={t.ink} style={{ fontFamily: FONT.bold }}>{label}</T><View style={[s.field, { backgroundColor: t.fill, borderColor: t.line }]}>{prefix && <T style={{ paddingLeft: 14 }}>{prefix}</T>}<TextInput accessibilityLabel={label} placeholderTextColor={t.soft} secureTextEntry={secret && !show} autoCapitalize="none" autoCorrect={false} {...p} style={[{ flex: 1, minHeight: 52, paddingHorizontal: 14, fontSize: 17, fontFamily: FONT.regular, color: t.ink }, p.style]} />{secret && <Button kind="link" label={show ? 'Hide' : 'Show'} onPress={() => setShow(!show)} />}</View></View>;
+}
+export const ErrorText = ({ children }: { children: string }) => { const t = useTheme(); return children ? <T accessibilityLiveRegion="assertive" accessibilityRole="alert" color={t.error} style={{ fontFamily: FONT.bold }}>{children}</T> : null; };
+export const Sheet = ({ children, style }: { children: ReactNode; style?: ViewStyle }) => { const t = useTheme(); return <View style={[s.sheet, { backgroundColor: t.bg }, style]}>{children}</View>; };
+export const Row = ({ children, style }: { children: ReactNode; style?: ViewStyle }) => <View style={[{ flexDirection: 'row', gap: 8, alignItems: 'center' }, style]}>{children}</View>;
+const s = StyleSheet.create({
+  card: { borderRadius: 20, padding: 14, elevation: 4, shadowColor: '#4f55e0', shadowOpacity: 0.16, shadowRadius: 13, shadowOffset: { width: 0, height: 6 } },
+  button: { flexDirection: 'row', gap: 8, minHeight: 54, borderRadius: 16, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, chip: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderRadius: 8, paddingVertical: 3, paddingLeft: 7, paddingRight: 10 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, choice: { minHeight: 48, borderRadius: 16, paddingHorizontal: 14, justifyContent: 'center' }, field: { flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderRadius: 16 }, sheet: { borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 18, gap: 14 },
+});

@@ -1,0 +1,22 @@
+{
+  "name": "raahi",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "dev": "npm run web",
+    "build": "npm run web:build",
+    "serve": "npm run preview -w @raahi/dashboard",
+    "web": "npm run dev -w @raahi/dashboard",
+    "web:build": "npm run build -w @raahi/dashboard",
+    "desktop": "npm run web:build && npm run start -w @raahi/desktop",
+    "desktop:windows": "npm run web:build && npm run dist:win -w @raahi/desktop",
+    "desktop:mac": "npm run web:build && npm run dist:mac -w @raahi/desktop",
+    "android": "npm run android -w @raahi/mobile",
+    "ios": "npm run ios -w @raahi/mobile",
+    "phone": "npm run start -w @raahi/mobile",
+    "test": "npm run test -w @raahi/shared",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "overrides": { "react": "19.3.0", "react-dom": "19.3.0" }
+}
