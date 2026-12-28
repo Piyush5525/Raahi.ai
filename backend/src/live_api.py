@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 
 import arrival
 import workflow_text as words
+import simulator
 from api_service import Refused
 from v1 import sources
 from v1.models import HospitalAccess
@@ -311,6 +312,13 @@ def add(app, user, flow, hub=None):
     @app.get("/v1/hospital/capacity")
     def capacity(who=only("receiving_hospital")):
         return live.capacity(who[0])
+
+    door = simulator.Door()
+
+    @app.get("/v1/simulator")
+    def simulator_state(who=only(*simulator.ROLES)):
+        """Whether the separate simulator runs on this computer. Nothing is simulated here."""
+        return door.state()
 
     @app.post("/v1/hospital/capacity")
     def tell(body: CapacityIn, who=only("receiving_hospital")):

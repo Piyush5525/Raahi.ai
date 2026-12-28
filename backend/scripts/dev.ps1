@@ -3,8 +3,10 @@
 #   install    Python and npm packages (no AI, camera or GPU packages)
 #   services   database, cache and road router in Docker; tables and hospital data. Safe to repeat
 #   map        Gurugram roads from OpenStreetMap (about 56 MB, once), road graph, OSRM files
+#   land       buildings, parks, water and sector names from OpenStreetMap (about 70 MB, once), made into our own map tiles
 #   build      the screens
 #   backend    the server with the built screens, live operation: http://127.0.0.1:8000/   (Ctrl+C stops it)
+#   simulator  only made-up drives, cut off from everything real: http://127.0.0.1:8100/   (beside 'backend', in a window of its own)
 #   demo       the same with SIMULATED ambulances and patients in a database of its own. For development only
 #   frontend   the screens while you change them: http://localhost:5173/   (needs backend too, and
 #              RAAHI_FRONTEND_ORIGINS=http://localhost:5173 in backend\.env)
@@ -15,7 +17,7 @@
 #   report     hospital data quality and access reports
 #   test       all tests, also those that need PostgreSQL (in databases of their own)
 #   stop       stops the Docker services. The data stays
-param([Parameter(Position = 0)][ValidateSet("install", "services", "map", "build", "backend", "demo", "frontend", "health", "verify", "peak", "phone", "report", "test", "stop")][string]$Command = "health", [int]$Port = 8000)
+param([Parameter(Position = 0)][ValidateSet("install", "services", "map", "land", "build", "backend", "simulator", "demo", "frontend", "health", "verify", "peak", "phone", "report", "test", "stop")][string]$Command = "health", [int]$Port = 8000)
 
 $ErrorActionPreference = "Stop"
 $Root = (Resolve-Path "$PSScriptRoot\..\..").Path
@@ -50,6 +52,16 @@ switch ($Command) {
         Copy-Item backend\data\gurugram\roads.osm backend\data\gurugram\osrm\roads.osm -Force
         Invoke-Checked { docker run --rm -m 3g -v "$Root\backend\data\gurugram\osrm:/data" $Osrm sh -c "osrm-extract -t 6 -p /opt/car.lua /data/roads.osm && osrm-partition /data/roads.osrm && osrm-customize /data/roads.osrm" }
     }
+    "land" {
+        Invoke-Checked { & $Python backend\src\v1\land.py fetch }
+        Invoke-Checked { & $Python backend\src\v1\land.py build }
+    }
+    "simulator" {
+        $P = if ($PSBoundParameters.ContainsKey("Port")) { $Port } else { 8100 }
+        if (Test-Port $P) { throw "Port $P is in use. Is the simulator running already? Open http://127.0.0.1:$P/" }
+        $env:RAAHI_AI = "off"
+        & $Python backend\src\api_run.py --simulator --port $P
+    }
     "build" {
         Push-Location frontend\web; try { Invoke-Checked { npm run build } } finally { Pop-Location }
         Push-Location frontend\apps; try { Invoke-Checked { npm run build -w "@raahi/dashboard" } } finally { Pop-Location }
@@ -68,7 +80,7 @@ switch ($Command) {
     "verify" { & $Python backend\src\v1\verify.py }
     "peak" { & $Python backend\scripts\check_providers.py }
     "phone" {
-        $adb = @((Get-Command adb -ErrorAction SilentlyContinue).Source, "E:\platform-tools\adb.exe", "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe") | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+        $adb = @((Get-Command adb -ErrorAction SilentlyContinue).Source, "E:\platform-tools\adb.exe", "E:\Android\platform-tools\adb.exe", "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe") | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
         if (-not (Test-Port $Port)) { Write-Host "NOT READY: the server does not run. In another window: dev.ps1 backend" } else { Write-Host "ok: the server answers on port $Port" }
         if (-not $adb) { Write-Host "NOT READY: adb is missing. Download 'SDK Platform-Tools for Windows' from Google (about 10 MB) and unpack it to E:\platform-tools"; return }
         $phones = @(& $adb devices | Select-Object -Skip 1 | Where-Object { $_ -match "\S" })

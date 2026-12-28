@@ -56,7 +56,7 @@ export class FlatCity implements MapEngine {
   private click(x: number, y: number) {
     const near = (p: LngLat) => { const q = this.px(p); return Math.hypot(q.x - x, q.y - y) < 24; };
     const h = this.s.hospitals.find(v => near(v.at)), i = this.s.incidents.find(v => near(v.path[0])), t = this.s.trips.find(v => v.at && near(v.at));
-    if (t) this.s.onPick('trip', t.id); else if (i) this.s.onPick('incident', i.id); else if (h) this.s.onPick('hospital', h.id); else this.s.onPlace(this.place(x, y));
+    if (t) this.s.onPick('trip', t.id); else if (i) this.s.onPick('incident', i.id); else if (h) this.s.onPick('hospital', h.id); else { const way = this.s.onLine && this.s.lines.filter(l => l.tone === 'other' || l.tone === 'main').find(l => l.line.some((p, n) => { if (!n) return false; const a = this.px(l.line[n - 1]), b = this.px(p), dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(a.x + dx * t - x, a.y + dy * t - y) < 12; })); if (way) this.s.onLine!(way.id); else this.s.onPlace(this.place(x, y)); }
   }
   private draw() { cancelAnimationFrame(this.frame); this.frame = requestAnimationFrame(() => this.paint()); }
   private paint() {
@@ -74,12 +74,13 @@ export class FlatCity implements MapEngine {
     const stroke = (l: LngLat[], colour: string, width: number, dash: number[] = []) => { if (l.length < 2) return; trace(l); g.setLineDash(dash); g.strokeStyle = colour; g.lineWidth = width; g.stroke(); g.setLineDash([]); };
     for (const t of [...this.s.trips].sort((a, b) => Number(a.on) - Number(b.on))) { stroke(t.line, '#fff', t.on ? 11 : 6); stroke(t.line, t.on ? '#0fa968' : '#8e95bd', t.on ? 7 : 4); }
     const room = new Room(w, h), main: LngLat[][] = [];
-    for (const tone of ['other', 'main', 'slow', 'mark', 'seg', 'closed'] as const) for (const l of this.s.lines) {
+    for (const tone of ['road', 'other', 'main', 'done', 'slow', 'mark', 'seg', 'closed'] as const) for (const l of this.s.lines) {
       if (l.tone !== tone) continue;
       if (tone === 'other') { stroke(l.line, halo, 7); stroke(l.line, l.color ?? (night ? '#7c84b8' : '#9298bd'), 4, l.dash ? [9, 8] : []); }
       else if (tone === 'main') { main.push(l.line); stroke(l.line, halo, 15); stroke(l.line, night ? '#c5c8ff' : '#262b94', 11); stroke(l.line, l.color ?? (night ? '#5b62f0' : LINE_COLOR.main), 7.5); this.arrows(g, l.line); }
-      else { if (tone !== 'seg') stroke(l.line, '#fff', 12); stroke(l.line, l.color ?? LINE_COLOR[tone], tone === 'seg' ? 4 : 8); if (tone === 'closed') stroke(l.line, '#fff', 3, [4, 6]); }
+      else { const thin = tone === 'seg' || tone === 'road' || tone === 'done'; if (!thin) stroke(l.line, '#fff', 12); stroke(l.line, l.color ?? LINE_COLOR[tone], tone === 'done' ? 7.5 : thin ? 4 : 8); if (tone === 'closed') stroke(l.line, '#fff', 3, [4, 6]); }
     }
+    if (this.s.behind) stroke(this.s.behind, night ? '#565c94' : '#aab0d2', 8);
     for (const i of this.s.incidents) stroke(i.path, STATUS_COLOR[i.status], 6);
 
     // what must stay readable takes its room first; then the names of the ends, the other hospitals, places, road numbers and road names

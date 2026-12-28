@@ -17,6 +17,9 @@ city:
 simulation:                    # ASSUMPTIONS, for the SIMULATION mode only
   heavy_share: 0.2             # heavy traffic drives at this share of the assumed speed
   works_share: 0.5             # road works
+  partial_share: 0.4           # a partly blocked road
+  levels: {free: 1.0, moderate: 0.6, heavy: 0.35, severe: 0.2}   # ASSUMPTION: simulated traffic drives at this share of the assumed speed. An event without a level uses heavy_share
+  min_share: 0.05              # another way is recommended only if it saves this share of the time left, and route.yaml's min_saving_s
   accident_delay_s: 120        # a small accident with the road open
 routing:
   snap_warn_m: 60          # ASSUMPTION: a campus point further than this from a road is worth checking

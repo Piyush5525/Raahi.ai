@@ -6,7 +6,7 @@ from functools import cached_property
 from typing import Annotated, Literal
 
 from fastapi import Depends, Path, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from shapely.geometry import shape
 from sqlalchemy import text
@@ -15,6 +15,7 @@ from sqlalchemy.exc import OperationalError, TimeoutError
 from api_service import Refused
 from v1 import db, hospitals, preview, sources
 from v1.providers import EMPTY_NOTE, Answer
+from v1.land import Tiles
 from v1.providers.cesium import Maps
 from v1.providers.google import GoogleRoutes
 from v1.providers.mapbox import MapboxRoutes
@@ -198,6 +199,20 @@ def add(app, user, hub):
         if not (DATA / "map_roads.geojson").exists():
             raise Refused(503, "the Gurugram road map is not made yet: run backend/scripts/dev.ps1 map")
         return FileResponse(DATA / "map_roads.geojson", media_type="application/geo+json")
+
+    tiles = Tiles()
+
+    @app.get("/v1/map/city")
+    def city_map(who=Depends(user)):
+        """Whether our own detailed map was made, and what is in it."""
+        return tiles.about()
+
+    @app.get("/v1/map/tiles/{z}/{x}/{y}")
+    def city_tile(z: int, x: int, y: int, who=Depends(user)):
+        found = tiles.tile(z, x, y) if 0 <= z <= 22 and 0 <= x < 2 ** z and 0 <= y < 2 ** z else None
+        if found is None:
+            return Response(status_code=204, headers={"Cache-Control": "private, max-age=3600"})
+        return Response(found, media_type="application/vnd.mapbox-vector-tile", headers={"Content-Encoding": "gzip", "Cache-Control": "private, max-age=86400"})
 
     @app.get("/v1/map/places")
     def map_places(who=Depends(user)):

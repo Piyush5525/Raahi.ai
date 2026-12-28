@@ -61,6 +61,7 @@ export function Card({ name, sub, icon, children, fixed }: { name: string; sub?:
 export function Zoom() {
   const { map, kind, focused, setFocused } = useMap();
   return <div className="zoom" role="group" aria-label="Move the map">{([['plus', 'Zoom in', 'in'], ['minus', 'Zoom out', 'out'], ['turn', 'Rotate', 'turn'], ['home', 'Whole city', 'home']] as const).filter(b => kind !== 'osm' || b[2] !== 'turn').map(([i, t, v]) => <button key={v} className={`z-${v}`} aria-label={t} title={t} onClick={() => map.move(v)}><Icon name={i} /></button>)}
+    {(kind === 'osm' || kind === 'cesium') && <button className="z-north" aria-label="Compass. Turn the map back to north" title="North up" onClick={() => map.move('north')}><Icon name="compass" /></button>}
     <button aria-label="Back to the chosen place or route" title="Back to the chosen place or route" onClick={() => map.recenter()}><Icon name="aim" /></button>
     <button aria-label={focused ? 'Show the cards again' : 'Only the map'} aria-pressed={focused} title={focused ? 'Show the cards again' : 'Only the map'} onClick={() => setFocused(!focused)}><Icon name="wide" /></button></div>;
 }

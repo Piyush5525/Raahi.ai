@@ -1,6 +1,6 @@
 import { errorText, type Session } from '@raahi/shared';
 import { useRef, useState, type FormEvent } from 'react';
-import { api } from '../config';
+import { api, SIMULATOR } from '../config';
 import { calm } from '../model/engine';
 import { CityStage } from './CityStage';
 
@@ -16,12 +16,13 @@ export function Login({ onDone, note }: { onDone(s: Session): void; note?: strin
     try { onDone(await api.signIn(name.trim(), password)); } catch (x) { setError(errorText(x)); shake(); setBusy(false); }
   };
   return <main className="login">
+    {SIMULATOR && <p className="simonly" role="status">SIMULATION ONLY</p>}
     <div className="loginside">
       <i className="aura" aria-hidden="true" />
       <section className="loginbox"><div className="glass" ref={card}>
         <div className="logo"><img src="./logo.svg" alt="" /><span>RAAHI</span></div>
         <div className="step">
-          <h1>Sign in</h1><p>For hospitals, ambulance crews and traffic staff in Gurugram.</p>
+          <h1>Sign in</h1><p>{SIMULATOR ? 'Practice drives with made-up traffic. Sign in as you do in RAAHI. No real record can be seen or changed here.' : 'For hospitals, ambulance crews and traffic staff in Gurugram.'}</p>
           {note && <p className="err" role="status">{note}</p>}
           <form onSubmit={e => void submit(e)} noValidate>
             <label>User name<span className="field"><input autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={64} value={name} onChange={e => setName(e.target.value)} /></span></label>

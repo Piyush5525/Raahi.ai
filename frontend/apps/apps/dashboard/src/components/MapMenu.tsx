@@ -4,11 +4,11 @@ import { useMap } from './CityMap';
 import { Icon } from './icons';
 import { time } from './ui';
 
-const ABOUT: Record<MapKind, string> = { google: 'Google live traffic', mapbox: '3D buildings, Mapbox traffic', osm: 'Simple 2D, no map service', cesium: '3D terrain and aerial pictures' }, PLAIN_3D = '3D view of our own roads';
+const ABOUT: Record<MapKind, string> = { google: 'Google live traffic', mapbox: '3D buildings, Mapbox traffic', osm: 'Our own map, 2D and 3D, free', cesium: '3D terrain and aerial pictures' }, PLAIN_3D = 'Globe view of our own data';
 const LAYER: Record<Layer, string> = { traffic: 'Live traffic', routes: 'Routes', incidents: 'Road reports', hospitals: 'Other hospitals', ambulances: 'Ambulances' };
 const SOURCE: Record<MapKind, string> = {
   google: 'Map and traffic: Google. Hospital areas: © OpenStreetMap contributors. Google’s terms exclude emergency response: for looking only.', mapbox: 'Map and traffic: © Mapbox, © OpenStreetMap contributors.',
-  osm: 'Roads of Gurugram from OpenStreetMap, drawn by RAAHI. Areas outside the city are empty.', cesium: 'Terrain, aerial pictures and buildings: Cesium ion.  OpenStreetMap knows few buildings of Gurugram, so many are missing. Roads: © OpenStreetMap contributors.',
+  osm: 'Map data: © OpenStreetMap contributors, prepared on our own server. It ends at the border of Gurugram. In 3D, almost all heights of buildings are only illustrative: OpenStreetMap knows few of them.', cesium: 'Terrain, aerial pictures and buildings: Cesium ion.  OpenStreetMap knows few buildings of Gurugram, so many are missing. Roads: © OpenStreetMap contributors.',
 };
 export const LEVEL = { low: 'Moving well', moderate: 'Some traffic', heavy: 'Heavy', severe: 'Very heavy', closed: 'Closed' } as const;
 /** What the colours mean, and honestly what is known about how fresh they are. */
@@ -22,11 +22,11 @@ export function Legend() {
     : <><ul className="legend"><li><i style={{ background: '#16e0a3' }} />Fast</li><li><i style={{ background: '#ffcf43' }} />Slower</li><li><i style={{ background: '#f24e42' }} />Slow</li><li><i style={{ background: '#a92727' }} />Very slow</li></ul><p className="soft small">Colours by Google. Google does not publish when it observed the traffic. No colour: not known.</p></>}</div>;
 }
 /** What the lines and signs of our own map mean. Only what is on the map now is explained. On a phone it is folded. */
-export function MapKey({ has }: { has: { other: boolean; doubt: boolean; blocked: boolean; closed: boolean; partial: boolean; report: boolean } }) {
+export function MapKey({ has, sim }: { /** In the simulation: with the colours of its traffic. */ sim?: boolean; has: { other: boolean; doubt: boolean; blocked: boolean; closed: boolean; partial: boolean; report: boolean } }) {
   const { kind } = useMap(), [open, setOpen] = useState(() => innerWidth >= 1180);
-  if (kind !== 'osm') return null;
-  const all: [string, string, string, boolean][] = [['way', '', 'Selected route', true], ['other', '', 'Other route', has.other], ['doubt', '', 'Uncertain route', has.doubt], ['blocked', '', 'Blocked route', has.blocked], ['shut', '', 'Closed road', has.closed], ['slow', '', 'Partly blocked', has.partial], ['sign', '?', 'Unverified report', has.report], ['sign h', 'H', 'Hospital', true]];
-  return <div className={`mapkey${open ? '' : ' shut'}`}><button aria-expanded={open} onClick={() => setOpen(!open)}>Legend</button>{open && <ul>{all.filter(x => x[3]).map(([c, s, t]) => <li key={t}><i className={c} aria-hidden="true">{s}</i>{t}</li>)}</ul>}</div>;
+  if (kind !== 'osm' && kind !== 'cesium' && sim === undefined) return null;
+  const all: [string, string, string, boolean][] = [['way', '', 'Selected route', true], ['other', '', 'Other route', has.other], ['doubt', '', 'Uncertain route', has.doubt], ['blocked', '', 'Blocked route', has.blocked], ['shut', '', 'Closed road', has.closed], ['slow', '', 'Partly blocked', has.partial], ['sign', '?', 'Unverified report', has.report], ['sign h', 'H', 'Hospital', true], ...(sim ? [['jam low', '', 'Free flow', true], ['jam moderate', '', 'Moderate', true], ['jam heavy', '', 'Heavy', true], ['jam severe', '', 'Severe', true]] as [string, string, string, boolean][] : [])], none = sim !== undefined;
+  return <div className={`mapkey${open ? '' : ' shut'}`}><button aria-expanded={open} onClick={() => setOpen(!open)}>Legend</button>{open && <ul>{all.filter(x => x[3]).map(([c, s, t]) => <li key={t}><i className={c} aria-hidden="true">{s}</i>{t}</li>)}{none && <li>{sim ? 'No colour: not known' : 'Traffic feed lost: not known'}</li>}</ul>}</div>;
 }
 /** Which map, what is on it, and where it comes from. */
 export function MapMenu() {
@@ -37,7 +37,7 @@ export function MapMenu() {
     {open && <div className="menu card" role="dialog" aria-label="Map settings">
       <fieldset><legend>Map</legend><div className="maps">{(Object.keys(MAP_NAME) as MapKind[]).map(k => <button key={k} aria-pressed={m.kind === k} disabled={!!m.why[k]} onClick={() => m.choose(k)}><b>{MAP_NAME[k]}</b><small>{m.why[k] ?? (k === 'cesium' && m.config?.off.cesium ? PLAIN_3D : ABOUT[k])}</small></button>)}</div></fieldset>
       <fieldset><legend>Show on the map</legend>{(Object.keys(LAYER) as Layer[]).map(l => { const no = l === 'traffic' && !HAS_TRAFFIC[m.kind]; return <button key={l} className="layer" role="switch" aria-checked={m.layers[l] && !no} disabled={no} onClick={() => m.setLayer(l, !m.layers[l])}><span>{LAYER[l]}</span><i /></button>; })}</fieldset>
-      <Legend /><p className="soft small">{m.kind === 'cesium' && m.config?.off.cesium ? 'Roads: © OpenStreetMap contributors. Ground heights, aerial pictures and buildings come from Cesium ion, which is switched off (zero-cost mode).' : SOURCE[m.kind]}</p>
+      <Legend /><p className="soft small">{m.kind === 'cesium' && m.config?.off.cesium ? 'Roads and buildings: © OpenStreetMap contributors. The ground is flat, and almost all heights of buildings are only illustrative. Cesium ion is switched off (zero-cost mode).' : SOURCE[m.kind]}</p>
       <div className="two"><button className="plain" onClick={() => { setOpen(false); m.setFocused(true); }}>Only the map</button><button className="plain" onClick={full}>Full screen</button></div>
       <button className="link" onClick={() => { setOpen(false); location.hash = '/sources'; }}>Data sources</button></div>}</div>;
 }

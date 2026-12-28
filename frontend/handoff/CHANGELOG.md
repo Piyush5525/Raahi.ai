@@ -2,6 +2,22 @@
 
 No endpoint, event or field is renamed or removed without a line here. New ones are listed too.
 
+## 1.7.0 (29 December 2026)
+
+No endpoint, event or field was renamed or removed, and nothing under `/api` changed.
+
+**New under `/v1/`** (not in openapi.json, sign-in needed)
+
+- `GET /v1/map/places`: named junctions, stations and stops from OpenStreetMap.
+- `GET /v1/map/city` and `GET /v1/map/tiles/{z}/{x}/{y}`: our own detailed map as vector tiles (zoom 9 to 15). `ready: false` means that it was not made on this computer: draw the plain road map then. An empty tile answers 204.
+- `GET /v1/simulator` (operator, authority, ambulance service): does the separate simulator run, on which port, and the command to start it.
+- `overview`: more figures, each with a `group`. A figure that nobody can count is null with a reason. Never show it as 0.
+
+**The simulator** is a server of its own (port 8100). Only there `POST /v1/simulation/plan` works; the normal server still answers 403.
+
+- New `kind` values of an event: `accident_closed`, `partial`. New optional fields: `level` (`free`, `moderate`, `heavy`, `severe`), `both`, `reach_m`. New optional field of the question: `since_change_s`.
+- New in the answer: `decision` (`choice`: `keep`, `offer`, `must`, `none`, with the numbers behind it) and `delay_s` of each way. `level` of a road is null where nothing was simulated: its traffic is not known.
+
 ## 1.6.1 (28 December 2026)
 
 No endpoint, event or field was renamed or removed, and nothing under `/api` changed.

@@ -1,6 +1,6 @@
 import type { LngLat, MapConfig } from '@raahi/shared';
 import { createContext, forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { mapConfig, places, roads } from '../config';
+import { cityTiles, mapConfig, places, roads, server } from '../config';
 import { EMPTY, HOME, MAP_NAME, shown, type Camera, type Coverage, type Layer, type Layers, type MapEngine, type MapKind, type Move, type Scene, type TrafficState } from '../model/engine';
 import { FlatCity } from '../model/flatCity';
 
@@ -48,8 +48,18 @@ export const CityMap = forwardRef<MapHandle, Props>(function CityMap({ kind, sce
     const ready = (e: MapEngine) => { if (gone) return e.destroy(); engine.current = e; const l = latest.current; e.setNight(l.night); e.setView(l.view); e.setScene(l.whole); setLoading(false); if (early.current) { early.current = false; wish.current?.(); } };
     if (kind === 'mapbox') import('../model/mapboxCity').then(m => { if (!gone) ready(new m.MapboxCity(el, config?.mapbox_token ?? '', latest.current.night, fail, start)); }).catch(fail);
     else if (kind === 'google') import('../model/googleCity').then(m => m.GoogleCity.open(el, config?.google_maps_key ?? '', config?.google_map_id ?? 'DEMO_MAP_ID', latest.current.night, fail, start)).then(ready).catch(fail);
-    else if (kind === 'cesium') import('../model/cesiumCity').then(m => { if (!gone) ready(new m.CesiumCity(el, config?.cesium_token ?? null, roads(), t => { if (!gone) setNote(t); }, start, config?.off.cesium ? 'zero-cost mode' : '')); }).catch(fail);
-    else { const kept = roads(); kept.catch(() => { if (!gone) setNote('The roads could not be loaded from the server.'); }); ready(new FlatCity(el, kept, start, places())); }
+    else if (kind === 'cesium' && !document.createElement('canvas').getContext('webgl2')) fail(new Error('no WebGL'));
+    else if (kind === 'cesium') Promise.all([import('../model/cesiumCity'), cityTiles().catch(() => ({ ready: false }))]).then(([m, have]) => { if (!gone) ready(new m.CesiumCity(el, config?.cesium_token ?? null, roads(), t => { if (!gone) setNote(t); }, start, config?.off.cesium || !config?.cesium_token ? 'zero-cost mode' : '', have.ready)); }).catch(fail);
+    else {
+      // the detailed map needs the tiles on the server and WebGL in the browser; without one of them the plain road map takes its place, and says so
+      const plain = (why: string) => { if (gone) return; const kept = roads(); kept.catch(() => { if (!gone) setNote('The roads could not be loaded from the server.'); }); ready(new FlatCity(el, kept, start, places())); if (why) setNote(why); };
+      const swap = (why: string) => { if (gone) return; engine.current?.destroy(); engine.current = null; plain(why); };
+      cityTiles().then(async have => {
+        if (!have.ready) return plain('Simple map. Buildings and parks appear after "dev.ps1 map" on the server.');
+        const m = await import('../model/vectorCity'); if (gone) return;
+        try { ready(new m.VectorCity(el, server.base || location.origin, () => server.token, start, latest.current.night, latest.current.view, () => swap('Simple map: this browser cannot draw the detailed one.'))); } catch { plain('Simple map: this browser cannot draw the detailed one.'); }
+      }).catch(() => plain(''));
+    }
     return () => { gone = true; if (engine.current) { try { camera.current = engine.current.camera(); } catch { /* the map was lost: the last place stays */ } engine.current.destroy(); engine.current = null; } };
   }, [kind, again, config, onFail]);
   useEffect(() => engine.current?.setScene(whole), [whole]);

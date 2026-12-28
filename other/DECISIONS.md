@@ -389,3 +389,11 @@ Phase 6 (28 December 2026):
 207. The chosen road of a report travels as words in the note. The server's field means one road segment, which a person cannot know.
 208. Sample "city areas" are not written on the map as place names: they were set by hand and some are hundreds of metres off.
 209. Request counts of map services are shown only to operators and the authority.
+210. MapLibre with map tiles from our own server is the normal map now. The older drawn map stays as the fallback for a browser without WebGL.
+211. Buildings, parks, water, sectors and place names came with one free download from OpenStreetMap (`dev.ps1 land`). No page asks an outside map server.
+212. OpenStreetMap knows the height of 394 of 129,472 buildings. All others get the same 7 m in 3D, and the map menu says that this is only illustrative.
+213. The simulation is a server of its own on port 8100, not a switch in the real one. It refuses every address that is not about the map or the simulation, and its database connection can only read.
+214. Simulated traffic drives at 100, 60, 35 or 20 % of the assumed speed (free, moderate, heavy, severe). These are assumptions for practice, not measurements.
+215. In the simulation another way is recommended only if it saves 60 s and 5 % of the time left, and not within 120 s after a change. A closed road is the exception.
+216. A small accident with the road open may now lead to a recommendation in `decision`, because phase 8 asks for it. `advice` stays a warning, as before.
+217. In the simulation a person accepts each change of the route. Nothing changes by itself.

@@ -127,6 +127,15 @@ def test_nothing_simulated_can_be_started(live, user, method, path, body):
     assert live(user, method, path, json=body).status_code == 403
 
 
+def test_the_way_to_the_separate_simulator(live):
+    for user in ("operator", "authority", "dispatcher"):
+        said = live(user, "GET", "/v1/simulator")
+        assert said.status_code == 200 and set(said.json()) == {"running", "port", "command"} and isinstance(said.json()["running"], bool)
+    for user in ("driver", "sender"):
+        assert live(user, "GET", "/v1/simulator").status_code == 403
+    assert live.client.get("/v1/simulator").status_code == 401 and live.client.get("/v1/simulator/hello").status_code in (401, 404)
+
+
 def test_an_ambulance_is_registered_by_its_service_only(live):
     for user in ("driver", "sender", "operator", "authority"):
         assert live(user, "POST", "/v1/ambulances", json=VAN).status_code == 403

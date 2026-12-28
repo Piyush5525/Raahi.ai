@@ -3,9 +3,10 @@
 What is told to a person follows fixed rules, no AI:
   verified closure ahead       that segment, in that direction, is left out; another way is shown, or it is said that there is none
   unverified report ahead      a warning and a request to check it; the route stays
-  small accident, road open    a warning; the route stays
+  small accident, road open    a warning; the route stays unless another way saves enough
   heavy traffic                ways are compared; another one is recommended only if it saves enough (route.yaml, reroute.min_saving_s)
-A recommendation never changes a route by itself: a person accepts it.
+A recommendation never changes a route by itself: a person accepts it. After a change, no other change is recommended for time for route.yaml's
+reroute.wait_s, so that the drive does not go to and fro. The simulation says the numbers behind each decision.
 
 The simulation has an engine of its own. It never touches the real road status, the reports, the database or any alert.
 Speeds are ASSUMPTIONS by kind of road. Nothing here is validated for ambulances.
@@ -21,10 +22,11 @@ from eta_network import turn
 from route_engine import Board, CLOSED, ETA_LABEL, NO_ROUTE, PARTIAL, WARNING, Update
 from v1.roads import CFG
 
+SHUT, SLOW = ("closed", "accident_closed"), ("congestion", "works", "partial")
 SPEEDS = "Assumed speeds by kind of road, not measured and not legal limits."
 RULE = CFG["simulation"]
 STRETCH_M = 400  # simulated traffic and road works reach this far along the road, each way
-KINDS = {"accident": "accident, road open", "unverified": "unverified accident report", "congestion": "heavy traffic", "works": "road works", "closed": "road closed"}
+KINDS = {"accident": "accident, road open", "accident_closed": "accident, road closed", "partial": "road partly blocked", "unverified": "unverified accident report", "congestion": "heavy traffic", "works": "road works", "closed": "road closed"}
 
 
 def main_roads(net, path, most=3):
@@ -147,11 +149,11 @@ class Ways:
         e = net.edges[i]
         return {"edge": i, "road": e.name or UNNAMED, "direction": compass(e.bearing(e.length / 2)), "coords": self.points([i]), "metres": round(e.length)}
 
-    def _stretch(self, net, edge, unusable):
+    def _stretch(self, net, edge, unusable, reach=STRETCH_M):
         """The segment and the same road before and after it, in the same direction."""
         out = [edge]
         for ahead in (True, False):
-            at, left = edge, STRETCH_M
+            at, left = edge, reach
             while left > 0:
                 here = net.edges[at]
                 options = net.out.get(here.v, ()) if ahead else net.into.get(here.u, ())
@@ -176,23 +178,27 @@ class Ways:
             if now and any(net.edges[a].v != net.edges[b].u for a, b in zip(now, now[1:])):
                 raise Refused(422, "the current route is not joined up")
             start, goal = self._ends(engine, body["origin"], body["destination"])
-            speeds, shown, updates, delays = list(self._calm), [], [], {}
+            speeds, shown, updates, delays, told = list(self._calm), [], [], {}, {}
             for n, e in enumerate(body["events"]):
-                kind, name = e["kind"], f"sim-{n}"
-                edges = self._stretch(net, e["edge"], router.unusable) if kind in ("congestion", "works") else [e["edge"]]
-                shown.append({"id": e["id"], "kind": kind, "what": KINDS[kind], "edges": edges, "coords": self.points([e["edge"]]) if len(edges) == 1 else None,
+                kind, name, level = e["kind"], f"sim-{n}", e.get("level")
+                sides = [e["edge"], *((j for j in net.out.get(net.edges[e["edge"]].v, ()) if net.reverse_of(e["edge"], j) and j not in router.unusable) if e.get("both") else ())][:2]
+                edges = [i for s in sides for i in (self._stretch(net, s, router.unusable, e.get("reach_m") or STRETCH_M) if kind in SLOW else [s])]
+                shown.append({"id": e["id"], "kind": kind, "what": KINDS[kind], "level": (level or "severe") if kind == "congestion" else None, "edges": edges, "coords": self.points([e["edge"]]) if len(edges) == 1 else None,
                               "lines": [self.points([i]) for i in edges], "road": net.edges[e["edge"]].name or UNNAMED, "direction": self._segment(net, e["edge"])["direction"]})
-                if kind in ("congestion", "works"):
-                    share = RULE["heavy_share" if kind == "congestion" else "works_share"]
+                halves = tuple(net.edges[i].length / 2 for i in edges)
+                if kind in SLOW:
+                    share = {"works": RULE["works_share"], "partial": RULE["partial_share"], "congestion": RULE["levels"][level] if level else RULE["heavy_share"]}[kind]
                     for i in edges:  # of two events on one road the slower one counts, not both
                         s = self._calm[i]
+                        if kind == "congestion":
+                            told.setdefault(i, level or "severe")
                         if s.kmh * share < speeds[i].kmh:
                             speeds[i] = replace(s, kmh=s.kmh * share, low_kmh=s.low_kmh * share, high_kmh=s.high_kmh * share, source="SIMULATED traffic")
                     updates.append(Update(name, 1, "clear", tuple(edges)))
-                elif kind == "closed":
-                    updates.append(Update(name, 1, CLOSED, tuple(edges), KINDS[kind], tuple(net.edges[i].length / 2 for i in edges)))
+                elif kind in SHUT:
+                    updates.append(Update(name, 1, CLOSED, tuple(edges), KINDS[kind], halves))
                 else:
-                    updates.append(Update(name, 1, WARNING, tuple(edges), KINDS[kind], tuple(net.edges[i].length / 2 for i in edges)))
+                    updates.append(Update(name, 1, WARNING, tuple(edges), KINDS[kind], halves))
                     if kind == "accident":
                         delays[name] = {"edges": {i: net.edges[i].length / 2 for i in edges}, "seconds": RULE["accident_delay_s"], "sure": True, "type": "accident", "weak": False}
             slow = {i for i, s in enumerate(speeds) if s is not self._calm[i]}
@@ -204,11 +210,18 @@ class Ways:
                 on = (at["edge"], min(at["offset"], net.edges[at["edge"]].length), tuple(at["before"])) if at else None
                 plan = engine.route(goal, on=on) if on else engine.route(goal, origin=start)
                 routes = [self._simulated(engine, n, p) for n, p in enumerate([plan, *plan.alternatives])] if plan.ok and plan.path else []
-                advice, present = self._advice(engine, plan, now, on[1] if on else 0.0, body["events"], shown)
+                advice, present, decision = self._advice(engine, plan, now, on[1] if on else 0.0, body["events"], shown, body.get("since_change_s"))
             finally:
                 router.speeds, engine.delays = self._calm, {}
                 engine.board.latest.clear()
-        return {"mode": "simulation", "simulated": True, "operational": False, "routes": routes, "present": present, "advice": advice, "events": shown, "speeds": SPEEDS, "label": "SIMULATED. " + ETA_LABEL}
+            # with everything calm again: how long the same ways take without what is simulated
+            offset = on[1] if on else 0.0
+            for way in [*routes, *([present] if present else [])]:
+                edges = [leg["edge"] for leg in way["legs"]]
+                way["delay_s"] = 0 if way["eta_s"] is None or not edges else max(0, round(way["eta_s"] - float(engine.time_of(edges, offset if on else way["legs"][0]["from"], {})[0])))
+                for leg in way["legs"]:
+                    leg["level"] = told.get(leg["edge"])  # None: nobody said anything about this road, so its traffic is not known
+        return {"mode": "simulation", "simulated": True, "operational": False, "routes": routes, "present": present, "advice": advice, "decision": decision, "events": shown, "speeds": SPEEDS, "label": "SIMULATED. " + ETA_LABEL}
 
     def _simulated(self, engine, n, plan):
         """A way with the seconds of each segment, so that the screen can move a vehicle along it."""
@@ -222,9 +235,9 @@ class Ways:
             legs.append({"edge": i, "road": net.edges[i].name, "metres": round(net.edges[i].length, 1), "from": round(offset, 1), "seconds": round(float(seconds), 1), "coords": self.points([i])})
         return legs
 
-    def _advice(self, engine, plan, now, offset, events, shown):
-        """[what to tell the person, most important first], and the present route judged under the events."""
-        net, state = engine.router.net, engine.board.state()
+    def _advice(self, engine, plan, now, offset, events, shown, since=None):
+        """[what to tell the person, most important first], the present route judged under the events, and the decision with its numbers."""
+        net, state, rule = engine.router.net, engine.board.state(), engine.cfg["reroute"]
         path = now or plan.path
         shut = on_path(net, state, path, offset, (CLOSED,)) if now else []
         seconds = None if shut or not path else engine.time_of(path, offset, state)[0]
@@ -232,21 +245,47 @@ class Ways:
                    "legs": self._legs(engine, path, offset)} if now else None
         # an event without a coming place on the route is not on it; the first segment counts only if its middle is still ahead
         ahead = {i for n, i in enumerate(path) if n or net.edges[i].length / 2 > offset}
-        here = {e["kind"] for e in shown if ahead & set(e["edges"])}
-        saving = 0 if seconds is None or not plan.ok else float(seconds) - plan.eta_s
-        out = []
+        here = {e["kind"] for e in shown if ahead & set(e["edges"]) and e["level"] != "free"}
+        slow = here & {*SLOW, "accident"}
+        saving = 0 if seconds is None or not plan.ok else max(0.0, float(seconds) - plan.eta_s)
+        needed = max(rule["min_saving_s"], RULE["min_share"] * float(seconds or 0))
+        better, resting = bool(now) and saving >= needed, since is not None and since < rule["wait_s"]
+        minutes = lambda s: f"{s / 60:.1f} min"
+        out, choice, why = [], None, ""
         if not plan.ok:
             out.append({"kind": "no_route", "confirm": False, "text": NO_ROUTE[:1].upper() + NO_ROUTE[1:] + "."})
+            choice, why = "none", "Every way to the hospital is closed in the simulation. No route is invented: the ambulance has to wait or go elsewhere."
         elif shut:
             out.append({"kind": "reroute", "confirm": True, "text": f"{', '.join(shut)} is closed ahead (simulated, verified). A way around it was found."})
-        elif now and here & {"congestion", "works"} and saving >= engine.cfg["reroute"]["min_saving_s"]:
-            out.append({"kind": "faster", "confirm": True, "saving_s": round(saving), "text": f"Slow road ahead. Another way saves about {max(1, round(saving / 60))} min."})
+            choice, why = "must", f"{', '.join(shut)} is closed ahead (simulated, confirmed), so it is left out. The best open way takes {minutes(plan.eta_s)}."
+        elif better and not resting:
+            if here != {"accident"}:  # for a small accident alone the advice stays a warning; the decision below names the quicker way
+                out.append({"kind": "faster", "confirm": True, "saving_s": round(saving), "text": f"Slow road ahead. Another way saves about {max(1, round(saving / 60))} min."})
+            choice, why = "offer", f"The present way takes {minutes(float(seconds))}, another one {minutes(plan.eta_s)}. That saves {minutes(saving)}, more than the {minutes(needed)} a change must bring."
+        elif now and events:
+            choice = "keep"
+            if better:
+                why = f"Another way would save {minutes(saving)}, but the route was changed {round(since)} s ago. It is not changed again for time within {rule['wait_s']} s, so that the drive does not go to and fro."
+            elif saving >= 1:
+                why = f"The present way takes {minutes(float(seconds))}. The best other one saves only {minutes(saving)}; a change must bring at least {minutes(needed)}."
+            else:
+                why = f"The present way takes {minutes(float(seconds))}, and no other one is quicker."
         if not shut and "unverified" in here:
             out.append({"kind": "verify", "confirm": False, "text": "Unverified accident report ahead. The route stays. An operator must check it."})
+            why = f"Unverified report ahead: a warning only. The road is not treated as closed. {why}".strip()
         if not shut and "accident" in here:
-            out.append({"kind": "warn", "confirm": False, "text": "Small accident ahead, the road is open. Drive with care. The route stays."})
-        if not out and here & {"congestion", "works"}:
+            stays = "" if choice == "offer" else " The route stays."
+            out.append({"kind": "warn", "confirm": False, "text": f"Small accident ahead, the road is open. Drive with care.{stays}"})
+            why = f"Small accident ahead, the road is open. Drive with care. {why}".strip()
+        if not out and slow:
             out.append({"kind": "keep", "confirm": False, "text": "Slow road ahead, but no other way is clearly faster. The route stays."})
-        if not out and any(e["kind"] == "closed" for e in events) and not now:
+        if not out and any(e["kind"] in SHUT for e in events) and not now:
             out.append({"kind": "closure_avoided", "confirm": False, "text": "The closed road is not used."})
-        return out, present
+        if now and not events and since is None and saving < needed:
+            choice = None
+        elif now and choice is None:  # for example after a road was opened again
+            choice, why = ("offer", f"Every road is open again. Another way saves {minutes(saving)}, more than the {minutes(needed)} a change must bring.") if better and not resting else (
+                "keep", f"Nothing slows the present way. It takes {minutes(float(seconds or 0))}, and a change would save {minutes(saving)}; it must bring at least {minutes(needed)}.")
+        decision = {"choice": choice, "text": why, "present_s": None if seconds is None else round(float(seconds)), "best_s": round(plan.eta_s) if plan.ok else None,
+                    "saving_s": None if seconds is None or not plan.ok else round(saving), "needed_s": round(needed)} if choice else None
+        return out, present, decision

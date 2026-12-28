@@ -2,6 +2,7 @@
 
     python backend/src/api_run.py                # Gurugram, live operation, records in PostgreSQL: http://127.0.0.1:8000
     python backend/src/api_run.py --demo         # Gurugram with SIMULATED ambulances, beds and patients, in a file of its own. For development
+    python backend/src/api_run.py --simulator    # only made-up drives, cut off from everything real (simulator.py): http://127.0.0.1:8100
     python backend/src/api_run.py --city delhi   # the first pilot, 5 km around AIIMS, with its own database
     python backend/src/api_run.py --same-wifi    # also for phones in the same Wi-Fi (same_wifi.py); off unless asked for
 
@@ -28,6 +29,7 @@ import journeys
 import live_api
 import live_bus
 import same_wifi
+import simulator
 import ways_api
 import workflow_api
 from shapely.geometry import LineString, MultiLineString, mapping
@@ -180,7 +182,7 @@ class Screens(StaticFiles):
         return response
 
 
-def web_app(service, env, roads=None, workflow=None, origins=(), v1=None, live=False):
+def web_app(service, env, roads=None, workflow=None, origins=(), v1=None, live=False, only_simulation=False):
     """The API plus the map data and the built screens. workflow: the patient transfers, if they are served too. v1: the Gurugram part.
     live: no simulation, no guided drives, and only the main screens, because the older ones show demo things."""
     roads = roads or env.roads()
@@ -204,6 +206,8 @@ def web_app(service, env, roads=None, workflow=None, origins=(), v1=None, live=F
             live_api.add(app, user, workflow, v1)
             journeys.add(app, user, workflow, v1)
             live_api.refuse_demo(app)
+        if only_simulation:
+            simulator.add(app, NEW_WEB)
 
         @app.get("/map/roads")
         def map_roads(who=Depends(user)):
@@ -216,7 +220,7 @@ def web_app(service, env, roads=None, workflow=None, origins=(), v1=None, live=F
         folders = [folder for folder in (NEW_WEB, WEB) if folder and (folder / "index.html").exists()]
         app.state.mapbox_page = bool(folders) and folders[0] == NEW_WEB
         app.state.outside = v1.browser_may() if v1 else frozenset()  # nothing, in zero-cost mode
-        if live:
+        if live or only_simulation:
             folders = folders[:1]
         elif app.state.mapbox_page and len(folders) > 1:
             @app.get("/classic/", include_in_schema=False)
@@ -256,7 +260,7 @@ def records():
     return address
 
 
-def build(db=None, rules=None, city="delhi", live=False):
+def build(db=None, rules=None, city="delhi", live=False, only_simulation=False):
     """rules: replaces some of backend/config/workflow.yaml, for backend/scripts/run_workflow.py, which plays its cases in Delhi.
     live: nothing simulated or invented; the records are in PostgreSQL (db: another address, for the tests)."""
     place = CITIES[city]
@@ -273,37 +277,53 @@ def build(db=None, rules=None, city="delhi", live=False):
     accounts = {**ACCOUNTS, **place["accounts"]}
     for name, password in (demo_passwords(accounts=accounts) if place["accounts"] else demo_passwords()).items():
         service.create_user(name, password, accounts[name])
-    flow = Workflow(service, WorkflowStore(db), rules, places_only(read_yaml(place["demo"])) if live else read_yaml(place["demo"]))
+    flow = Workflow(service, WorkflowStore(db), rules, places_only(read_yaml(place["demo"])) if live or only_simulation else read_yaml(place["demo"]))
     flow.notes = NoteReader(reader, ai, service.clock)
     first, *_, last = [(h["lat"], h["lon"]) for h in flow.store.hospitals().values()]
     flow.arrivals.between(first, last)  # the first route after a start is ten times slower; no user should wait for it
     threading.Thread(target=flow.run, daemon=True).start()
-    hub = v1_api.Hub(mode="live" if live else "demo")
+    hub = v1_api.Hub(mode="live" if live else "simulator" if only_simulation else "demo")
     if live:
         flow.edges = hub.edges
-    if hub.config.tomtom_polling and not hub.off("tomtom"):
+    if hub.config.tomtom_polling and not hub.off("tomtom") and not only_simulation:
         threading.Thread(target=hub.feed.run, args=(v1_api.CFG["tomtom"]["poll_s"], threading.Event()), daemon=True).start()
-    return web_app(service, env, workflow=flow, origins=frontend_origins(), v1=hub, live=live), service
+    return web_app(service, env, workflow=flow, origins=() if only_simulation else frontend_origins(), v1=hub, live=live, only_simulation=only_simulation), service
+
+
+def serve(app, port, sockets):
+    import uvicorn
+
+    print(f"RAAHI simulator, SIMULATION ONLY: http://127.0.0.1:{port}/\n"
+          f"  made-up drives on the real road map. Nothing is saved, and no real record can be changed from here\n"
+          f"  the same sign-ins as RAAHI. Stop with Ctrl+C.", flush=True)
+    uvicorn.Server(uvicorn.Config(app, log_level="warning", ws_max_size=16_384, proxy_headers=False)).run(sockets=sockets)
 
 
 def main():
     import uvicorn
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--port", type=int, default=None, help="default: 8000, and 8100 for the simulator")
+    parser.add_argument("--simulator", action="store_true", help="only made-up drives, cut off from everything real")
     parser.add_argument("--city", choices=list(CITIES), default=None, help="default: RAAHI_CITY in .env, else gurugram")
     parser.add_argument("--db", default=None, help="default: the database of that city in backend/data/app")
     parser.add_argument("--demo", action="store_true", help="SIMULATED ambulances, beds and patients, for development. Delhi is always a demo")
     parser.add_argument("--same-wifi", action="store_true", help="also answer phones in the same Wi-Fi. Only in a network you trust")
     parser.add_argument("--wifi-address", help="this computer's address in the Wi-Fi, if the wrong one is found")
     args = parser.parse_args()
+    args.port = args.port or (simulator.PORT if args.simulator else 8000)
+    if args.simulator and (args.demo or args.db or args.same_wifi or args.city == "delhi"):
+        raise SystemExit("--simulator stands alone: Gurugram, on this computer only, with a file of its own")
     hosts = ["127.0.0.1"] + ([same_wifi.address(args.wifi_address)] if args.same_wifi else [])
     sockets = same_wifi.listen(hosts, args.port)
 
     city = args.city or setting("RAAHI_CITY", "gurugram").lower() or "gurugram"
     if city not in CITIES:
         raise SystemExit(f"RAAHI_CITY must be one of: {', '.join(CITIES)}")
-    live = city == "gurugram" and not args.demo
+    live = city == "gurugram" and not args.demo and not args.simulator
+    if args.simulator:
+        simulator.read_only()
+        return serve(build(ROOT / "data" / "app" / "simulator.db", city="gurugram", only_simulation=True)[0], args.port, sockets)
     try:
         app, _ = build(args.db and (args.db if live else Path(args.db)), city=city, live=live)
     except psycopg.OperationalError:

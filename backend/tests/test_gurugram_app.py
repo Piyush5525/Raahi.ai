@@ -32,7 +32,7 @@ def world(tmp_path_factory):
             tokens[user] = client.post("/login", json={"username": user, "password": f"pw-of-{user}"}).json()["token"]
         return client.request(method, path, headers={"Authorization": f"Bearer {tokens[user]}"} if user else {}, **more)
 
-    ask.service, ask.client = service, client
+    ask.service, ask.client, ask.app = service, client, app
     yield ask
     patch.undo()
 

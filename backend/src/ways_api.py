@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from api_service import Refused
 from v1.plan import Plans
-from ways import KINDS, Ways
+from ways import KINDS, RULE, Ways
 
 PER_MINUTE = 60  # for one user: each answer is some tenths of a second of work
 
@@ -25,6 +25,9 @@ class Event(Strict):
     id: int = Field(ge=0, le=1_000_000)
     kind: Literal[tuple(KINDS)]
     edge: int = Edge
+    level: Literal[tuple(RULE["levels"])] | None = None  # of simulated traffic
+    both: bool = False  # also the other direction of the road
+    reach_m: int | None = Field(default=None, ge=50, le=3000)  # how far along the road, each way
 
 
 class At(Strict):
@@ -39,6 +42,7 @@ class Simulation(Strict):
     events: list[Event] = Field(default=[], max_length=20)
     at: At | None = None
     current: list[int] = Field(default=[], max_length=1500)
+    since_change_s: float | None = Field(default=None, ge=0, le=1_000_000, allow_inf_nan=False)  # simulated seconds since the way was last changed
 
 
 class Plan(Strict):

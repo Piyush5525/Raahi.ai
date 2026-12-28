@@ -12,9 +12,12 @@
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.1",
     "@fontsource-variable/jost": "^5.3.1",
+    "@mapbox/vector-tile": "^3.0.0",
     "@raahi/shared": "*",
     "cesium": "1.148.1",
     "mapbox-gl": "^3.37.1",
+    "maplibre-gl": "^6.23.1",
+    "pbf": "^5.2.1",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },

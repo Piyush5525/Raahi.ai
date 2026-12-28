@@ -315,6 +315,7 @@ Resume from here with "continue". Before: 1168 tests, slowest of 20 cases at onc
 | zero-cost mode: no service that can send a bill is asked | done, on by itself: `docs/ZERO_COST_AUDIT.md` |
 | tests of the code with phase 5 and zero-cost mode | 1,801 of 1,801; on PostgreSQL 666 of 666; shared 54; older browser tests 58 |
 | phase 6: overview, reports, own map, words, contrast, touch sizes | done: `docs/PHASE_6_REPORT.md`. 1,809 tests, 666 on PostgreSQL, 66 shared |
+| phase 8: new map from our own tiles, separate simulator, drives that react to traffic | done: `docs/PHASE_8_MAP_REPORT.md`. 1,851 tests, 667 on PostgreSQL, 66 shared, 58 older browser tests |
 | next | waits for the owner. Open: `docs/REMAINING_MANUAL_WORK.md`, `docs/MANUAL_REQUIREMENTS.md` |
 
 Not pushed to GitHub: the owner said so for V1.

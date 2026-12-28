@@ -58,6 +58,7 @@ export interface MapplsTimes {
   calm: { metres: number; seconds: number } | null; calm_state: string; calm_why: string; traffic: { metres: number; seconds: number } | null; traffic_state: string; traffic_why: string;
   comparable: boolean; delay_s: number | null; asked_at: string; note: string | null;
 }
+export interface CityTiles { ready: boolean; made?: string; counts?: Record<string, number>; heights_known?: number; places?: Record<string, number> }
 export interface MapConfig { centre: { lat: number; lon: number }; cesium_token: string | null; google_maps_key: string | null; google_map_id: string | null; /** Only when the owner approved Mapbox. */ mapbox_token: string | null; /** Services that may not be used now, each with the reason. */ off: Partial<Record<'google' | 'mapbox' | 'cesium' | 'mappls', string>>; mode: 'live' | 'demo' }
 export type FigureGroup = 'fleet' | 'transfers' | 'hospitals' | 'traffic' | 'incidents' | 'gps';
 export interface Figure { id: string; group: FigureGroup; label: string; value: number | null; kind: 'live' | 'historical' | 'static'; source: string; why: string | null; as_of: string }
@@ -92,13 +93,17 @@ export interface Geo { type: 'FeatureCollection'; features: { type: 'Feature'; p
 export interface RouteWay { id: number; coords: LatLon[]; metres: number; eta_s: number; eta_low_s: number; eta_high_s: number; by: string[]; gates: number; warnings: string[]; /** The one the engine recommends. The list is in order of time. */ chosen?: boolean }
 export interface Advice { kind: 'closure_avoided' | 'no_route' | 'verify' | 'warn' | 'reroute' | 'faster' | 'keep'; text: string; confirm?: boolean; saving_s?: number }
 export interface Comparison { mode: 'route_preview'; origin: string; destination: string; routes: RouteWay[]; advice: Advice[]; closed: LatLon[][]; speeds: string; label: string; traffic_included: false }
-export type SimKind = 'accident' | 'unverified' | 'congestion' | 'works' | 'closed';
-export interface SimEvent { id: number; kind: SimKind; edge: number }
+export type SimKind = 'accident' | 'accident_closed' | 'unverified' | 'congestion' | 'works' | 'partial' | 'closed';
+export type SimLevel = 'free' | 'moderate' | 'heavy' | 'severe';
+/** level: how slow simulated traffic is. both: also the other direction. reach_m: how far along the road, each way. */
+export interface SimEvent { id: number; kind: SimKind; edge: number; level?: SimLevel; both?: boolean; reach_m?: number }
+/** What the fixed rules of the simulation say, with the numbers behind it. */
+export interface SimDecision { choice: 'keep' | 'offer' | 'must' | 'none'; text: string; present_s: number | null; best_s: number | null; saving_s: number | null; needed_s: number }
 export interface SimLeg { edge: number; road: string; metres: number; from: number; seconds: number; coords: LatLon[] }
-export interface SimWay extends RouteWay { legs: SimLeg[] }
-export interface SimShown { id: number; kind: SimKind; what: string; edges: number[]; lines: LatLon[][]; road: string; direction: string }
-export interface SimPlan { mode: 'simulation'; simulated: true; routes: SimWay[]; present: { passable: boolean; eta_s: number | null; metres: number; legs: SimLeg[] } | null; advice: Advice[]; events: SimShown[]; label: string }
-export interface SimRequest { origin: string; destination: string; events?: SimEvent[]; at?: { edge: number; offset: number; before: number[] }; current?: number[] }
+export interface SimWay extends RouteWay { legs: SimLeg[]; /** Simulated seconds more than on empty roads. */ delay_s: number }
+export interface SimShown { id: number; kind: SimKind; what: string; edges: number[]; level: SimLevel | null; lines: LatLon[][]; road: string; direction: string }
+export interface SimPlan { mode: 'simulation'; simulated: true; routes: SimWay[]; present: { passable: boolean; eta_s: number | null; metres: number; legs: SimLeg[]; delay_s: number } | null; advice: Advice[]; decision: SimDecision | null; events: SimShown[]; label: string }
+export interface SimRequest { origin: string; destination: string; events?: SimEvent[]; at?: { edge: number; offset: number; before: number[] }; current?: number[]; /** Simulated seconds since the way was last changed. */ since_change_s?: number }
 export interface SimSegment { edge: number; road: string; direction: string; coords: LatLon[]; metres: number }
 export interface CaseRoute { case_id: string; coords: LatLon[]; to: string | null; on_road_map?: boolean; estimate: Raw.Estimate | null }
 
@@ -187,6 +192,10 @@ export class Backend {
   features() { return this.get<Geo>('/v1/hospitals/features'); }
   checkAccess(id: string, kind: string, a: AccessIn) { return this.post<{ access: Access; warnings: string[] }>(`/v1/hospitals/${enc(id)}/access/${enc(kind)}`, a); }
   roads() { return this.get<Geo>('/v1/map/roads', 40000); }
+  /** What the server's own detailed map of the city holds. The tiles themselves are at /v1/map/tiles/{z}/{x}/{y}. */
+  cityTiles() { return this.get<CityTiles>('/v1/map/city'); }
+  /** Whether the separate simulator runs on the server's computer, and how to start it. */
+  simulator() { return this.get<{ running: boolean; port: number; command: string }>('/v1/simulator'); }
   /** Named junctions, stations and stops, from OpenStreetMap. */
   places() { return this.get<Geo>('/v1/map/places'); }
   compare(origin: string, destination: string) { return this.get<Comparison>(`/v1/routes/compare?origin=${enc(origin)}&destination=${enc(destination)}`); }
