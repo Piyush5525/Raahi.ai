@@ -34,6 +34,7 @@ interface Page { id: string; name: string; /** For the dock, where there is litt
 const PAGE: Record<string, Page> = {
   transfers: { id: 'transfers', name: 'Live map', short: 'Live map', icon: 'cube', show: r => <TransfersPage role={r} /> },
   list: { id: 'patients', name: 'Transfers', short: 'Transfers', icon: 'list', show: r => <TransferList role={r} /> },
+  patients: { id: 'patients', name: 'Patients', short: 'Patients', icon: 'person', show: r => <TransferList role={r} /> },
   send: { id: 'send', name: 'Send a patient', short: 'Send', icon: 'plus', show: () => <SendPatient /> },
   drive: { id: 'job', name: 'My job', short: 'My job', icon: 'ambulance', show: () => <DriverPage /> },
   alerts: { id: 'alerts', name: 'Emergencies', short: 'Alerts', icon: 'bell', show: () => <AlertsPage /> },
@@ -52,7 +53,7 @@ const PAGE: Record<string, Page> = {
 };
 /** What each account can open. The server checks every request again. */
 const PAGES: Record<Account, Page[]> = {
-  sending_hospital: [PAGE.transfers, PAGE.list, PAGE.send, PAGE.map, PAGE.overview, PAGE.account], receiving_hospital: [PAGE.transfers, PAGE.list, PAGE.beds, PAGE.map, PAGE.overview, PAGE.account],
+  sending_hospital: [PAGE.transfers, PAGE.patients, PAGE.send, PAGE.map, PAGE.overview, PAGE.account], receiving_hospital: [PAGE.transfers, PAGE.patients, PAGE.beds, PAGE.map, PAGE.overview, PAGE.account],
   ambulance_service: [PAGE.transfers, PAGE.list, PAGE.fleet, PAGE.map, PAGE.door, PAGE.overview, PAGE.account], driver: [PAGE.drive, PAGE.report, PAGE.account],
   operator: [PAGE.roads, PAGE.report, PAGE.map, PAGE.door, PAGE.log, PAGE.overview, PAGE.account], authority: [PAGE.alerts, PAGE.roads, PAGE.report, PAGE.map, PAGE.door, PAGE.overview, PAGE.account],
 };
@@ -87,6 +88,8 @@ export function App() {
 const TOOLS = ['map', 'job', 'report', 'simulation', 'journeys', 'alerts'];
 /** These pages show what happens now, on the 3D city unless the person has chosen another map. All other pages leave the map as it is. */
 const LIVE = ['transfers', 'roads'];
+/** These pages are sheets over a calm background: there is no map to use on them. */
+const SHEETS = ['patients', 'send', 'capacity', 'ambulances', 'overview', 'account', 'sources', 'log'];
 type Group = 'live' | 'tools';
 const KINDS: Record<Group, MapKind[]> = { live: ['city', 'mapbox', 'google', 'osm', 'cesium'], tools: ['mapbox', 'google', 'osm', 'cesium'] };
 /** Two: Google became the first map, so a choice from before that is not used. */
@@ -125,15 +128,16 @@ function Signed({ session, onSignOut }: { session: Session; onSignOut(): void })
   useEffect(() => { if (role === 'sending_hospital' || role === 'receiving_hospital') server.me().then(m => setHospital(m.hospital?.name ?? '')).catch(() => {}); }, [role]);
   const shell = useMemo<ShellState>(() => ({ night, view, setView, hospital, follow, setFollow, canFollow, setCanFollow, query, setQuery }), [night, view, which, hospital, follow, canFollow, query]);
   const title = SIMULATOR ? 'Simulation' : hospital || TITLE[role] || 'RAAHI';
-  const live = page.id === PAGE.transfers.id;
+  const live = page.id === PAGE.transfers.id, sheet = SHEETS.includes(page.id);
 
   return (
     <SignOutContext.Provider value={onSignOut}><MapContext.Provider value={map}><ShellContext.Provider value={shell}><ToastContext.Provider value={setToast}>
-      <div className={`app hosp ui${focused ? ' focused' : ''}`} data-page={page.id} ref={root} onPointerDown={e => ripple(root.current)(e)}>
-        <div className="stagebox">{!waiting && <CityMap ref={handle} kind={kind} scene={scene} layers={layers} view={view} night={night} config={config} onFail={onFail} onTraffic={setTraffic} />}</div>
-        {kind === 'city' && <p className="mapcredit">© OpenStreetMap contributors. Buildings and trees are decoration.</p>}
-        <TopBar title={title} online={online} view={view} onView={setView} onNight={() => setNight(!night)} live={live} onSend={role === 'sending_hospital' && page.id !== PAGE.send.id ? () => { location.hash = `/${PAGE.send.id}`; } : undefined} />
-        {failed && <p className="banner" role="alert">{failed} OpenStreetMap is shown instead, without traffic. <button className="link" onClick={() => choose(wanted)}>Try again</button></p>}
+      <div className={`app hosp ui${focused ? ' focused' : ''}`} data-page={page.id} data-sheet={sheet || undefined} ref={root} onPointerDown={e => ripple(root.current)(e)}>
+        <div className="stagebox" inert={sheet}>{!waiting && <CityMap ref={handle} kind={kind} scene={scene} layers={layers} view={view} night={night} config={config} onFail={onFail} onTraffic={setTraffic} />}</div>
+        {sheet && <div className="tabback" aria-hidden="true" />}
+        {kind === 'city' && !sheet && <p className="mapcredit">© OpenStreetMap contributors. Buildings and trees are decoration.</p>}
+        <TopBar title={title} online={online} view={view} onView={setView} onNight={() => setNight(!night)} live={live} sheet={sheet} onSend={role === 'sending_hospital' && page.id !== PAGE.send.id ? () => { location.hash = `/${PAGE.send.id}`; } : undefined} />
+        {failed && !sheet && <p className="banner" role="alert">{failed} OpenStreetMap is shown instead, without traffic. <button className="link" onClick={() => choose(wanted)}>Try again</button></p>}
         {SIMULATOR && <p className="simonly" role="status">SIMULATION ONLY</p>}
         {config?.mode === 'demo' && <p className="demo" role="status">DEMO SERVER: ambulances, beds and patients are made up</p>}
         {!online && <p className="banner" role="alert">No internet. What you see may be out of date.</p>}

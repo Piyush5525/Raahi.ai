@@ -7,6 +7,7 @@ import './hospital/live/live.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { renew } from './fresh';
+import './sheets.css';
 
 addEventListener('vite:preloadError', () => { renew(); });
 

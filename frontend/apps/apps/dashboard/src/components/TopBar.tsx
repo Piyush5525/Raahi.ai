@@ -8,11 +8,13 @@ interface Props {
   view: '3d' | 'top'; onView(v: '3d' | 'top'): void; onNight(): void;
   /** The live map has a search field and can follow an ambulance. */
   live: boolean;
+  /** A page without a map has no buttons for one. */
+  sheet: boolean;
   /** Only a hospital that sends patients has this button. */
   onSend?: () => void;
 }
 
-export function TopBar({ title, online, view, onView, onNight, live, onSend }: Props) {
+export function TopBar({ title, online, view, onView, onNight, live, sheet, onSend }: Props) {
   const { night, follow, setFollow, canFollow, query, setQuery } = useShell(), riding = live && follow;
   const show = (v: '3d' | 'top') => { setFollow(false); onView(v); };
   return (
@@ -29,13 +31,13 @@ export function TopBar({ title, online, view, onView, onNight, live, onSend }: P
           <input type="search" aria-label="Find a transfer or an ambulance" placeholder="Find a transfer or ambulance" value={query} onChange={e => setQuery(e.target.value)} />
         </label>
       )}
-      <div className="views glass-panel bar" role="group" aria-label="Map view">
+      {!sheet && <div className="views glass-panel bar" role="group" aria-label="Map view">
         <button aria-pressed={!riding && view === '3d'} onClick={() => show('3d')}>3D</button>
         <button aria-pressed={!riding && view === 'top'} onClick={() => show('top')}>Top view</button>
         {live && <button aria-pressed={riding} disabled={!canFollow} title={canFollow ? undefined : 'No ambulance with a known place is chosen'} onClick={() => setFollow(true)}>Follow</button>}
-      </div>
+      </div>}
       <span className="space" />
-      <MapMenu />
+      {!sheet && <MapMenu />}
       <button className="glass-panel bar square" aria-label={night ? 'Use day display' : 'Use night display'} onClick={onNight}><Icon name={night ? 'sun' : 'moon'} /></button>
       <span className="glass-panel bar time"><i className={online ? 'live' : 'live bad'} /><b>{clock()}</b> {new Date().toLocaleDateString('en-IN', { weekday: 'short' })}</span>
       {onSend && <button className="main send" onClick={onSend}><Icon name="plus" />Send a patient</button>}

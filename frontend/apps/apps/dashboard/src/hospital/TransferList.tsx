@@ -1,19 +1,55 @@
-import { useState, type ReactNode } from 'react';
-import { time } from '../components/ui';
+import { useState } from 'react';
+import { Icon } from '../components/icons';
+import { AmbulancePicture } from '../components/shell';
 import { running, useCases, type Case } from './care';
 import { chosenKey } from './live/TransfersPage';
-import { Status, Urgent } from './parts';
+import { ArrivesNext, NeedsYou } from './PatientCards';
+import { PatientTable } from './PatientTable';
 import './hospital.css';
+
+type Which = 'all' | 'running' | 'over';
+const FILTERS: [Which, string][] = [['all', 'All'], ['running', 'Running'], ['over', 'Finished']];
+const NOTHING: Record<string, string> = {
+  sending_hospital: 'No transfers yet. Choose “Add a patient” to start one.',
+  receiving_hospital: 'No transfers yet. Requests from other hospitals appear here.',
+};
+const words = (c: Case) => `${c.patient_code} ${c.sending_hospital?.name} ${c.receiving_hospital?.name} ${c.ambulance?.id ?? ''}`.toLowerCase();
 
 /** Every transfer of this person, also the finished ones. */
 export function TransferList({ role }: { role: string }) {
-  const { cases, error } = useCases(), [q, setQ] = useState(''), [only, setOnly] = useState<'all' | 'running' | 'over'>('all');
-  const rows = (cases ?? []).filter(c => (only === 'all' || running(c) === (only === 'running')) && `${c.patient_code} ${c.sending_hospital?.name} ${c.receiving_hospital?.name} ${c.ambulance?.id ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()));
-  const open = (c: Case) => { try { sessionStorage.setItem(chosenKey, c.id); } catch { /* private window */ } location.hash = '/transfers'; };
-  const cell = (label: string, v: ReactNode) => <td data-label={label}>{v}</td>;
-  return <div className="page card"><div className="inner"><div className="inrow"><h2>Transfers</h2>{role === 'sending_hospital' && <button className="main" onClick={() => { location.hash = '/send'; }}>Send a patient</button>}</div><p className="soft">Patients are shown by code, never by name.</p>
-    <div className="find"><label>Find a transfer<input type="search" placeholder="Code, hospital or ambulance" value={q} onChange={e => setQ(e.target.value)} /></label><div className="pick">{([['all', 'All'], ['running', 'Running'], ['over', 'Finished']] as const).map(([v, t]) => <button key={v} aria-pressed={only === v} onClick={() => setOnly(v)}>{t}</button>)}</div></div>
-    {error && <p className="err" role="alert">{error}</p>}
-    {rows.length > 0 && <div className="tablebox"><table><thead><tr><th>Patient code</th><th>Urgency</th><th>From</th><th>To</th><th>Status</th><th>Started</th><th><span className="vh">Open</span></th></tr></thead><tbody>{rows.map(c => <tr key={c.id}>{cell('Code', <b>{c.patient_code}</b>)}{cell('Urgency', <Urgent c={c} />)}{cell('From', c.sending_hospital?.name)}{cell('To', c.receiving_hospital?.name)}{cell('Status', <Status c={c} />)}{cell('Started', time(c.created_at))}{cell('', running(c) && <button className="plain" aria-label={`Open ${c.patient_code}`} onClick={() => open(c)}>Open</button>)}</tr>)}</tbody></table></div>}
-    {cases && !rows.length && <p className="empty">{cases.length ? 'No transfer matches.' : role === 'sending_hospital' ? 'No transfers yet. Choose “Send a patient” to start one.' : role === 'receiving_hospital' ? 'No transfers yet. Requests from other hospitals appear here.' : 'No transfers yet. They appear when a hospital sends a patient.'}</p>}{!cases && !error && <p role="status">Loading</p>}</div></div>;
+  const { cases, error } = useCases();
+  const [query, setQuery] = useState(''), [only, setOnly] = useState<Which>('all');
+  const all = cases ?? [], found = all.filter(c => words(c).includes(query.trim().toLowerCase()));
+  const of = (which: Which) => found.filter(c => which === 'all' || running(c) === (which === 'running')), rows = of(only);
+  const open = (c: Case) => {
+    try { sessionStorage.setItem(chosenKey, c.id); } catch { /* private window */ }
+    location.hash = '/transfers';
+  };
+  return (
+    <div className="page desk">
+      <section className="glass-panel patients in-b" aria-labelledby="patients-title">
+        <AmbulancePicture className="van drive" />
+        <h2 id="patients-title">{role === 'ambulance_service' ? 'Transfers' : 'Patients'}</h2>
+        <p className="lead">Patients are shown by code, never by name.</p>
+        <div className="tools">
+          <label className="seek">
+            <span className="vh">Find a transfer</span><Icon name="search" />
+            <input type="search" placeholder="Code, hospital or ambulance" value={query} onChange={e => setQuery(e.target.value)} />
+          </label>
+          <div className="chips" role="group" aria-label="Which transfers">
+            {FILTERS.map(([which, text]) => <button key={which} aria-pressed={only === which} onClick={() => setOnly(which)}>{text}{cases && ` ${of(which).length}`}</button>)}
+          </div>
+          {role === 'sending_hospital' && <button className="main add" onClick={() => { location.hash = '/send'; }}>Add a patient</button>}
+        </div>
+        {error && <p className="err" role="alert">{error}{cases && ' Showing the last update.'}</p>}
+        {rows.length > 0 && <PatientTable rows={rows} role={role} onOpen={open} />}
+        {cases && !rows.length && <p className="empty">{all.length ? 'No transfer matches.' : NOTHING[role] ?? 'No transfers yet. They appear when a hospital sends a patient.'}</p>}
+        {!cases && !error && <p role="status">Loading</p>}
+      </section>
+      <div className="pair">
+        <NeedsYou cases={all} onOpen={open} />
+        <ArrivesNext cases={all} onOpen={open} />
+      </div>
+    </div>
+  );
 }
