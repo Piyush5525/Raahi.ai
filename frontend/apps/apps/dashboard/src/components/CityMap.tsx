@@ -1,6 +1,6 @@
 import type { LngLat, MapConfig } from '@raahi/shared';
 import { createContext, forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { mapConfig, roads } from '../config';
+import { mapConfig, places, roads } from '../config';
 import { EMPTY, HOME, MAP_NAME, shown, type Camera, type Coverage, type Layer, type Layers, type MapEngine, type MapKind, type Move, type Scene, type TrafficState } from '../model/engine';
 import { FlatCity } from '../model/flatCity';
 
@@ -49,7 +49,7 @@ export const CityMap = forwardRef<MapHandle, Props>(function CityMap({ kind, sce
     if (kind === 'mapbox') import('../model/mapboxCity').then(m => { if (!gone) ready(new m.MapboxCity(el, config?.mapbox_token ?? '', latest.current.night, fail, start)); }).catch(fail);
     else if (kind === 'google') import('../model/googleCity').then(m => m.GoogleCity.open(el, config?.google_maps_key ?? '', config?.google_map_id ?? 'DEMO_MAP_ID', latest.current.night, fail, start)).then(ready).catch(fail);
     else if (kind === 'cesium') import('../model/cesiumCity').then(m => { if (!gone) ready(new m.CesiumCity(el, config?.cesium_token ?? null, roads(), t => { if (!gone) setNote(t); }, start, config?.off.cesium ? 'zero-cost mode' : '')); }).catch(fail);
-    else { const kept = roads(); kept.catch(() => { if (!gone) setNote('The roads could not be loaded from the server.'); }); ready(new FlatCity(el, kept, start)); }
+    else { const kept = roads(); kept.catch(() => { if (!gone) setNote('The roads could not be loaded from the server.'); }); ready(new FlatCity(el, kept, start, places())); }
     return () => { gone = true; if (engine.current) { try { camera.current = engine.current.camera(); } catch { /* the map was lost: the last place stays */ } engine.current.destroy(); engine.current = null; } };
   }, [kind, again, config, onFail]);
   useEffect(() => engine.current?.setScene(whole), [whole]);

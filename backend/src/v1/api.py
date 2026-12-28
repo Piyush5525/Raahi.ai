@@ -199,6 +199,13 @@ def add(app, user, hub):
             raise Refused(503, "the Gurugram road map is not made yet: run backend/scripts/dev.ps1 map")
         return FileResponse(DATA / "map_roads.geojson", media_type="application/geo+json")
 
+    @app.get("/v1/map/places")
+    def map_places(who=Depends(user)):
+        """Names of junctions, stations and stops from OpenStreetMap. A road map that was made before they existed has none: then the map shows none."""
+        if not (DATA / "map_places.geojson").exists():
+            return {"type": "FeatureCollection", "features": []}
+        return FileResponse(DATA / "map_places.geojson", media_type="application/geo+json")
+
     @app.get("/v1/hospitals")
     def all_hospitals(who=Depends(user), search: str = Query("", max_length=80), lat: float | None = Query(None, ge=-90, le=90),
                       lon: float | None = Query(None, ge=-180, le=180), within_m: float | None = Query(None, gt=0, le=100_000)):

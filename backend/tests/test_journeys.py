@@ -104,3 +104,5 @@ def test_a_closed_road_is_counted_and_an_unknown_is_never_a_zero(live):
     road = i["choices"][0]
     live("operator", "POST", f"/incidents/{n}/status", 200, json={"action": "close", "reason": "seen", "expected_version": i["version"], "road": road["road"], "direction": road["directions"][0]["key"]})
     assert figures()["closures"]["value"] == 1 and figures()["to_check"]["value"] == 0
+    told = {f["id"]: f["value"] for f in live("sender", "GET", "/v1/overview", 200)["figures"]}
+    assert told["closures"] == 1 and "to_check" not in told  # a hospital sees the decision, not the reports behind it

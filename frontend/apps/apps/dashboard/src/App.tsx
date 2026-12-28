@@ -32,12 +32,12 @@ const PAGE: Record<string, Page> = {
   list: { id: 'patients', name: 'Transfers', short: 'Transfers', icon: 'list', show: r => <TransferList role={r} /> },
   send: { id: 'send', name: 'Send a patient', short: 'Send', icon: 'plus', show: () => <SendPatient /> },
   drive: { id: 'job', name: 'My job', short: 'My job', icon: 'ambulance', show: () => <DriverPage /> },
-  alerts: { id: 'alerts', name: 'Emergencies', short: 'Emergencies', icon: 'bell', show: () => <AlertsPage /> },
+  alerts: { id: 'alerts', name: 'Emergencies', short: 'Alerts', icon: 'bell', show: () => <AlertsPage /> },
   roads: { id: 'roads', name: 'Road reports', short: 'Reports', icon: 'road', show: () => <Dashboard /> },
-  report: { id: 'report', name: 'Report incident', short: 'Report incident', icon: 'plus', show: r => <ReportPage role={r} /> },
-  log: { id: 'log', name: 'Activity log', short: 'Activity log', icon: 'log', show: () => <ActivityLog /> },
+  report: { id: 'report', name: 'Report incident', short: 'Add report', icon: 'plus', show: r => <ReportPage role={r} /> },
+  log: { id: 'log', name: 'Activity log', short: 'Log', icon: 'log', show: () => <ActivityLog /> },
   overview: { id: 'overview', name: 'Overview', short: 'Overview', icon: 'chart', show: r => <OverviewPage role={r} /> },
-  fleet: { id: 'ambulances', name: 'Ambulances', short: 'Ambulances', icon: 'ambulance', show: () => <FleetPage /> },
+  fleet: { id: 'ambulances', name: 'Ambulances', short: 'Fleet', icon: 'ambulance', show: () => <FleetPage /> },
   beds: { id: 'capacity', name: 'Hospital capacity', short: 'Capacity', icon: 'bed', show: () => <CapacityPage /> },
   account: { id: 'account', name: 'My account', short: 'Account', icon: 'person', show: (r, name) => <AccountPage role={r} name={name} /> },
   sources: { id: 'sources', name: 'Data sources', short: 'Sources', icon: 'feed', show: r => <SourcesPage role={r} /> },
@@ -101,7 +101,7 @@ function Signed({ session, onSignOut }: { session: Session; onSignOut(): void })
       <a className="clock who" href="#/account" aria-label={`My account, ${session.name}`}><Icon name="person" /><b>{session.name}</b><span>{ROLE_LABEL[role]}</span></a></header>
     {failed && <p className="banner" role="alert">{failed} OpenStreetMap is shown instead, without traffic. <button className="link" onClick={() => choose(wanted)}>Try again</button></p>}
     {config?.mode === 'demo' && <p className="demo" role="status">DEMO SERVER: ambulances, beds and patients are made up</p>}
-    {!online && <p className="banner" role="alert">No internet. Showing the last update.</p>}
+    {!online && <p className="banner" role="alert">No internet. What you see may be out of date.</p>}
     <Around role={role}><Suspense fallback={<p className="mapnote" role="status">Loading</p>}><main key={page.id}><Broken>{page.show(role, session.name)}</Broken></main></Suspense></Around>
     <nav className="dock" aria-label="Main">{pages.map(p => <button key={p.id} aria-current={p === page ? 'page' : undefined} aria-label={p.name} onClick={() => { location.hash = `/${p.id}`; }}><Icon name={p.icon} /><span>{p.short}</span></button>)}<button className="leave" aria-label={`Sign out ${session.name}`} onClick={onSignOut}><Icon name="out" /><span>Sign out</span></button></nav>
     {toast && <div className="toast" role="status">{toast}</div>}

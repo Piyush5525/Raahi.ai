@@ -272,7 +272,7 @@ def hub(**more):
 def test_every_address_needs_a_sign_in():
     c = client(hub(), "")
     paths = [r.path for r in c.app.routes if r.path.startswith("/v1/")]
-    assert len(paths) == 13
+    assert len(paths) == 14 and "/v1/map/places" in paths
     for r in (r for r in c.app.routes if r.path.startswith("/v1/")):
         path = r.path.format(hospital_id="H001", kind="entry_gate", name="google")
         got = c.post(path, json={"status": "unverified"}) if "POST" in r.methods else c.get(path, params={"origin": "H001", "destination": "H002", "lat": 28.45, "lon": 77.03})

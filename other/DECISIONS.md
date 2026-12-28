@@ -382,3 +382,10 @@ Phase 5 and zero-cost mode (28 December 2026, handoff 1.6.1):
 203. The phone app counts a journey in memory. If the app is closed, the journey can only be discarded.
 204. The seven security warnings of the phone app were closed by raising two helper packages only where the app uses them.
 205. The hospital names keep clear of buttons and cards; the two chosen hospitals always keep their names.
+
+Phase 6 (28 December 2026):
+
+206. An unverified report is never shown as open, partly blocked or closed, whatever it says. Only a decision changes that.
+207. The chosen road of a report travels as words in the note. The server's field means one road segment, which a person cannot know.
+208. Sample "city areas" are not written on the map as place names: they were set by hand and some are hundreds of metres off.
+209. Request counts of map services are shown only to operators and the authority.

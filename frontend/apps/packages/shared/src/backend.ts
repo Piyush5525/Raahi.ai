@@ -171,7 +171,8 @@ export class Backend {
   /* roads */
   incidents() { return this.get<{ incidents: RoadIncident[] }>('/incidents?full=true').then(r => r.incidents); }
   decide(id: string, d: RoadDecision) { return this.post<RoadIncident>(`/incidents/${enc(id)}/status`, d); }
-  report(r: NewReport) { return this.post<{ status: string; incident_id?: string; report_id?: string }>('/reports', r); }
+  /** The chosen road travels as words for the operator: road_id means one single segment, and the server refuses a name there. */
+  report({ road, ...r }: NewReport & { road?: string }) { if (road && road !== 'unnamed road') r.note = `On ${road}.${r.note ? ` ${r.note}` : ''}`.slice(0, 280); return this.post<{ status: string; incident_id?: string; report_id?: string }>('/reports', r); }
   roadsAt(lat: number, lon: number, direction = 'unknown') { return this.get<{ roads: string[] }>(`/reports/roads_at?lat=${lat}&lon=${lon}&direction=${direction}`).then(r => r.roads); }
 
   /* a guided trip of a driver */
@@ -186,6 +187,8 @@ export class Backend {
   features() { return this.get<Geo>('/v1/hospitals/features'); }
   checkAccess(id: string, kind: string, a: AccessIn) { return this.post<{ access: Access; warnings: string[] }>(`/v1/hospitals/${enc(id)}/access/${enc(kind)}`, a); }
   roads() { return this.get<Geo>('/v1/map/roads', 40000); }
+  /** Named junctions, stations and stops, from OpenStreetMap. */
+  places() { return this.get<Geo>('/v1/map/places'); }
   compare(origin: string, destination: string) { return this.get<Comparison>(`/v1/routes/compare?origin=${enc(origin)}&destination=${enc(destination)}`); }
   simulate(r: SimRequest) { return this.post<SimPlan>('/v1/simulation/plan', r); }
   simRoad(lat: number, lon: number) { return this.get<{ segments: SimSegment[] }>(`/v1/simulation/road?lat=${lat}&lon=${lon}`).then(r => r.segments); }

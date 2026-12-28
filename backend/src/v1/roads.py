@@ -1,6 +1,7 @@
 """Gurugram's roads from OpenStreetMap: one bounded download, used by our own route preview and by OSRM.
 
     python backend/src/v1/roads.py fetch     # -> backend/data/gurugram/roads.osm (only if missing), places.json
+    python backend/src/v1/roads.py names     # -> map_roads.geojson and map_places.geojson again, for the screens
     python backend/src/v1/roads.py build     # -> roads.graphml, and backend/results/v1/roads_report.md
 
 Map data (c) OpenStreetMap contributors, ODbL 1.0. What OpenStreetMap does not have is counted as missing, never filled in.
@@ -92,10 +93,59 @@ def draw(graph):
             continue
         seen.add((min(u, v), max(u, v), round(d["length"])))
         line = d.get("geometry") or LineString([(graph.nodes[n]["x"], graph.nodes[n]["y"]) for n in (u, v)])
-        features.append({"type": "Feature", "properties": {"kind": kind, "name": first(d.get("name", "")) or ""},
+        features.append({"type": "Feature", "properties": {"kind": kind, "name": first(d.get("name", "")) or "", **({"ref": first(d["ref"])} if d.get("ref") else {}),
+                                                          **({"link": 1} if first(d["highway"]).endswith("_link") else {})},
                          "geometry": mapping(line.simplify(0.00001) if kind in main else line)})
     text = json.dumps({"type": "FeatureCollection", "features": features}, separators=(",", ":"))
     (DATA / "map_roads.geojson").write_text(re.sub(r"(\d\.\d{6})\d+", r"\1", text), encoding="utf-8")
+
+
+def places():
+    """Names of places for the screen: junctions, stations and stops that OpenStreetMap names, inside Gurugram district. Only what is in the downloaded
+    file, at the place where it is mapped; a district or sector without a mapped point has no name here."""
+    import xml.etree.ElementTree as etree
+
+    from shapely.geometry import Point, shape
+
+    outline = json.loads((DATA / "boundary.geojson").read_text(encoding="utf-8"))
+    outline = shape(outline["features"][0]["geometry"] if "features" in outline else outline.get("geometry") or outline)
+    found = {}
+    for _, item in etree.iterparse(DATA / "roads.osm"):
+        if item.tag == "node":
+            tags = {t.get("k"): t.get("v") for t in item.findall("tag")}
+            name = (tags.get("name:en") or tags.get("name", "")).strip()
+            kind = place_kind(name, tags)
+            at = float(item.get("lon")), float(item.get("lat"))
+            if kind and outline.contains(Point(at)):
+                near = found.setdefault(name, [])
+                if all(math.hypot(at[1] - y, (at[0] - x) * 0.88) > 0.01 for _, (x, y) in near):  # both sides of a road, once
+                    near.append((kind, at))
+        if item.tag in ("node", "way", "relation"):
+            item.clear()
+    rows = [{"type": "Feature", "properties": {"name": name, "kind": kind}, "geometry": {"type": "Point", "coordinates": at}} for name, all_ in sorted(found.items()) for kind, at in all_]
+    (DATA / "map_places.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": rows}, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+    return rows
+
+
+def place_kind(name, tags):
+    """village, junction, station or stop; None for gates, shops, numbered ramps and the like."""
+    if len(name) < 3 or re.match(r"(entry|exit)\b", name, re.I):
+        return None
+    if tags.get("place") in ("city", "town", "village", "suburb", "neighbourhood", "quarter", "hamlet", "locality"):
+        return "village"
+    if re.search(r"\b(metro|railway) station$", name, re.I):
+        return "station"
+    if tags.get("junction") == "yes" or tags.get("highway") == "motorway_junction" or name.endswith("Chowk") and "public_transport" not in tags:
+        return "junction"
+    return "stop" if tags.get("public_transport") in ("platform", "station") else None
+
+
+def names():
+    """Only the files a screen draws, from the road map that is here already."""
+    import osmnx as ox
+
+    draw(ox.load_graphml(DATA / "roads.graphml"))
+    print(len(places()), "names of places")
 
 
 def build():
@@ -110,6 +160,7 @@ def build():
     ox.save_graphml(graph, DATA / "roads.graphml")
 
     draw(graph)
+    places()
 
     ways, restrictions = Counter(), Counter()
     kinds = Counter()
@@ -153,4 +204,4 @@ def build():
 
 
 if __name__ == "__main__":
-    {"fetch": fetch, "build": build}[sys.argv[1] if len(sys.argv) > 1 else "build"]()
+    {"fetch": fetch, "build": build, "names": names}[sys.argv[1] if len(sys.argv) > 1 else "build"]()

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Backend, ConflictError, HttpApi, type Raw } from '../src';
 import type { RoadIncident, TripView } from '../src/backend';
-import { toDecision, toIncident, toTrip } from '../src/httpApi';
+import { reportStage, toDecision, toIncident, toTrip } from '../src/httpApi';
 
 const answer = (status: number, body: unknown) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status })));
 afterEach(() => vi.unstubAllGlobals());
@@ -21,11 +21,22 @@ describe('answers of the server', () => {
 });
 describe('road reports', () => {
   it('is uncertain until somebody decides, with no made-up delay or lanes', () => { const i = toIncident(incident()); expect(i).toMatchObject({ status: 'uncertain', needsReview: true, road: 'Vikas Marg', category: 'crash', delayMinutes: 0, blockedLanes: [], cctv: 'none' }); expect(i.choices![0].ways[0]).toMatchObject({ key: 'NE', label: 'North-eastbound, towards IFFCO Chowk', path: [[77.05, 28.45], [77.051, 28.451]] }); });
+  it('never shows an unchecked report as open, partly blocked or closed', () => {
+    for (const road_state of ['clear', 'warning'] as const) expect(toIncident(incident({ road_state }))).toMatchObject({ stage: 'unverified', status: 'uncertain' });
+    expect(toIncident(incident({ road_state: 'clear', decision: 'open', conflict: true }))).toMatchObject({ stage: 'disagree', status: 'uncertain', needsReview: true });
+  });
+  it.each([['closed', 'closed', true, 'closed'], ['verified', 'partial', true, 'partial'], ['verified', 'clear', true, 'open'], ['verified', 'warning', true, 'uncertain'], ['reopened', 'clear', true, 'reopened'], ['expired', 'clear', false, 'over'], ['withdrawn', 'clear', false, 'over'], ['needs_review', 'partial', true, 'partial'], ['needs_review', 'warning', true, 'disagree'], ['needs_review', 'closed', true, 'closed']])('tells the stage of %s / %s', (status, road_state, decided, stage) => expect(reportStage({ status, road_state, decided })).toBe(stage));
   it('shows the road that was decided', () => expect(toIncident(incident({ road_state: 'closed', decision: 'close', chosen: { road: 'Vikas Marg', direction: 'NE' } }))).toMatchObject({ status: 'closed', needsReview: false, direction: 'North-eastbound', chosen: { road: 'Vikas Marg', way: 'NE' } }));
   it('closes one direction, and reopens only a closed road', () => {
     const d = { vehicleClass: 'all' as const, blockedLanes: [], reason: 'seen', expectedVersion: 3, road: 'Vikas Marg', way: 'NE' };
     expect(toDecision({ ...d, status: 'closed' }, false)).toEqual({ action: 'close', reason: 'seen', expected_version: 3, road: 'Vikas Marg', direction: 'NE' });
     expect(toDecision({ ...d, status: 'open' }, true).action).toBe('reopen'); expect(toDecision({ ...d, status: 'open' }, false).action).toBe('open'); expect(toDecision({ ...d, status: 'uncertain' }, false)).not.toHaveProperty('road');
+  });
+  it('sends the chosen road as words, never as a segment', async () => {
+    const seen: string[] = []; vi.stubGlobal('fetch', vi.fn(async (_u: string, o: RequestInit) => { seen.push(String(o.body)); return new Response('{}', { status: 201 }); }));
+    const b = new Backend('http://a'), r = { lat: 1, lon: 2, type: 'accident', passability: 'open' };
+    await b.report({ ...r, road: 'Vikas Marg', note: 'left lane' }); await b.report({ ...r, road: 'unnamed road' });
+    expect(JSON.parse(seen[0])).toEqual({ ...r, note: 'On Vikas Marg. left lane' }); expect(JSON.parse(seen[1])).toEqual(r);
   });
   it('refuses a closure without a direction', async () => expect(new HttpApi('http://a').publishStatus('i1', { status: 'closed', vehicleClass: 'all', blockedLanes: [], reason: 'x', expectedVersion: 1 })).rejects.toMatchObject({ status: 422 }));
 });

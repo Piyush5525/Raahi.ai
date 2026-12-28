@@ -1,5 +1,5 @@
-import type { RoadStatus } from '@raahi/shared';
-import { STATUS_LABEL } from '@raahi/shared';
+import type { ReportStage, RoadStatus } from '@raahi/shared';
+import { STAGE_LABEL, STATUS_LABEL } from '@raahi/shared';
 
 const P = {
   open: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 12l3 3 5-6', partial: 'M12 3 22 20H2zM12 10v4M12 17h.01', closed: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M7 12h10', uncertain: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 17h.01',
@@ -14,3 +14,6 @@ export const iconPath = (n: IconName) => P[n];
 export const Icon = ({ name }: { name: IconName }) => <svg className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[name]} /></svg>;
 /** Colour, icon and words together, so nothing depends on colour alone. */
 export const StatusChip = ({ status, text }: { status: RoadStatus; text?: string }) => <span className={`st ${status}`}><Icon name={status} />{text ?? STATUS_LABEL[status]}</span>;
+const LOOK: Record<ReportStage, RoadStatus> = { unverified: 'uncertain', disagree: 'partial', uncertain: 'uncertain', open: 'open', partial: 'partial', closed: 'closed', reopened: 'open', over: 'uncertain' };
+/** Where a report stands: only reported, checked, or decided. */
+export const StageChip = ({ stage }: { stage: ReportStage }) => <span className="stagechip" data-stage={stage}><StatusChip status={LOOK[stage]} text={STAGE_LABEL[stage]} /></span>;

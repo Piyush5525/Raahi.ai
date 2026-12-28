@@ -17,5 +17,5 @@ export function SignalsPage({ signals, onSaved }: { signals: Signal[]; onSaved(s
 /** Every decision on the road reports that the server still lists. */
 export function ActivityLog() {
   const { data, error } = usePoll(() => api.listIncidents(), 15000, []), all = (data ?? []).flatMap(i => i.decisions.map(d => ({ i, d }))).sort((a, b) => b.d.at.localeCompare(a.d.at));
-  return <div className="page card"><div className="inner"><h2>Activity log</h2><p>Every published decision, with who made it and when.</p>{error && <p className="err" role="alert">{error}</p>}<ul className="line">{all.map(({ i, d }, n) => <li key={n}><time dateTime={d.at}>{clock(d.at)}</time><span><b>{i.road}</b><small>{d.reviewer}: {d.text}</small></span></li>)}</ul>{data && !all.length && <p>No decisions yet.</p>}{!data && !error && <p role="status">Loading</p>}</div></div>;
+  return <div className="page card"><div className="inner"><h2>Activity log</h2><p>Published road decisions</p>{error && <p className="err" role="alert">{error}</p>}<ul className="line">{all.map(({ i, d }, n) => <li key={n}><time dateTime={d.at}>{clock(d.at)}</time><span><b>{i.road}</b><small>{d.reviewer}: {d.text}</small></span></li>)}</ul>{data && !error && !all.length && <p>No road decisions published yet.</p>}{!data && !error && <p role="status">Loading</p>}</div></div>;
 }

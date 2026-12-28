@@ -1,14 +1,16 @@
-import { CATEGORY_LABEL, clock, ConflictError, errorText, ROAD_STATUSES, STATUS_LABEL, timeAgo, type Incident, type RoadStatus } from '@raahi/shared';
+import { CATEGORY_LABEL, clock, ConflictError, errorText, ROAD_STATUSES, STATUS_LABEL, timeAgo, type Incident, type ReportStage, type RoadStatus } from '@raahi/shared';
 import { useState } from 'react';
 import { api } from '../config';
 import { Dialog } from './Dialog';
-import { Icon, StatusChip } from './icons';
+import { Icon, StageChip, StatusChip } from './icons';
 
 const REASONS = ['Authority confirmed', 'Officer at the scene', 'Matching driver reports', 'Called someone at the place', 'Evidence conflicts'];
-const EFFECT: Record<RoadStatus, string> = { open: 'Drivers keep their route.', partial: 'Drivers hear a warning. Their route stays.', closed: 'This direction is left out of every route. Drivers who would pass here get another way.', uncertain: 'Drivers hear a warning marked as unconfirmed. Their route stays.' };
+const EFFECT: Record<RoadStatus, string> = { open: 'Vehicles can pass. Drivers keep their route.', partial: 'Drivers hear a warning. Their route stays.', closed: 'This direction is left out of every route. Drivers who would pass here get another way.', uncertain: 'Drivers hear a warning marked as unconfirmed. Their route stays.' };
 interface Props { incident: Incident; deciding: boolean; setDeciding(v: boolean): void; onSaved(i: Incident, message: string): void; onConflict(message: string): void }
 const where = (i: Incident) => <>{i.junction !== i.road && <>{i.junction}<br /></>}{i.direction}{i.towards && `, towards ${i.towards}`}</>;
 
+/** What the stage means for the routes, in one line. */
+const MEANS: Record<ReportStage, string> = { unverified: 'Nobody has checked it. It changes no route.', disagree: 'The reports contradict each other. Check before you decide.', uncertain: 'Checked, but still not certain. Drivers get a warning.', open: 'Checked: vehicles can pass.', partial: 'Vehicles can pass with care. Routes stay.', closed: 'RAAHI’s own routes go around it until it is reopened.', reopened: 'It was closed and is open again.', over: 'Old or withdrawn. It has no effect.' };
 export function ReviewPanel(p: Props) { return p.deciding ? <DecideForm {...p} /> : <EvidenceView {...p} />; }
 
 function EvidenceView({ incident: i, setDeciding, onSaved }: Props) {
@@ -16,16 +18,16 @@ function EvidenceView({ incident: i, setDeciding, onSaved }: Props) {
   const ask = async () => { try { onSaved(await api.requestEvidence(i.id), 'Evidence requested'); } catch (e) { setError(errorText(e)); } };
   const overdue = i.status === 'closed' && i.decisions[0] && Date.now() - Date.parse(i.decisions[0].at) > 3600000;
   return <>
-    <StatusChip status={i.status} />
-    <div><h2>{i.road}</h2><p>{where(i)}</p></div>
+    {i.stage ? <StageChip stage={i.stage} /> : <StatusChip status={i.status} />}
+    <div><h2>{i.road}</h2><p>{where(i)}</p></div>{i.stage && <p className="soft small">{MEANS[i.stage]}</p>}
     {overdue && <p className="st closed">Closed for over an hour. Check it again.</p>}{i.conflict && <p className="note">New reports do not agree with the decision.</p>}
     <dl className="facts"><dt>Type</dt><dd>{CATEGORY_LABEL[i.category]}</dd><dt>Reports</dt><dd>{i.evidence.length}</dd></dl>
     <h3>Evidence</h3>
     <ul className="line">{[...i.evidence].sort((a, b) => b.at.localeCompare(a.at)).map((e, n) => <li key={n}><time dateTime={e.at}>{clock(e.at)}</time><span><b>{e.source}</b>, {timeAgo(e.at)}<small>{e.text}</small></span></li>)}</ul>
     {i.decisions.length > 0 && <><h3>Decisions</h3><ul className="line">{i.decisions.map((d, n) => <li key={n}><time dateTime={d.at}>{clock(d.at)}</time><span><b>{d.reviewer}</b><small>{d.text}</small></span></li>)}</ul></>}
     {error && <p className="err" role="alert">{error}</p>}
-    <button className="plain" onClick={() => void ask()}>Request evidence</button>
-    <button className="main" onClick={() => setDeciding(true)}>Review decision</button>
+    <button className="plain" onClick={() => void ask()}>Ask for more evidence</button>
+    <button className="main" onClick={() => setDeciding(true)}>{i.stage === 'unverified' || i.stage === 'disagree' ? 'Verify and decide' : 'Change the decision'}</button>
   </>;
 }
 

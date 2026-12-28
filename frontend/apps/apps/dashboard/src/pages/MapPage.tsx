@@ -1,7 +1,7 @@
-import { errorText, toLine, type Geo, type HospitalPlace, type LatLon, type LngLat, type MapplsTimes, type PlanAdvice, type PlanWay, type StatusReport } from '@raahi/shared';
+import { errorText, toLine, type Geo, type HospitalPlace, type LatLon, type LngLat, type MapplsTimes, type PlanAdvice, type PlanWay, type StatusReport, reportStage } from '@raahi/shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMap, useScene } from '../components/CityMap';
-import { Legend } from '../components/MapMenu';
+import { Legend, MapKey } from '../components/MapMenu';
 import { Icon } from '../components/icons';
 import { ago, Card, Cols, Column, Facts, km, minutes, time, Tip, usePoll, useRun, Zoom } from '../components/ui';
 import { roads, server } from '../config';
@@ -51,9 +51,11 @@ export function standing(r: StatusReport): [string, string] {
   if (r.road_state === 'partial') return [`Partly blocked, ${who}`, 'urgent'];
   if (r.status === 'needs_review') return ['The reports disagree', 'urgent'];
   if (r.status === 'verified') return r.road_state === 'clear' ? [`Checked: road open, ${who}`, 'good'] : ['Checked, still uncertain', 'urgent'];
-  return ['Unverified report', ''];
+  return ['Unverified report', 'info'];
 }
-const STATE = { closed: 'closed', partial: 'partial', warning: 'uncertain', clear: 'open' } as const;
+const toneOf = (r: StatusReport) => { const s = reportStage({ ...r, decided: r.decided_by !== null }); return s === 'closed' || s === 'partial' ? s : s === 'open' || s === 'reopened' ? 'open' : 'uncertain'; };
+/** Why a way is not certain: an unchecked report or a partly blocked road on it. Gates are said by themselves. */
+const doubts = (w: Way) => [...w.doubtful.map(r => `${r}: to be checked`), ...w.warnings.filter(t => /^(partly blocked|unconfirmed report)/i.test(t)).map(t => t.replace(/: .*$/, '').replace(/^./, c => c.toUpperCase()))];
 
 /** One workspace: the routes between two hospitals, live traffic, road reports and the hospitals, on whichever map is chosen. */
 export function MapPage({ role }: { role: string }) {
@@ -65,11 +67,11 @@ export function MapPage({ role }: { role: string }) {
   useEffect(() => setOwn(false), [kind]);
   const reports = now.data?.reports ?? [], marks = now.data?.obstructions ?? [];
   const spots = useMemo<Spot[]>(() => list.map(h => ({ id: h.hospital_id, name: h.name, at: [h.campus.lon, h.campus.lat], tone: h.hospital_id === from ? 'from' : h.hospital_id === to ? 'to' : h.hospital_id === open ? 'on' : 'plain' })), [places.data, from, to, open]);
-  const pins = useMemo<Mark[]>(() => reports.map(r => ({ id: r.id, road: r.road, status: STATE[r.road_state as 'closed'] ?? 'uncertain', needsReview: false, path: [[r.lon, r.lat], [r.lon, r.lat]] })), [now.data]);
+  const pins = useMemo<Mark[]>(() => reports.map(r => ({ id: r.id, road: r.road, status: toneOf(r), needsReview: false, path: [[r.lon, r.lat], [r.lon, r.lat]] })), [now.data]);
   const pick = useCallback((k: string, id: string) => { if (k === 'hospital') { setOpen(id); setReport(''); } if (k === 'incident') { setReport(id); } }, []), onPlace = useCallback((p: LngLat) => setSpot(p), []);
   useScene(useMemo(() => ({
     hospitals: spots, features: gates.data, incidents: pins, selected: report, onPick: pick, onPlace, pin: role === 'operator' && open ? spot : null,
-    lines: [...(view?.ways ?? []).map(w => ({ id: `way${w.id}`, line: w.line, tone: w === shown ? 'main' as const : 'other' as const })), ...(shown ? cut(shown) : []), ...marks.filter(m => m.kind !== 'warning').map((m, n) => ({ id: `mark${n}`, line: toLine(m.line), tone: m.kind === 'closed' ? 'closed' as const : 'slow' as const }))],
+    lines: [...(view?.ways ?? []).map(w => ({ id: `way${w.id}`, line: w.line, tone: w === shown ? 'main' as const : 'other' as const, ...(w.blocked_by.length ? { color: '#b3202c' } : {}), dash: w.blocked_by.length > 0 || doubts(w).length > 0 })), ...(shown ? cut(shown) : []), ...marks.filter(m => m.kind !== 'warning').map((m, n) => ({ id: `mark${n}`, line: toLine(m.line), tone: m.kind === 'closed' ? 'closed' as const : 'slow' as const }))],
   }), [spots, gates.data, pins, report, pick, onPlace, view, shown, now.data, spot, open, role]));
   // both hospitals and every alternative, always: the marks stand beside the road where a route ends
   const all = [...list.filter(h => h.hospital_id === from || h.hospital_id === to).map(h => [h.campus.lon, h.campus.lat] as LngLat), ...(view?.ways.flatMap(w => w.line) ?? [])];
@@ -79,40 +81,42 @@ export function MapPage({ role }: { role: string }) {
 
   if (!places.data) return <Cols title="Routes and traffic"><Column side="left"><Card name="Routes and traffic" icon="route" fixed>{places.error ? <><p className="err" role="alert">{places.error}</p><button className="plain" onClick={() => void places.again()}>Try again</button></> : <p role="status">Loading the hospitals</p>}</Card></Column></Cols>;
   const found = list.filter(h => `${h.name} ${h.address}`.toLowerCase().includes(q.trim().toLowerCase())), old = view && Date.now() - view.at > OLD_MS, field = (label: string, v: string, set: (id: string) => void) => <label>{label}<select value={v} onChange={x => set(x.target.value)}>{list.map(h => <option key={h.hospital_id} value={h.hospital_id}>{h.name}</option>)}</select></label>;
-  const live = source !== 'own', stamp = view && time(new Date(view.at).toISOString()), via = (w: Way) => (w.by.length ? `Via ${w.by.join(', ')}` : 'Via local roads'), fastest = view?.ways.find(w => !w.blocked_by.length), wide = innerWidth >= 900;
+  const live = source !== 'own', stamp = view && time(new Date(view.at).toISOString()), via = (w: Way) => (w.by.length ? `Via ${w.by.join(', ')}` : 'Via local roads'), ordered = [...(view?.ways ?? [])].sort((a, b) => Number(!!a.blocked_by.length) - Number(!!b.blocked_by.length) || a.seconds - b.seconds), fastest = ordered.find(w => !w.blocked_by.length), wide = innerWidth >= 900;
   const lead = <p className="access" role="note"><Icon name="uncertain" /><b>{ACCESS_NOTE}</b></p>;
-  return <Cols title={shown ? `${minutes(shown.seconds)} · ${km(shown.metres)} to ${name(to)}` : busy ? 'Calculating routes' : 'Routes and traffic'} first="right" lead={lead} data-mode="map" data-source={source} data-ways={view ? String(view.ways.length) : undefined}>
+  const range = (w: Way) => w.between && `${minutes(w.between[0]).replace(' min', '')}–${minutes(w.between[1])}`, many = (view?.ways.length ?? 0) > 1;
+  return <><MapKey has={{ other: !!view?.ways.some(w => w !== shown && !w.blocked_by.length && !doubts(w).length), doubt: !!view?.ways.some(w => w !== shown && !w.blocked_by.length && doubts(w).length), blocked: !!view?.ways.some(w => w.blocked_by.length), closed: marks.some(m => m.kind === 'closed'), partial: marks.some(m => m.kind === 'partial'), report: pins.some(p => p.status === 'uncertain') }} /><Cols title={shown ? `${minutes(shown.seconds)}${range(shown) ? ` (${range(shown)})` : ''} · ${km(shown.metres)}` : busy ? 'Calculating routes' : 'Routes and traffic'} first="right" lead={lead} data-mode="map" data-source={source} data-ways={view ? String(view.ways.length) : undefined}>
     <Column side="left">
-      <Card name="Route planner" sub="Between two hospitals" icon="route" fixed><div className="ends">{field('From (A)', from, setFrom)}{field('To (B)', to, setTo)}<button className="plain" onClick={() => put(to, from)}>Swap A and B</button></div></Card>
+      <Card name="Route planner" sub="Between two hospitals" icon="route" fixed><div className="ends">{field('From (A)', from, setFrom)}{field('To (B)', to, setTo)}<button className="plain" onClick={() => put(to, from)}>Swap hospitals</button></div></Card>
       <Reports data={reports} error={now.error} at={now.data?.as_of} chosen={report} mapbox={kind === 'mapbox'} role={role} onPick={r => { setReport(r.id); setOpen(''); map.focus([r.lon, r.lat], 15.5); }} />
-      <Card name="Hospitals" sub={`${list.length} in Gurugram`} icon="hospital"><label>Find a hospital<input type="search" value={q} onChange={e => setQ(e.target.value)} /></label><div className="queue">{found.map(h => <button key={h.hospital_id} className="inc" aria-pressed={h.hospital_id === open} onClick={() => show(h)}><b>{h.name}</b><span className="soft">{h.address}</span></button>)}{!found.length && <p>No hospital matches.</p>}</div></Card>
+      <Card name="Hospitals" sub={places.error ? 'Update failed' : places.data ? `${list.length} in Gurugram` : 'Loading'} icon="hospital">{places.error && <p role="alert" className="err">{places.error} <button className="link" onClick={() => void places.again()}>Retry</button></p>}<label>Find a hospital<input type="search" value={q} onChange={e => setQ(e.target.value)} /></label><div className="queue">{found.map(h => <button key={h.hospital_id} className="inc" aria-pressed={h.hospital_id === open} onClick={() => show(h)}><b>{h.name}</b><span className="soft">{h.address}</span></button>)}{places.data && !places.error && !found.length && <p>{list.length ? 'No matches. Try a shorter name.' : 'No hospitals available.'}</p>}</div></Card>
       <Card name="City areas" sub="Move the map to an area" icon="road"><div className="queue places">{NEAR.map(([n, p]) => <button key={n} className="inc" onClick={() => map.focus(p, 14.6)}><b>{n}</b></button>)}</div></Card>
     </Column>
     <Column side="right">
-      <Card name="Route alternatives" sub={busy ? `Asking ${NAME[source]}` : view ? `${view.ways.length} from ${NAME[source]}` : 'Not available'} icon="route" fixed>
-        <div className="basis"><span className="tag">{live ? 'Traffic-aware ETA' : 'Live traffic unavailable'}</span>{stamp && <span className="soft small">Calculated at {stamp}</span>}
+      <Card name="Route alternatives" sub={busy ? 'Calculating' : view ? `${view.ways.length === 1 ? 'One route' : `${view.ways.length} routes, quickest first`}` : 'Not available'} icon="route" fixed>
+        <div className="basis"><span className="tag">{!shown ? (busy ? 'Calculating' : 'No estimate') : error ? 'Last estimate · update failed' : live ? 'Traffic-aware ETA' : 'Live traffic unavailable'}</span>{stamp && <span className="soft small">{live ? `Calculated at ${stamp}` : `Assumed speeds, ${stamp}`}</span>}
           <Tip about="how the times are calculated">{live ? `${NAME[source]} estimates the travel time for ordinary cars and says that it takes traffic into account. It does not publish when it observed that traffic.` : 'The RAAHI route engine uses OpenStreetMap roads and an assumed speed for each kind of road. No live traffic is counted, so the real time can be much longer.'} No route is checked for ambulances. {live && 'These routes stay on this map and are not stored.'}</Tip></div>
         {live && shown && <Detail w={shown} name={NAME[source]} />}
         {error && <><p className="err" role="alert">{error}</p><button className="plain" onClick={() => void again()}>Try again</button></>}
-        {old && !busy && <p className="note" role="status">Calculated at {stamp}. Traffic may have changed. <button className="link" onClick={() => void again()}>Refresh route</button></p>}
+        {live && old && !busy && <p className="note" role="status">Calculated at {stamp}. Traffic may have changed. <button className="link" onClick={() => void again()}>Refresh route</button></p>}
         {view?.advice.filter(a => a.kind !== 'no_traffic').map((a, n) => <div key={n} className={`note ${a.kind}`} data-advice={a.kind}>{a.text}{a.kind === 'faster' && a.route !== undefined && a.route !== shown?.id && <button className="plain" onClick={() => setWay(a.route!)}>Show it</button>}</div>)}
-        {live && !busy && (error || view && !view.ok) && <button className="plain" onClick={() => setOwn(true)}>Show RAAHI’s own routes, with assumed speeds</button>}{own && <button className="plain" onClick={() => setOwn(false)}>Ask {MAP_NAME[kind]} again, with traffic</button>}
-        <div className="queue">{view?.ways.map(w => <button key={w.id} className="inc way" aria-pressed={w === shown} onClick={() => setWay(w.id)}>
+        {live && !busy && (error || view && !view.ok) && <button className="plain" onClick={() => setOwn(true)}>Preview with assumed speeds</button>}{own && <button className="plain" onClick={() => setOwn(false)}>Ask {MAP_NAME[kind]} again, with traffic</button>}
+        <div className="queue">{view && ordered.map(w => <button key={w.id} className="inc way" aria-pressed={w === shown} onClick={() => setWay(w.id)}>
           <span className="inrow"><b className="mins">{minutes(w.seconds)}</b><b className="far">{km(w.metres)}</b></span>
-          {(w === fastest && view.ways.length > 1 || w.shortest || w.blocked_by.length > 0 || w.incidents.length > 0) && <span className="tags">{w === fastest && view.ways.length > 1 && <span className="tag good">Fastest estimated route</span>}{w.shortest && <span className="tag">Shortest distance</span>}{w.blocked_by.length > 0 && <span className="tag critical">{w.blocked_sure ? 'Closed road on it' : 'Closed road on or beside it'}</span>}{w.incidents.length > 0 && <span className="tag urgent">{w.incidents.length} incident{w.incidents.length > 1 && 's'}, {NAME[source]}</span>}</span>}
+          {range(w) && <span className="range">Range {range(w)}</span>}
+          {(w === fastest && many || w.shortest && many || w.blocked_by.length > 0 || doubts(w).length > 0 || w.incidents.length > 0) && <span className="tags">{w === fastest && many && <span className="tag good">Fastest estimated route</span>}{doubts(w).length > 0 && !w.blocked_by.length && <span className="tag urgent">Uncertain: report on it</span>}{w.shortest && many && <span className="tag">Shortest distance</span>}{w.blocked_by.length > 0 && <span className="tag critical">{w.blocked_sure ? 'Blocked: closed road on it' : 'Closed road on or beside it'}</span>}{w.incidents.length > 0 && <span className="tag urgent">{w.incidents.length} incident{w.incidents.length > 1 && 's'}, {NAME[source]}</span>}</span>}
           <span className="soft small">{via(w)}</span>
-          <span className={w.delay !== null && w.delay > 60 || w.gates ? 'due small' : 'soft small'}>{[w.delay !== null && delayWords(w.delay, view.calmKind), w.between && `Range ${minutes(w.between[0]).replace(' min', '')}–${minutes(w.between[1])}`, w.gates > 0 && `${w.gates} gate${w.gates > 1 ? 's' : ''} not confirmed open`].filter(Boolean).join(' · ')}</span></button>)}{busy && !view && <p role="status">Calculating routes</p>}</div>
+          <span className={w.delay !== null && w.delay > 60 || w.gates ? 'due small' : 'soft small'}>{[w.delay !== null && delayWords(w.delay, view.calmKind), w.gates > 0 && `${w.gates} gate${w.gates > 1 ? 's' : ''} not confirmed open`].filter(Boolean).join(' · ')}</span></button>)}{busy && !view && <p role="status">Calculating routes</p>}</div>
         <button className="plain" disabled={busy} onClick={() => void again()}>{busy ? 'Calculating' : 'Refresh route'}</button>
-        {shown && view && <details open={wide}><summary>Selected route details</summary><Facts rows={[['Estimated duration', minutes(shown.seconds)], ['Distance', km(shown.metres)], [view.calmKind.startsWith('without') ? 'Without traffic' : 'Usual duration', shown.calm !== null && `${minutes(shown.calm)}${view.calmKind.startsWith('without') ? '' : ', from past traffic'}`], ['Traffic delay', live ? (shown.delay === null ? 'Not known' : delayWords(shown.delay, view.calmKind).replace('Traffic delay ', '')) : 'Not included'],
-          ['Traffic observed', live ? `Time not published by ${NAME[source]}` : 'Not used'], ['Known incidents', [...shown.blocked_by.map(r => `${r}: closed`), ...shown.doubtful.map(r => `${r}: to be checked`), ...shown.incidents.map(i => i.description || i.category)].join('. ') || 'None reported. The road may still be blocked'], ['Provider', view.name], ['Calculated at', stamp], ['Access', 'Entrances not verified. The route ends near the hospital']]} /></details>}</Card>
+        {shown && view && <details open={wide && live}><summary>Selected route details</summary><Facts rows={[['Estimated duration', `${minutes(shown.seconds)}${range(shown) ? `, range ${range(shown)}` : ''}`], ['Distance', km(shown.metres)], [view.calmKind.startsWith('without') ? 'Without traffic' : 'Usual duration', shown.calm !== null && `${minutes(shown.calm)}${view.calmKind.startsWith('without') ? '' : ', from past traffic'}`], ['Traffic delay', live && (shown.delay === null ? 'Not known' : delayWords(shown.delay, view.calmKind).replace('Traffic delay ', ''))],
+          ['Traffic observed', live && `Time not published by ${NAME[source]}`], ['Known incidents', [...shown.blocked_by.map(r => `${r}: closed`), ...doubts(shown), ...shown.incidents.map(i => i.description || i.category)].join('. ') || 'None reported. The road may still be blocked'], ['Provider', view.name], ['Access', 'Entrances not verified. The route ends near the hospital']]} /></details>}</Card>
       {!HAS_TRAFFIC[kind] && config && !config.off.mappls && <Mappls key={`${from}${to}`} from={from} to={to} />}
       {place && <section className="card review" aria-label="Hospital"><h2>{place.name}</h2><Facts rows={[['Record', place.hospital_id], ['Address', place.address], ['Phone', place.contact_phone ?? 'Not known'], ['Emergency', place.emergency_phone ?? 'Not known'], ['Service', place.published_service], ['Beds', place.bed_availability === 'unknown' ? 'Not known' : place.bed_availability], ['Reviewed', place.reviewed_on ?? 'Not yet']]} />
         <h3>Ambulance access</h3><dl className="facts">{Object.entries(place.access).map(([k, a]) => <div key={k} style={{ display: 'contents' }}><dt>{ACCESS[k] ?? k.replaceAll('_', ' ')}</dt><dd className={a?.status === 'verified' ? 'okay' : ''}>{a?.status === 'verified' ? `Checked${a.verified_on ? ` on ${a.verified_on}` : ''}` : a?.status === 'rejected' ? 'Checked, not usable' : 'Not verified'}</dd></div>)}</dl>
         <p className="soft small">Zoom in to see possible gates from map data. None is confirmed.</p>
         <div className="two"><button className="plain" onClick={() => setFrom(place.hospital_id)}>From here</button><button className="plain" onClick={() => setTo(place.hospital_id)}>To here</button></div>
         {role === 'operator' && <EntranceCheck key={place.hospital_id} place={place} features={gates.data} spot={spot} onSaved={() => void places.again()} />}<button className="link" onClick={() => { setOpen(''); setSpot(null); }}>Close</button></section>}
-      <Card name="Traffic on the map" sub={HAS_TRAFFIC[kind] ? `Live from ${MAP_NAME[kind]}` : 'Live traffic unavailable'} icon="feed"><Legend />{kind === 'mapbox' && layers.traffic && <Share at={traffic.at} state={traffic.state} />}</Card>
-    </Column><Zoom /></Cols>;
+      {HAS_TRAFFIC[kind] && <Card name="Traffic on the map" sub={`Live from ${MAP_NAME[kind]}`} icon="feed"><Legend />{kind === 'mapbox' && layers.traffic && <Share at={traffic.at} state={traffic.state} />}</Card>}
+    </Column><Zoom /></Cols></>;
 }
 
 const delayWords = (s: number, calm: string) => { const base = calm.startsWith('without') ? 'without traffic' : 'usual'; return s > 60 ? `Traffic delay +${minutes(s)}` : s < -60 ? `${minutes(-s)} faster than ${base}` : 'Traffic delay under 1 min'; };
@@ -124,11 +128,11 @@ function Detail({ w, name }: { w: Way; name: string }) {
 }
 function Reports({ data, error, at, chosen, mapbox, role, onPick }: { data: StatusReport[]; error: string; at?: string; chosen: string; mapbox: boolean; role: string; onPick(r: StatusReport): void }) {
   const near = [...data].sort((a, b) => Number(b.road_state === 'closed') - Number(a.road_state === 'closed') || a.age_s - b.age_s);
-  return <Card name="Road reports" sub={!at ? (error ? 'Not available' : 'Loading') : error ? `Old list, from ${time(at)}` : `${data.filter(r => r.status !== 'reopened' && !(r.status === 'verified' && r.road_state === 'clear')).length} active`} icon="bell">
+  return <Card name="Road reports" sub={!at ? (error ? 'Not available' : 'Loading') : error ? `Old list, from ${time(at)}` : !data.length ? 'None made in RAAHI' : `${data.filter(r => r.status !== 'reopened' && !(r.status === 'verified' && r.road_state === 'clear')).length} active`} icon="bell">
     {error && <p className="err" role="alert">{error}{at && ' This list may be old.'}</p>}
     <div className="queue">{near.map(r => { const [words, tone] = standing(r); return <button key={r.id} className="inc" aria-pressed={r.id === chosen} onClick={() => onPick(r)}><b>{r.road}</b><span className={`tag wrap ${tone}`}>{words}</span><span className="soft">{KINDS[r.type] ?? 'Road problem'}, {r.direction === 'unknown' ? 'direction not known' : r.direction === 'both' ? 'both directions' : `towards ${r.direction}`}, {ago(r.age_s)}</span></button>; })}</div>
-    {at && !data.length && !error && <p>No reports in RAAHI. Roads may still be blocked.</p>}
-    <p className="soft small">Reports made in RAAHI only; no city-wide incident provider is connected.{mapbox && ' Mapbox names incidents only along a requested route.'} {(role === 'operator' || role === 'authority') && <a href="#/roads">Review reports</a>}</p></Card>;
+    {at && !data.length && !error && <p>No reports. Roads may still be blocked.</p>}
+    <p className="soft small">From RAAHI users only, not from the whole city.{mapbox && ' Mapbox names incidents only along a requested route.'} {(role === 'operator' || role === 'authority') && <a href="#/roads">Review reports</a>}</p></Card>;
 }
 /** How much of the main roads in view has a colour, by length. A share is given only where it can be measured. */
 function Share({ at, state }: { at: number; state: string }) {

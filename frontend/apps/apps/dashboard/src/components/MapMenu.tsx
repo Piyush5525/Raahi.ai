@@ -14,12 +14,19 @@ export const LEVEL = { low: 'Moving well', moderate: 'Some traffic', heavy: 'Hea
 /** What the colours mean, and honestly what is known about how fresh they are. */
 export function Legend() {
   const { kind, traffic, layers, why } = useMap();
-  if (!HAS_TRAFFIC[kind]) return <div data-feed="none"><p className="small"><b>Live traffic unavailable</b></p><p className="soft small">{why.google && why.mapbox ? 'The services with live traffic are switched off so that nothing can cost money. Roads may be busy.' : `${MAP_NAME[kind]} has none. Choose Google Maps or Mapbox to see it.`}</p></div>;
+  if (!HAS_TRAFFIC[kind]) return <div data-feed="none"><p className="small"><b>Live traffic unavailable</b></p><p className="soft small">{why.google && why.mapbox ? 'Its services are switched off so that nothing can cost money.' : `${MAP_NAME[kind]} has none. Choose Google Maps or Mapbox to see it.`}</p></div>;
   if (!layers.traffic) return <p className="soft small">Live traffic is hidden.</p>;
   const old = traffic.at > 0 && Date.now() - traffic.at > 600000;
   return <div className="legendbox" data-feed={traffic.state}>{kind === 'mapbox' ? <><ul className="legend">{(Object.keys(LEVEL) as (keyof typeof LEVEL)[]).map(l => <li key={l}><i className={l} style={{ background: TRAFFIC_COLOR[l] }} />{LEVEL[l]}</li>)}</ul>
       <p className="soft small">{traffic.state === 'failed' ? 'Mapbox did not send traffic. The roads may be busy.' : traffic.state === 'loading' ? 'Asking Mapbox.' : traffic.state === 'nothing' ? 'Mapbox knows nothing about the roads in view.' : `Last seen from Mapbox at ${time(new Date(traffic.at).toISOString())}${old ? ', which is old' : ''}. An estimate, new about every 8 minutes.`} No colour: not known, never “clear”. Each side of a road has its own colour.</p></>
     : <><ul className="legend"><li><i style={{ background: '#16e0a3' }} />Fast</li><li><i style={{ background: '#ffcf43' }} />Slower</li><li><i style={{ background: '#f24e42' }} />Slow</li><li><i style={{ background: '#a92727' }} />Very slow</li></ul><p className="soft small">Colours by Google. Google does not publish when it observed the traffic. No colour: not known.</p></>}</div>;
+}
+/** What the lines and signs of our own map mean. Only what is on the map now is explained. On a phone it is folded. */
+export function MapKey({ has }: { has: { other: boolean; doubt: boolean; blocked: boolean; closed: boolean; partial: boolean; report: boolean } }) {
+  const { kind } = useMap(), [open, setOpen] = useState(() => innerWidth >= 1180);
+  if (kind !== 'osm') return null;
+  const all: [string, string, string, boolean][] = [['way', '', 'Selected route', true], ['other', '', 'Other route', has.other], ['doubt', '', 'Uncertain route', has.doubt], ['blocked', '', 'Blocked route', has.blocked], ['shut', '', 'Closed road', has.closed], ['slow', '', 'Partly blocked', has.partial], ['sign', '?', 'Unverified report', has.report], ['sign h', 'H', 'Hospital', true]];
+  return <div className={`mapkey${open ? '' : ' shut'}`}><button aria-expanded={open} onClick={() => setOpen(!open)}>Legend</button>{open && <ul>{all.filter(x => x[3]).map(([c, s, t]) => <li key={t}><i className={c} aria-hidden="true">{s}</i>{t}</li>)}</ul>}</div>;
 }
 /** Which map, what is on it, and where it comes from. */
 export function MapMenu() {

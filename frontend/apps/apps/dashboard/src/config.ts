@@ -8,6 +8,9 @@ export const api = new HttpApi(server);
 let kept: Promise<Geo> | null = null;
 /** The Gurugram roads, asked for once. */
 export const roads = () => (kept ??= server.roads().catch(e => { kept = null; throw e; }));
+let named: Promise<Geo> | null = null;
+/** Names of places on our own map. Without them the map is still whole. */
+export const places = () => (named ??= server.places().catch(e => { named = null; throw e; }));
 let maps: Promise<MapConfig> | null = null;
 /** Keys made for browsers. The server gives them only to people who are signed in, and only for a service that the owner approved. None is built into the page. */
 export const mapConfig = () => (maps ??= server.mapConfig().catch(e => { maps = null; throw e; }));

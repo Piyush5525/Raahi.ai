@@ -1,7 +1,7 @@
 import { ApiError, ConflictError, type RaahiApi, type TripStream } from './api';
 import { Backend, toLine, type LatLon, type RoadDecision, type RoadIncident, type Role, type TripAlert, type TripView } from './backend';
 import { lineLength } from './geo';
-import type { GpsFix, Incident, IncidentCategory, LngLat, Maneuver, Place, Report, ReportReceipt, RoadStatus, Route, Session, Signal, StatusDecision, Trip } from './types';
+import type { ReportStage, GpsFix, Incident, IncidentCategory, LngLat, Maneuver, Place, Report, ReportReceipt, RoadStatus, Route, Session, Signal, StatusDecision, Trip } from './types';
 
 /**
  * RaahiApi on the real server. The words and shapes of the two sides differ, and they are translated here, in one place.
@@ -22,12 +22,23 @@ export function joined(pieces: LatLon[][]): LngLat[] {
   for (const p of pieces) { const last = out.at(-1); if (!last) out.push(...p); else if (last[0] === p[0]?.[0] && last[1] === p[0]?.[1]) out.push(...p.slice(1)); }
   return toLine(out);
 }
+/** The stage of a report, from its status, the decision and the state of the road. */
+export function reportStage(r: { status: string; road_state: string; decided: boolean; conflict?: boolean }): ReportStage {
+  if (r.road_state === 'closed') return 'closed';
+  if (r.status === 'reopened') return 'reopened';
+  if (r.status === 'expired' || r.status === 'withdrawn') return 'over';
+  if (r.road_state === 'partial') return 'partial';
+  if (r.status === 'needs_review' || r.conflict) return 'disagree';
+  return !r.decided ? 'unverified' : r.road_state === 'clear' ? 'open' : 'uncertain';
+}
 export function toIncident(i: RoadIncident): Incident {
+  // what a report says is not what the road is: until somebody decides, it is uncertain, also when the report says that traffic moves
+  const stage = reportStage({ ...i, decided: i.decision !== null });
   const here: LngLat = [i.lon, i.lat], line = joined((i.segments ?? []).map(s => s.coords)), path = line.length > 1 ? line : [here, here];
   const s = i.section, road = i.chosen?.road ?? (i.road.split(', ').filter(n => n !== 'unnamed road').join(', ') || 'Unnamed road'), junction = s?.from && s.to ? `${s.from} to ${s.to}` : s?.from ?? s?.to ?? road;
   return {
     id: i.id, category: CATEGORY[i.type] ?? 'other', edgeId: i.id, road, junction, direction: COMPASS[i.chosen?.direction ?? i.direction] ?? i.direction, towards: s?.to ?? '', from: path[0], to: path[path.length - 1], path,
-    status: STATUS[i.road_state], needsReview: i.conflict || (i.decision === null && !['expired', 'withdrawn', 'reopened'].includes(i.status)), delayMinutes: 0, blockedLanes: [], vehicleClass: 'all', version: i.version, cctv: 'none', conflict: i.conflict, chosen: i.chosen && { road: i.chosen.road, way: i.chosen.direction },
+    stage, status: ['unverified', 'disagree'].includes(stage) ? 'uncertain' : STATUS[i.road_state], needsReview: i.conflict || (i.decision === null && !['expired', 'withdrawn', 'reopened'].includes(i.status)), delayMinutes: 0, blockedLanes: [], vehicleClass: 'all', version: i.version, cctv: 'none', conflict: i.conflict, chosen: i.chosen && { road: i.chosen.road, way: i.chosen.direction },
     evidence: (i.reports ?? []).map(r => ({ at: r.observed_at, source: SOURCE[r.source_type] ?? capital(r.source_type), text: `${{ closed: 'Nothing getting past', partial: 'Some lanes blocked', open: 'Traffic is moving', unsure: 'Not sure if vehicles pass' }[r.passability] ?? r.passability}${r.note ? `. ${r.note}` : ''}` })),
     decisions: (i.audit ?? []).map(a => ({ at: a.at, reviewer: a.actor, text: `${DECIDED[a.action] ?? capital(a.action)}: ${a.reason}` })).reverse(),
     choices: (i.choices ?? []).map(c => ({ road: c.road, ways: c.directions.map(w => ({ key: w.key, label: `${COMPASS[w.key] ?? w.key}${w.towards ? `, towards ${w.towards}` : ''}`, path: joined(w.segments.map(x => x.coords)) })) })),

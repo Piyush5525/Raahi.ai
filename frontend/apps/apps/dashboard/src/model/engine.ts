@@ -8,7 +8,7 @@ export interface CityEngine { setTrips?(trips: CityTrip[], onPick: (id: string) 
 export type Tone = 'main' | 'other' | 'closed' | 'slow' | 'mark' | 'seg';
 export interface Spot { id: string; name: string; at: LngLat; tone: 'plain' | 'on' | 'from' | 'to' }
 /** `seg`: a stretch of the chosen way in the colour of its traffic (`color`), drawn on top of it. */
-export interface Line { id: string; line: LngLat[]; tone: Tone; color?: string }
+export interface Line { id: string; line: LngLat[]; tone: Tone; color?: string; /** Dashed: a way that is blocked or uncertain. */ dash?: boolean }
 /** What a map needs to know of a road report. */
 export type Mark = Pick<Incident, 'id' | 'path' | 'status' | 'road' | 'needsReview'>;
 export interface TrafficState { state: 'loading' | 'shown' | 'nothing' | 'failed'; at: number }
@@ -28,10 +28,10 @@ export function shown(s: Scene, l: Layers): Scene {
 /** How many pixels of the map are covered at each side, measured on the screen, with room for the name of a hospital at the edge. */
 export function covered(): { left: number; right: number; top: number; bottom: number } {
   const box = (q: string) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? r : null; }, m = box('.stagebox') ?? { left: 0, right: innerWidth, top: 0, bottom: innerHeight, width: innerWidth, height: innerHeight };
-  const out = { left: 40, right: 40, top: Math.max(box('.head')?.bottom ?? 0, 0) + 34, bottom: 56 }, zoom = box('.zoom'), dock = box('.dock');
+  const out = { left: 40, right: 40, top: Math.max(box('.head')?.bottom ?? 0, 0) + 34, bottom: 56 }, zoom = box('.zoom'), dock = box('.dock'), key = box('.mapkey');
   if (innerWidth >= 900) {
     const l = box('.col.left > .card'), r = box('.col.right > .card'), note = box('.access'); if (l) out.left = l.right + 60; if (r) out.right = innerWidth - r.left + 60;
-    if (zoom) out.right = Math.max(out.right, innerWidth - zoom.left + 48); if (note) out.top = note.bottom + 40; if (dock) out.bottom = innerHeight - dock.top + 50;
+    if (zoom) out.right = Math.max(out.right, innerWidth - zoom.left + 48); if (note) out.top = note.bottom + 40; if (dock) out.bottom = innerHeight - dock.top + 50; if (key) out.bottom = Math.max(out.bottom, innerHeight - key.top + 34);
   } else { const s = box('.cols') ?? dock; if (s && s.left < m.right - 4 && s.right > m.left + 4) out.bottom = Math.max(0, m.bottom - s.top) + 48; if (zoom) out.right = Math.max(40, m.right - zoom.left + 22); }
   // a sheet that is pulled up leaves almost nothing: the map keeps at least a third for its subject
   if (out.top + out.bottom > m.height * 0.72) { out.top = Math.min(out.top, m.height * 0.36); out.bottom = Math.max(30, m.height * 0.72 - out.top); } if (out.left + out.right > m.width * 0.8) { out.left = 24; out.right = Math.min(out.right, 64); }
@@ -56,8 +56,8 @@ export interface MapEngine {
 /** Kilometres of main road in view, and how many of them have a colour. It says nothing about whether the colours are right. */
 export interface Coverage { km: number; knownKm: number }
 
-export const STATUS_COLOR: Record<RoadStatus, string> = { open: '#1c9a69', partial: '#ee9b1d', closed: '#d93636', uncertain: '#3d7cc4' };
-export const LINE_COLOR: Record<Tone, string> = { main: '#4f55e0', other: '#8e95bd', closed: '#a01c2c', slow: '#ef7d1a', mark: '#3d7cc4', seg: '#4f55e0' };
+export const STATUS_COLOR: Record<RoadStatus, string> = { open: '#1c9a69', partial: '#ee9b1d', closed: '#d93636', uncertain: '#2f6bb0' };
+export const LINE_COLOR: Record<Tone, string> = { main: '#4f55e0', other: '#8e95bd', closed: '#a01c2c', slow: '#ef7d1a', mark: '#2f6bb0', seg: '#4f55e0' };
 export const TRAFFIC_COLOR: Record<TrafficLevel, string> = { low: '#22a45d', moderate: '#f2c31b', heavy: '#f07f1c', severe: '#d62828', closed: '#1d2147', none: '#9aa0c4' };
 export const HOME: { center: LngLat; zoom: number } = { center: [77.0635, 28.4465], zoom: 12.4 };
 /** Where the chosen trip ends, unless a hospital mark already stands there. */

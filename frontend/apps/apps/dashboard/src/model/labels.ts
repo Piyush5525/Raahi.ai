@@ -3,7 +3,7 @@ import type { Spot } from './engine';
 type Rect = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
 const over = (a: Rect, b: Rect) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 /** Everything that lies over the map now, as it is on the screen: head, cards, buttons, warning, bar at the bottom. */
-export const obstacles = (): DOMRect[] => [...document.querySelectorAll('.head > *, .zoom, .dock, .edge, .access, .banner, .sheet > .col > .card, .grab')].map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
+export const obstacles = (): DOMRect[] => [...document.querySelectorAll('.head > *, .zoom, .dock, .edge, .access, .mapkey, .banner, .sheet > .col > .card, .grab')].map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
 /** The mark of a hospital with its whole name. The name is moved round the mark by `untangle`. */
 export const spotHtml = (h: Spot): string => { const name = document.createElement('span'); name.textContent = h.name; return `<i class="dot"><b>${h.tone === 'from' ? 'A' : h.tone === 'to' ? 'B' : 'H'}</b>${name.outerHTML}</i>`; };
 /**

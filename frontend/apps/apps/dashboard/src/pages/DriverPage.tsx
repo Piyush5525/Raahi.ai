@@ -16,7 +16,7 @@ export function DriverPage() {
 }
 function Waiting({ known, at }: { known: boolean; at: LngLat | null }) {
   useScene(useMemo(() => ({ car: at && { at, lost: false } }), [at?.[0], at?.[1]]));
-  return <Cols title={known ? 'No job right now' : 'My job'}><Column side="right"><Card name="My job" sub={known ? 'Nothing right now' : 'Loading'} icon="ambulance" fixed>{known && <p>You have no job. A new one appears here by itself.</p>}</Card><ShareCard /></Column><Zoom /></Cols>;
+  return <Cols title={known ? 'No job right now' : 'My job'}><Column side="right"><Card name="My job" sub={known ? 'None right now' : 'Loading'} icon="ambulance" fixed>{known && <p>New assignments appear here automatically.</p>}</Card><ShareCard /></Column><Zoom /></Cols>;
 }
 const SAY: Record<ShareState, [string, string]> = {
   off: ['Off', 'The ambulance service cannot see where you are.'], asking: ['Asking', 'Waiting for this device to give its place. Allow it if the browser asks.'], on: ['On', 'The ambulance service, and the hospitals of your job, see where you are.'],

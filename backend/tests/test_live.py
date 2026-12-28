@@ -88,6 +88,8 @@ def test_a_new_database_has_hospitals_and_nothing_else(live):
     assert live("sender", "GET", "/api/cases", 200)["cases"] == []
     assert figure(live, "operator", "hospitals")["value"] == 5
     assert [figure(live, "operator", k)["value"] for k in ("active", "completed", "ambulances", "connected", "incidents")] == [0] * 5
+    assert [figure(live, "sender", k)["value"] for k in ("answers", "no_ambulance", "on_road", "tracked", "closures")] == [0] * 5
+    assert figure(live, "driver", "answers")["value"] == 0 and figure(live, "driver", "closures") is None  # a driver has the own transfers only
     average = figure(live, "operator", "average")
     assert average["value"] is None and "needs at least 5" in average["why"]
     options = live("sender", "GET", "/api/options", 200)

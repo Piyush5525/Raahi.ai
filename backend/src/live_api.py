@@ -22,9 +22,9 @@ ENOUGH = 5  # finished transfers before an average means anything
 AVERAGE_OF = 50  # ... and of how many of the newest
 SEEN_S = 3600  # what a provider said longer ago than this says nothing about now
 TO_CHECK = ("unverified", "needs_review")  # nobody has decided, or newer reports disagree with the decision
-GROUP = {"ambulances": "fleet", "available": "fleet", "assigned": "fleet", "pending": "transfers", "active": "transfers", "completed": "transfers", "average": "transfers",
+GROUP = {"ambulances": "fleet", "available": "fleet", "assigned": "fleet", "pending": "transfers", "active": "transfers", "completed": "transfers", "average": "transfers", "answers": "transfers", "no_ambulance": "transfers", "on_road": "transfers",
          "hospitals": "hospitals", "capacity_told": "hospitals", "access_verified": "hospitals", "to_check": "incidents", "incidents": "incidents", "closures": "incidents",
-         "connected": "gps", "sharing": "gps", "stale": "gps", "asked": "traffic"}
+         "connected": "gps", "sharing": "gps", "stale": "gps", "tracked": "gps", "asked": "traffic"}
 ONLY_LIVE = {"simulation": ("/v1/simulation/", "/api/demo/"), "trips": ("/trips",)}
 
 
@@ -182,13 +182,19 @@ class Live:
             add("pending", "Awaiting acceptance or ambulance", sum(c["answer"]["state"] != "accepted" and c["answer"]["state"] != "accepted_with_limits" or not c["ambulance"] for c in running),
                 "live", f"transfer records, {whose}")
             add("active", "Transfers in progress", len(running), "live", f"transfer records, {whose}")
+            add("answers", "Requests waiting for a hospital's answer", sum(c["answer"]["state"] == "waiting" for c in running), "live", f"transfer records, {whose}")
+            add("no_ambulance", "Accepted, waiting for an ambulance", sum(c["answer"]["state"] in ("accepted", "accepted_with_limits") and not c["ambulance"] for c in running),
+                "live", f"transfer records, {whose}")
+            fleet = flow.fleet()
+            live_now = {a["id"] for a in fleet if a.get("tracking", {}).get("state") == "live"}
+            add("on_road", "Transfers with an ambulance", sum(bool(c["ambulance"]) for c in running), "live", f"transfer records, {whose}")
+            add("tracked", "Transfers whose ambulance shares its position now", sum(bool(c["ambulance"]) and c["ambulance"]["id"] in live_now for c in running), "live", "GPS of the drivers' devices")
             add("completed", "Completed transfers", len(done), "historical", f"transfer records, {whose}")
             minutes = [m["total"] for c in done[:AVERAGE_OF] if "total" in (m := flow._minutes(c, self.store.steps(c["id"])))]
             enough = len(minutes) >= ENOUGH
             add("average", "Average completed transfer (min)", round(sum(minutes) / len(minutes), 1) if enough else None, "historical", "step times of completed transfers",
                 None if enough else f"needs at least {ENOUGH} completed transfers; there are {len(minutes)}")
             if everyone:
-                fleet = flow.fleet()
                 add("ambulances", "Registered ambulances", len(fleet), "live", "ambulance records")
                 add("available", "Unassigned ambulances", sum(a["free"] for a in fleet), "live", "ambulance and transfer records")
                 add("assigned", "Assigned ambulances", sum(not a["free"] for a in fleet), "live", "ambulance and transfer records")
@@ -196,11 +202,12 @@ class Live:
                 add("connected", "Drivers connected", sum(d["tracking"]["connected"] for d in people), "live", "open connections of the driver screen")
                 add("sharing", "Active GPS tracking", sum(d["tracking"]["state"] == "live" for d in people), "live", "GPS of the drivers' devices")
                 add("stale", "GPS signal lost", sum(d["tracking"]["state"] == "stale" for d in people), "live", "drivers who share, without a new position")
+        if role != "driver":  # the road status itself is open to all of them
+            add("closures", "Verified road closures", sum(i["road_state"] == "closed" for i in self.service.list_incidents()), "live", "decisions of operators and the authority")
         if role in ("operator", "authority"):
             found = [i for i in self.service.list_incidents() if i["status"] in ("unverified", "verified", "needs_review", "closed")]
             add("to_check", "Reports awaiting verification", sum(i["status"] in TO_CHECK for i in found), "live", "reports made in RAAHI")
             add("incidents", "Active road reports", sum(i["status"] in TO_CHECK or i["road_state"] != "clear" for i in found), "live", "reports made in RAAHI")
-            add("closures", "Verified road closures", sum(i["road_state"] == "closed" for i in found), "live", "operator decisions")
         told = [self.capacity_state(h)[1] for h in self.store.hospitals()]
         add("capacity_told", "Hospitals with current capacity", told.count("current"), "live", "what each hospital told")
         ready = self.verified_access()
