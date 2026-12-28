@@ -8,7 +8,7 @@ import { Login } from './components/Login';
 import { ShellContext, type Action, type ShellState } from './components/shell';
 import { TabBar } from './components/TabBar';
 import { TopBar } from './components/TopBar';
-import { ripple, SignOutContext, ToastContext } from './components/ui';
+import { SignOutContext, ToastContext } from './components/ui';
 import { TransfersPage } from './hospital/live/TransfersPage';
 import { TransferList } from './hospital/TransferList';
 import { SendPatient } from './hospital/SendPatient';
@@ -106,7 +106,7 @@ function Signed({ session, onSignOut }: { session: Session; onSignOut(): void })
   const [config, asked] = useMapConfig(), role = session.account!, pages = SIMULATOR ? [PAGE.sim] : PAGES[role], [at, setAt] = useState(place), page = SIMULATOR ? PAGE.sim : at === PAGE.sim.id && config?.mode === 'demo' ? PAGE.sim : pages.find(p => p.id === at) ?? (at === PAGE.sources.id ? PAGE.sources : at === PAGE.journeys.id && ['driver', 'operator', 'ambulance_service'].includes(role) ? PAGE.journeys : pages[0]);
   const [views, setViews] = useState<{ osm: '3d' | 'top'; rest: '3d' | 'top' }>({ osm: SIMULATOR ? '3d' : 'top', rest: '3d' }), [scene, setScene] = useState<Partial<Scene>>(EMPTY), [toast, setToast] = useState(''), [, tick] = useState(0);
   const [night, setNight] = useState(() => { try { const s = localStorage.getItem('raahi.night'); if (s) return s === '1'; } catch { /* ignore */ } return matchMedia('(prefers-color-scheme: dark)').matches; });
-  const [online, setOnline] = useState(navigator.onLine), handle = useRef<MapHandle>(null), root = useRef<HTMLDivElement>(null);
+  const [online, setOnline] = useState(navigator.onLine), handle = useRef<MapHandle>(null);
   useEffect(() => { const f = () => setAt(place()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   useEffect(() => { document.title = `${page.name} · RAAHI`; }, [page]);
   useEffect(() => { document.documentElement.style.colorScheme = night ? 'dark' : 'light'; try { localStorage.setItem('raahi.night', night ? '1' : '0'); } catch { /* ignore */ } }, [night]);
@@ -132,7 +132,7 @@ function Signed({ session, onSignOut }: { session: Session; onSignOut(): void })
 
   return (
     <SignOutContext.Provider value={onSignOut}><MapContext.Provider value={map}><ShellContext.Provider value={shell}><ToastContext.Provider value={setToast}>
-      <div className={`app hosp ui${focused ? ' focused' : ''}`} data-page={page.id} data-sheet={sheet || undefined} ref={root} onPointerDown={e => ripple(root.current)(e)}>
+      <div className={`app hosp ui${focused ? ' focused' : ''}`} data-page={page.id} data-sheet={sheet || undefined}>
         <div className="stagebox" inert={sheet}>{!waiting && <CityMap ref={handle} kind={kind} scene={scene} layers={layers} view={view} night={night} config={config} onFail={onFail} onTraffic={setTraffic} />}</div>
         {sheet && <div className="tabback" aria-hidden="true" />}
         {kind === 'city' && !sheet && <p className="mapcredit">© OpenStreetMap contributors. Buildings and trees are decoration.</p>}

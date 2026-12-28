@@ -28,8 +28,6 @@
 @media(max-width:899px) and (max-height:480px) and (orientation:landscape){.turnbar,.app:has(.simonly) .turnbar{top:62px;left:calc(min(50%,380px) + 10px);right:76px}.turnbar small{display:none}}
 
 /* sharp letters: nothing with text on it is turned, scaled or moved by half a pixel */
-.ui .col{perspective:none}
-.ui .card{transform:none;transition:none}
 .ui{--g1:light-dark(#fffffff2,#262b5cf2);--g2:light-dark(#fbfbffeb,#1f2350f0);--g3:light-dark(#f4f5ffeb,#23285cee)}
 .ui{text-rendering:geometricPrecision;-webkit-font-smoothing:antialiased}
 .ui small,.ui .times,.mapchip span,.mapname.plain,.mapsquare,.mark2,.arrive b,.mapkey{font-size:14px}

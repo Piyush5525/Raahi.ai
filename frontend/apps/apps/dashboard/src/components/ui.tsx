@@ -9,11 +9,6 @@ export const ToastContext = createContext<(message: string) => void>(() => {});
 export const SignOutContext = createContext<() => void>(() => {});
 export const useToast = () => useContext(ToastContext);
 
-/** Click effect: two rings spread from the pointer. */
-export const ripple = (root: HTMLElement | null) => (e: PointerEvent) => {
-  if (calm || !(e.target as Element).closest('button') || !root) return;
-  for (let n = 0; n < 2; n++) { const s = document.createElement('span'); s.className = 'fx'; s.style.left = `${e.clientX}px`; s.style.top = `${e.clientY}px`; root.append(s); setTimeout(() => s.remove(), 750); }
-};
 /** The cards at one side of the map. */
 export function Column({ side, children }: { side: 'left' | 'right'; children: ReactNode }) {
   const [open, setOpen] = useState(true), left = side === 'left', { map } = useMap();
@@ -24,9 +19,9 @@ type Sheet = 'low' | 'mid' | 'high';
 const NEXT: Record<Sheet, Sheet> = { low: 'mid', mid: 'high', high: 'low' };
 /**
  * The cards beside the map. On a phone they are a sheet at the bottom with three heights: drag or tap its handle.
- * `title` is what the handle says there. `first`: the side that comes first on a phone.
+ * `title` is what the handle says there.
  */
-export function Cols({ children, title, first = 'left', lead, ...rest }: { children: ReactNode; title: string; first?: 'left' | 'right'; /** Always in sight: under the handle on a phone, at the top of the map elsewhere. */ lead?: ReactNode } & Record<`data-${string}`, string | undefined>) {
+export function Cols({ children, title, first = 'left', lead, ...rest }: { children: ReactNode; title: string; /** The side that comes first on a phone. */ first?: 'left' | 'right'; /** Always in sight: under the handle on a phone, at the top of the map elsewhere. */ lead?: ReactNode } & Record<`data-${string}`, string | undefined>) {
   const [at, setAt] = useState<Sheet>('mid'), [pull, setPull] = useState<number | null>(null), box = useRef<HTMLDivElement>(null), start = useRef<{ y: number; h: number; moved: boolean } | null>(null), { map } = useMap();
   const down = (e: PointerEvent) => { start.current = { y: e.clientY, h: box.current?.offsetHeight ?? 0, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); };
   const move = (e: PointerEvent) => { const s = start.current; if (!s) return; if (Math.abs(e.clientY - s.y) > 6) s.moved = true; if (s.moved) setPull(Math.min(innerHeight - 70, Math.max(56, s.h + s.y - e.clientY))); };
