@@ -121,6 +121,12 @@ def create_app(service, extra=None):
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; "
             "connect-src 'self' ws://127.0.0.1:* ws://localhost:*")
+        if request.url.path in ("/", "/index.html") and getattr(app.state, "mapbox_page", False):  # the main screens: Mapbox's map, tiles and workers
+            response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"  # Mapbox checks a key that is limited to addresses by it
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; child-src blob:; "
+                "img-src 'self' data: blob: https://*.mapbox.com; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; "
+                "connect-src 'self' ws://127.0.0.1:* ws://localhost:* https://api.mapbox.com https://events.mapbox.com https://*.tiles.mapbox.com")
         if request.url.path.startswith(("/gurugram/", "/cesium/")):  # the 3D map: its own workers, and terrain and buildings from Cesium ion
             response.headers["Content-Security-Policy"] = (
                 "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; "
@@ -236,8 +242,8 @@ def create_app(service, extra=None):
         return service.read_report(*who, body.text, body.lat, body.lon)
 
     @app.get("/incidents")
-    def incidents(who=Depends(decider)):
-        return {"incidents": service.list_incidents()}
+    def incidents(who=Depends(decider), full: bool = False):
+        return {"incidents": service.list_incidents(full)}
 
     @app.get("/incidents/{incident_id}")
     def incident(incident_id: str, who=Depends(decider)):

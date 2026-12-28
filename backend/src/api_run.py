@@ -1,10 +1,11 @@
-"""The backend on the real pilot map, on 127.0.0.1 only.
+"""The backend on the real road map of one city, on 127.0.0.1 only.
 
-    python backend/src/api_run.py                # http://127.0.0.1:8000
+    python backend/src/api_run.py                # Gurugram, http://127.0.0.1:8000
+    python backend/src/api_run.py --city delhi   # the first pilot, 5 km around AIIMS, with its own database
     python backend/src/api_run.py --same-wifi    # also for phones in the same Wi-Fi (same_wifi.py); off unless asked for
 
 Demo accounts (see ACCOUNTS) get random passwords, written once to backend/.env and never
-printed. Needs the map (roads.py, route_map.py fetch) and System 4 results (system4.py update).
+printed. Gurugram needs its road map (v1/roads.py); Delhi needs roads.py, route_map.py fetch and system4.py update.
 """
 import argparse
 import os
@@ -17,11 +18,13 @@ from pathlib import Path
 import pandas as pd
 import yaml
 from fastapi import Depends
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 import bus_recorder
 import live_bus
 import same_wifi
+import ways_api
 import workflow_api
 from shapely.geometry import LineString, MultiLineString, mapping
 from shapely.ops import linemerge
@@ -41,7 +44,9 @@ from workflow_store import WorkflowStore
 
 ENV = ROOT / ".env"
 DB = ROOT / "data" / "app" / "raahi.db"
-WEB = Path(os.environ.get("RAAHI_WEB_DIST") or ROOT.parent / "frontend" / "web" / "dist")  # the tests build into their own folder
+FRONT = ROOT.parent / "frontend"
+WEB = Path(os.environ.get("RAAHI_WEB_DIST") or FRONT / "web" / "dist")  # the tests build into their own folder
+NEW_WEB = None if os.environ.get("RAAHI_WEB_DIST") else FRONT / "apps" / "apps" / "dashboard" / "dist"  # the main screens; the older ones stay beside them
 ACCOUNTS = {"driver": "driver", "operator": "operator", "operator2": "operator", "authority": "authority",
             # the patient transfer workflow; which hospital or ambulance each has is in backend/config/demo_transfer.yaml
             "sender": "sending_hospital", "sender2": "sending_hospital", "dispatcher": "ambulance_service",
@@ -49,14 +54,16 @@ ACCOUNTS = {"driver": "driver", "operator": "operator", "operator2": "operator",
             "receiver4": "receiving_hospital", "driver2": "driver", "driver3": "driver", "driver4": "driver"}
 SPEED_REFRESH_S = 300
 BUS_REFRESH_S = 60
+CITIES = {"gurugram": {"db": ROOT / "data" / "app" / "gurugram.db", "demo": "gurugram_transfer.yaml", "accounts": {"receiver5": "receiving_hospital"}},
+          "delhi": {"db": DB, "demo": "demo_transfer.yaml", "accounts": {}}}
 ATTRIBUTION = "Road map (c) OpenStreetMap contributors, ODbL. Bus speeds: Delhi Transport Stack (Delhi Buses GTFS-RT)."
 
 
-def demo_passwords(path=ENV):
+def demo_passwords(path=ENV, accounts=None):
     """{username: password}. Missing ones are made and appended to .env; other lines are not read or changed."""
     text = path.read_text(encoding="utf-8-sig") if path.exists() else ""
     out, new = {}, []
-    for name in ACCOUNTS:
+    for name in accounts or ACCOUNTS:
         key = f"RAAHI_DEMO_PASSWORD_{name.upper()}"
         found = re.search(rf"^{key}=(.+)$", text, re.MULTILINE)
         out[name] = found.group(1).strip() if found else secrets.token_urlsafe(12)
@@ -92,6 +99,10 @@ class PilotEnvironment(Environment):
         self.live_buses = {}  # edge -> (Speed, newest bus), kept up to date by watch_buses
         self.speeds_at = now
         self._hospitals = curate(self.pilot.hospitals(self.engine))
+        self.info = {"centre": PILOT["centre"], "radius_m": PILOT["radius_m"], "attribution": ATTRIBUTION,
+                     "starts": yaml.safe_load((ROOT / "config" / "demo.yaml").read_text(encoding="utf-8"))["starts"],
+                     "bus_data_until": (f"{self.pilot.latest_time() + IST:%d %b %Y %H:%M} IST" if self.pilot.has_bus_data()
+                                        else "none, all speeds are assumptions")}
 
     def xy(self, lat, lon):
         return self.pilot.xy(lat, lon)
@@ -150,10 +161,24 @@ class PilotEnvironment(Environment):
         return {"type": "FeatureCollection", "features": features}
 
 
+class Screens(StaticFiles):
+    """Built screens from several folders: a file is taken from the first folder that has it."""
+
+    def __init__(self, folders):
+        super().__init__(directory=folders[0], html=True)
+        self.all_directories = list(folders)
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        name = path.replace("\\", "/")
+        if response.status_code in (200, 304):  # hashed names never change; a page must be asked for again, or an old one stays after an update
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if name.startswith("assets/") else "no-cache"
+        return response
+
+
 def web_app(service, env, roads=None, workflow=None, origins=(), v1=None):
     """The API plus the map data and the built screens. workflow: the patient transfers, if they are served too. v1: the Gurugram part."""
     roads = roads or env.roads()
-    latest = env.pilot.latest_time()
 
     def extra(app, user):
         from fastapi.middleware.gzip import GZipMiddleware
@@ -168,6 +193,8 @@ def web_app(service, env, roads=None, workflow=None, origins=(), v1=None):
             workflow_api.add(app, workflow, user)
         if v1:
             v1_api.add(app, user, v1)
+        if workflow:
+            ways_api.add(app, user, workflow)
 
         @app.get("/map/roads")
         def map_roads(who=Depends(user)):
@@ -175,13 +202,16 @@ def web_app(service, env, roads=None, workflow=None, origins=(), v1=None):
 
         @app.get("/map/info")
         def map_info(who=Depends(user)):
-            return {"centre": PILOT["centre"], "radius_m": PILOT["radius_m"], "attribution": ATTRIBUTION,
-                    "starts": yaml.safe_load((ROOT / "config" / "demo.yaml").read_text(encoding="utf-8"))["starts"],
-                    "bus_data_until": (f"{latest + IST:%d %b %Y %H:%M} IST" if env.pilot.has_bus_data()
-                                       else "none, all speeds are assumptions")}
+            return env.info
 
-        if WEB.exists():
-            app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
+        folders = [folder for folder in (NEW_WEB, WEB) if folder and (folder / "index.html").exists()]
+        app.state.mapbox_page = bool(folders) and folders[0] == NEW_WEB
+        if app.state.mapbox_page and len(folders) > 1:
+            @app.get("/classic/", include_in_schema=False)
+            def classic():  # the older transfer screens
+                return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
+        if folders:
+            app.mount("/", Screens(folders), name="web")
 
     return create_app(service, extra)
 
@@ -193,19 +223,30 @@ def frontend_origins():
     return found
 
 
-def build(db=DB, rules=None):
-    """rules: replaces some of backend/config/workflow.yaml, for backend/scripts/run_workflow.py."""
+def environment(city):
+    if city == "gurugram":
+        from city_map import GurugramEnvironment
+
+        return GurugramEnvironment()
+    return PilotEnvironment(datetime.now(timezone.utc))
+
+
+def build(db=None, rules=None, city="delhi"):
+    """rules: replaces some of backend/config/workflow.yaml, for backend/scripts/run_workflow.py, which plays its cases in Delhi."""
+    place = CITIES[city]
+    db = db or place["db"]
     rules = {**read_yaml("workflow.yaml"), **(rules or {})}
-    env = PilotEnvironment(datetime.now(timezone.utc))
+    env = environment(city)
     db.parent.mkdir(parents=True, exist_ok=True)
     ai = rules["ai"]  # one model for everything, loaded the first time it is needed
     reader = Off() if setting("RAAHI_AI") == "off" else LocalModel(
         min_gpu_gb=ai["min_free_gpu_gb"], min_ram_gb=ai["min_free_ram_gb"], retry_s=ai["retry_s"])
     service = Service(env, Store(db), reader=reader)
     threading.Thread(target=env.watch_buses, daemon=True).start()
-    for name, password in demo_passwords().items():
-        service.create_user(name, password, ACCOUNTS[name])
-    flow = Workflow(service, WorkflowStore(db), rules, read_yaml("demo_transfer.yaml"))
+    accounts = {**ACCOUNTS, **place["accounts"]}
+    for name, password in (demo_passwords(accounts=accounts) if place["accounts"] else demo_passwords()).items():
+        service.create_user(name, password, accounts[name])
+    flow = Workflow(service, WorkflowStore(db), rules, read_yaml(place["demo"]))
     flow.notes = NoteReader(reader, ai, service.clock)
     first, *_, last = [(h["lat"], h["lon"]) for h in flow.store.hospitals().values()]
     flow.arrivals.between(first, last)  # the first route after a start is ten times slower; no user should wait for it
@@ -221,24 +262,30 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", type=int, default=8000)
-    parser.add_argument("--db", default=str(DB))
+    parser.add_argument("--city", choices=list(CITIES), default=None, help="default: RAAHI_CITY in .env, else gurugram")
+    parser.add_argument("--db", default=None, help="default: the database of that city in backend/data/app")
     parser.add_argument("--same-wifi", action="store_true", help="also answer phones in the same Wi-Fi. Only in a network you trust")
     parser.add_argument("--wifi-address", help="this computer's address in the Wi-Fi, if the wrong one is found")
     args = parser.parse_args()
     hosts = ["127.0.0.1"] + ([same_wifi.address(args.wifi_address)] if args.same_wifi else [])
     sockets = same_wifi.listen(hosts, args.port)
 
-    app, _ = build(Path(args.db))
+    city = args.city or setting("RAAHI_CITY", "gurugram").lower() or "gurugram"
+    if city not in CITIES:
+        raise SystemExit(f"RAAHI_CITY must be one of: {', '.join(CITIES)}")
+    app, _ = build(args.db and Path(args.db), city=city)
     base = f"http://127.0.0.1:{args.port}"
-    print(f"Transfer API:       {base}/api/   (see frontend/handoff/API.md)\n"
-          f"  users: sender, dispatcher, driver, receiver, receiver2, authority (all in backend/config/demo_transfer.yaml)\n"
+    print(f"Raahi.ai ({city}):{' ' * (8 - len(city))} {base}/          one sign-in for every role\n"
+          f"  users: sender, dispatcher, driver, receiver, operator, authority (all in backend/config/{CITIES[city]['demo']})\n"
+          f"Transfer API:       {base}/api/      (see frontend/handoff/API.md)\n"
           f"  screens allowed from: {', '.join(frontend_origins()) or 'this address only (RAAHI_FRONTEND_ORIGINS)'}\n"
-          f"Driver app:         {base}/drive/   (user: driver)\n"
+          f"Older screens:      {base}/classic/ and {base}/drive/ (user: driver)\n"
           f"Operator dashboard: {base}/ops/     (users: operator, operator2, authority)\n"
           f"Gurugram V1:        {base}/gurugram/ (any user; operator checks hospital access. Needs backend/scripts/dev.ps1 services)\n"
           f"Passwords are in backend\\.env (RAAHI_DEMO_PASSWORD_...). Stop with Ctrl+C.", flush=True)
-    recorder = bus_recorder.status().splitlines()
-    print("Bus recorder: " + " ".join(line for line in recorder[:2] if not line.startswith("last good")), flush=True)
+    if city == "delhi":
+        recorder = bus_recorder.status().splitlines()
+        print("Bus recorder: " + " ".join(line for line in recorder[:2] if not line.startswith("last good")), flush=True)
     if args.same_wifi:
         allowed = frontend_origins()
         app = same_wifi.OnlyOrigins(app, [*allowed, *(f"http://{h}:{args.port}" for h in (*hosts, "localhost"))])

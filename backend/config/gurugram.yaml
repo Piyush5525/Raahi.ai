@@ -5,6 +5,19 @@ bbox: {south: 28.31, west: 76.86, north: 28.545, east: 77.135}
 boundary_relation: 3577685     # Gurugram district, for deciding which hospitals are in Gurugram
 # road kinds a vehicle may use; footways, cycleways and steps are left out
 highways: [motorway, trunk, primary, secondary, tertiary, unclassified, residential, living_street, service, road]
+# the part our own route engine drives on: inside the city boundary, and at most this far from the centre
+engine:
+  radius_m: 11000
+  boundary_relation: 10398244  # the city (Gurugram tehsil); a road that leaves it is not in the engine
+  landmark: {name: "IFFCO Chowk", lat: 28.4722, lon: 77.0720}  # to say which way a road goes
+city:
+  name: {en: "Gurugram", hi: "गुरुग्राम"}
+  utc_offset_minutes: 330
+  max_position_km: 30          # an ambulance position further than this from the centre is refused as a mistake
+simulation:                    # ASSUMPTIONS, for the SIMULATION mode only
+  heavy_share: 0.2             # heavy traffic drives at this share of the assumed speed
+  works_share: 0.5             # road works
+  accident_delay_s: 120        # a small accident with the road open
 routing:
   snap_warn_m: 60          # ASSUMPTION: a campus point further than this from a road is worth checking
   max_snap_m: 300          # ASSUMPTION: further than this is no road of that hospital

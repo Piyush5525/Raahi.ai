@@ -11,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 WEB, BACKEND = ROOT / "frontend" / "web", ROOT / "backend" / "src"
+APPS = ROOT / "frontend" / "apps"  # the main screens; the ones in WEB are kept beside them
 
 
 def stale():
@@ -22,13 +23,20 @@ def stale():
     return not built.exists() or max(p.stat().st_mtime for p in sources) > built.stat().st_mtime
 
 
-def run_apart(command):
+def stale_apps():
+    built = APPS / "apps" / "dashboard" / "dist" / "index.html"
+    folders = (APPS / "apps" / "dashboard" / "src", APPS / "packages" / "shared" / "src")
+    sources = [p for folder in folders for p in folder.rglob("*") if p.is_file()] + [p for p in (APPS / ".env", APPS / "package-lock.json") if p.exists()]
+    return not built.exists() or max(p.stat().st_mtime for p in sources) > built.stat().st_mtime
+
+
+def run_apart(command, folder=WEB):
     """Run a build step on a console of its own and show what it said."""
     sys.path.insert(0, str(BACKEND))
     import isolate
 
     with isolate.children():
-        done = subprocess.run(command, cwd=WEB, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        done = subprocess.run(command, cwd=folder, capture_output=True, text=True, encoding="utf-8", errors="replace")
     print(done.stdout + done.stderr, flush=True)
     done.check_returncode()
 
@@ -41,10 +49,16 @@ def main():
         if not (WEB / "node_modules").exists():
             run_apart([npm, "ci"])
         run_apart([npm, "run", "build"])
+    if stale_apps():
+        if not npm:
+            sys.exit("npm was not found: install Node.js, then run this again")
+        if not (APPS / "node_modules").exists():  # --ignore-scripts: the phone and desktop parts need no build here
+            run_apart([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"], APPS)
+        run_apart([npm, "run", "build", "-w", "@raahi/dashboard"], APPS)
     sys.path.insert(0, str(BACKEND))
     import api_run
 
-    print("Loading the pilot map (a few seconds)...", flush=True)
+    print("Loading the road map (about half a minute; the very first time about three)...", flush=True)
     api_run.main()
 
 

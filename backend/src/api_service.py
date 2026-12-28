@@ -642,10 +642,10 @@ class Service:
                 "length_m": round(sum(net.edges[i].length for i in one_way)), "two_way": both, "arrows": arrows,
                 "trips": on}
 
-    def list_incidents(self):
+    def list_incidents(self, full=False):
         with self.lock:
             self.sync()
-            return [self.show(i) for i in self.incidents]
+            return [self.show(i, full) for i in self.incidents]
 
     def decide(self, user, role, incident_id, action, reason, expected_version, road=None, direction=None):
         if role not in DECIDERS:

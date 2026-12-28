@@ -2,10 +2,12 @@
 
 | folder | what is in it |
 |---|---|
-| [frontend](frontend) | `web` (the earlier screens), `e2e` (browser tests), `handoff` (all that is needed to build the new screens), screenshots |
+| [frontend](frontend) | `apps` (the main screens: web, phone, desktop), `web` (the earlier screens), `e2e` (browser tests), `handoff` (all that is needed to build the new screens), screenshots |
 | [backend](backend) | `src` (server, rules, roads), `config`, `scripts`, `tests`, `data` (this computer only), `.env` (passwords and keys) |
 | [ML](ML) | `src` (AI readers, vehicle detection), `scripts`, `data`, `models` (this computer only), `config`, `tests`, `results` |
 | [other](other) | `docs`, decisions, progress |
+
+**Main screens (28 December 2026):** http://127.0.0.1:8000/ for all six roles, on the Gurugram map. [How they fit together](other/docs/FRONTEND_BACKEND_INTEGRATION.md), [API table](other/docs/API_COMPATIBILITY.md), [live traffic](other/docs/MAPBOX_TRAFFIC_REPORT.md), [browser test](other/docs/BROWSER_TEST_REPORT.md), [what a person must do](other/docs/REMAINING_MANUAL_WORK.md).
 
 **Gurugram V1 (28 December 2026):** five hospitals on a 2D and a 3D map, at `/gurugram/`. [Setup](other/docs/LOCAL_SETUP.md), [architecture](other/docs/V1_ARCHITECTURE.md), [audit](other/docs/V1_AUDIT.md), [status](other/docs/DEPENDENCY_STATUS.md), [what a person must do](other/docs/MANUAL_REQUIREMENTS.md), [bus data audit](other/docs/DATASET_AUDIT.md).
 
@@ -35,7 +37,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe backend\src\route_map.py fetch
 
 # every time
-.\.venv\Scripts\python.exe start.py
+.\.venv\Scripts\python.exe start.py --city delhi
 ```
 
 `start.py` builds the screens the first time, then prints the two addresses:

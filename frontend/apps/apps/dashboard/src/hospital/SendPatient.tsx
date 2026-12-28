@@ -1,36 +1,45 @@
-import { AMBULANCE_LABEL, DOCUMENT_LABEL, EMPTY_PATIENT, errorText, hasConsent, NEED_OPTIONS, patientError, URGENCY_LABEL, type Ambulance, type DocumentKind, type Hospital, type PatientDetails, type Transfer, type Urgency } from '@raahi/shared';
-import { useEffect, useState } from 'react';
-import { care, time } from './care';
+import type { CareNeed, Raw } from '@raahi/shared';
+import { useEffect, useMemo, useState } from 'react';
+import { useRun, useToast } from '../components/ui';
+import { server } from '../config';
+import { AGE, NEED, PRIORITY, TYPE } from './care';
+import { Hospitals } from './HospitalApp';
 
-const KINDS: DocumentKind[] = ['consent', 'id_card', 'ecg', 'insurance', 'prescriptions', 'other'];
-/** Patient, documents, then the hospital chooses the ambulance. */
-export function SendPatient({ from, draft, onChange, onSent }: { from: Hospital; draft?: Transfer; onChange(t: Transfer): void; onSent(t: Transfer): void }) {
-  const [step, setStep] = useState(draft ? 1 : 0), [tr, setTr] = useState(draft), [p, setP] = useState<PatientDetails>(draft?.patient ?? EMPTY_PATIENT), [note, setNote] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
-  const [hospitals, setHospitals] = useState<Hospital[]>([]), [cars, setCars] = useState<Ambulance[]>([]), [to, setTo] = useState(''), [car, setCar] = useState(''), [needs, setNeeds] = useState<string[]>([]);
-  const run = async (f: () => Promise<void>) => { setBusy(true); setError(''); try { await f(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); } };
-  const keep = (t: Transfer) => { setTr(t); onChange(t); }, go = (n: number) => { setStep(n); setError(''); };
-  const loadCars = async () => { const l = await care.listAmbulances(); setCars(l); setCar(id => (l.some(c => c.id === id) ? id : '')); };
-  useEffect(() => { if (step !== 2) return; void run(async () => { setHospitals(await care.listHospitals()); await loadCars(); }); const h = setInterval(() => void loadCars().catch(() => {}), 10000); return () => clearInterval(h); }, [step]);
-  const F = (label: string, k: keyof PatientDetails, extra: object = {}) => <label>{label}<input value={p[k]} onChange={e => setP(o => ({ ...o, [k]: e.target.value }))} {...extra} /></label>;
-  const find = () => run(async () => { if (!p.hospitalId.trim()) return setError('Type a hospital ID first.'); const r = await care.findPatient(p.hospitalId); if (r) { setP(r); setNote('Filled from your records. Check it before you send.'); } else setNote('No record with that ID. Enter the details below.'); });
-  const details = () => { const bad = patientError(p); if (bad) return setError(bad); void run(async () => { keep(await care.savePatient(p, tr?.id)); go(1); }); };
-  const upload = (kind: DocumentKind, f?: File) => { if (!f || !tr) return; if (f.size > 20e6) return setError('That file is over 20 MB. Choose a smaller one.'); void run(async () => keep(await care.addDocument(tr.id, { kind, fileName: f.name, file: f }))); };
-  const send = () => { const bad = !to ? 'Choose where the patient is going.' : !car ? 'Choose an ambulance.' : ''; if (bad || !tr) return setError(bad); void run(async () => { try { const t = await care.book(tr.id, { toHospitalId: to, ambulanceId: car, needIds: needs }); onChange(t); onSent(t); } catch (e) { await loadCars().catch(() => {}); throw e; } }); };
-  const consent = !!tr && hasConsent(tr);
-  return <div className="inner send"><div><h2>{['Send a patient', 'Documents', 'Choose the ambulance'][step]}</h2><p className="soft">{step ? `${p.name}, ${URGENCY_LABEL[p.urgency].toLowerCase()}` : `From ${from.name}`}</p></div>
-    <ol className="steps">{['Patient', 'Documents', 'Ambulance'].map((s, i) => <li key={s} className={i <= step ? 'on' : ''} aria-current={i === step ? 'step' : undefined}>{s}</li>)}</ol>
+type Form = Pick<Raw.ReferralIn, 'reason' | 'needs' | 'contact_person'> & { priority: Raw.ReferralIn['priority'] | ''; age_group: Raw.ReferralIn['age_group'] | ''; ambulance_type: Raw.ReferralIn['ambulance_type'] | ''; other_need: string; note: string };
+type Sample = Pick<Raw.ReferralIn, 'priority' | 'reason' | 'needs' | 'age_group' | 'ambulance_type'> & { other_need?: string };
+const EMPTY: Form = { priority: '', reason: '', needs: [], other_need: '', age_group: '', ambulance_type: '', contact_person: '', note: '' };
+const STEPS = ['Patient', 'Hospital', 'Check and send'];
+/** The patient, then the hospital, then a last look. The ambulance service chooses the ambulance. */
+export function SendPatient() {
+  const [step, setStep] = useState(0), [f, setF] = useState<Form>(EMPTY), [to, setTo] = useState(''), [list, setList] = useState<Raw.ShortlistHospital[] | null>(null), [checked, setChecked] = useState(false), [demo, setDemo] = useState<Sample[]>([]), { busy, error, setError, run } = useRun(), toast = useToast();
+  // the same number for every try, so that a second tap or a retry can never make a second transfer
+  const request = useMemo(() => crypto.randomUUID(), []);
+  useEffect(() => { void server.options().then(o => setDemo(o.sample_referrals as unknown as Sample[])).catch(() => {}); }, []);
+  const set = (more: Partial<Form>) => { setF(o => ({ ...o, ...more })); setChecked(false); setError(''); }, go = (n: number) => { setStep(n); setError(''); };
+  const next = () => {
+    const bad = !f.priority ? 'Choose how urgent it is.' : !f.reason.trim() ? 'Write the main problem.' : !f.age_group ? 'Choose the age group.' : f.needs.includes('other') && !f.other_need.trim() ? 'Write what else is needed.' : !f.ambulance_type ? 'Choose the kind of ambulance.' : !f.contact_person.trim() ? 'Write who to call at your hospital, for example “Emergency desk”.' : '';
+    if (bad) return setError(bad);
+    void run(async () => { setList((await server.shortlist(f.needs)).hospitals); go(1); });
+  };
+  const send = () => void run(async () => {
+    const c = await server.createCase({ priority: f.priority as never, reason: f.reason.trim(), needs: f.needs, other_need: f.needs.includes('other') ? f.other_need.trim() : null, age_group: f.age_group as never, ambulance_type: f.ambulance_type as never, receiving_hospital: to, contact_person: f.contact_person.trim(), note: f.note.trim() || null, staff_confirmed: checked, request_id: request });
+    toast(`${c.receiving_hospital?.name} was asked. Patient code ${c.patient_code}.`); try { sessionStorage.setItem('raahi.chosen', c.id); } catch { /* private window */ } location.hash = '/transfers';
+  });
+  const pick = <T extends string>(legend: string, all: Record<T, string>, on: (k: T) => boolean, tap: (k: T) => void) => <fieldset className="wide2"><legend>{legend}</legend><div className="pick">{(Object.keys(all) as T[]).map(k => <button key={k} type="button" className={k} aria-pressed={on(k)} onClick={() => tap(k)}>{all[k]}</button>)}</div></fieldset>;
+  const hospital = list?.find(h => h.id === to);
+  return <div className="page card"><div className="inner send"><div><h2>{['Send a patient', 'Where to?', 'Check and send'][step]}</h2><p className="soft">{['No names, phone numbers, addresses or ID numbers. The patient gets a code.', 'Nearest first among those that have what you asked for. You choose.', 'The hospital must accept, and the ambulance service sends an ambulance.'][step]}</p></div>
+    <ol className="steps">{STEPS.map((s, i) => <li key={s} className={i <= step ? 'on' : ''} aria-current={i === step ? 'step' : undefined}>{s}</li>)}</ol>
     {step === 0 && <div className="grid">
-      <div className="wide2 find">{F('Hospital ID', 'hospitalId', { placeholder: 'CH-20418' })}<button className="plain" disabled={busy} onClick={() => void find()}>Find in records</button></div>{note && <p className="wide2 okay" role="status">{note}</p>}
-      {F('Full name', 'name')}<div className="two">{F('Age', 'age', { inputMode: 'numeric' })}{F('Blood group', 'bloodGroup')}</div>{F('Main problem', 'problem')}{F('Allergies', 'allergies', { placeholder: 'None known' })}
-      <div className="three">{F('Oxygen %', 'oxygen', { inputMode: 'numeric' })}{F('Pulse', 'pulse', { inputMode: 'numeric' })}{F('BP', 'bloodPressure', { placeholder: '120/80' })}</div>{F('Conditions', 'conditions')}{F('Treatment given', 'treatmentGiven')}{F('Family contact', 'familyContact')}
-      <fieldset className="wide2"><legend>How urgent?</legend><div className="pick">{(Object.keys(URGENCY_LABEL) as Urgency[]).map(u => <button key={u} aria-pressed={p.urgency === u} className={u} onClick={() => setP(o => ({ ...o, urgency: u }))}>{URGENCY_LABEL[u]}</button>)}</div></fieldset></div>}
-    {step === 1 && tr && <><ul className="docs grid">{KINDS.map(k => { const d = tr.documents.filter(x => x.kind === k).at(-1); return <li key={k}><span><b>{DOCUMENT_LABEL[k]}</b><small className={d ? 'okay' : k === 'consent' ? 'due' : ''}>{d ? `Added ${time(d.addedAt)}: ${d.fileName}` : k === 'consent' ? 'Needed before you send' : 'Optional'}</small></span>{d ? <button className="plain" disabled={busy} aria-label={`Remove ${DOCUMENT_LABEL[k]}`} onClick={() => void run(async () => keep(await care.removeDocument(tr.id, d.id)))}>Remove</button> : <label className="plain btn">Upload<input className="vh" type="file" accept="application/pdf,image/*" disabled={busy} aria-label={`Upload ${DOCUMENT_LABEL[k]}`} onChange={e => { upload(k, e.target.files?.[0]); e.target.value = ''; }} /></label>}</li>; })}</ul>
-      <p className="note"><b>Who can see these</b><br />Staff on this case at {from.name} and the hospital you choose next. The driver sees only the trip and how urgent it is.</p></>}
-    {step === 2 && <div className="grid">
-      <fieldset><legend>Where is {p.name} going?</legend><div className="opts">{hospitals.map(h => <label key={h.id}><input type="radio" name="to" checked={to === h.id} onChange={() => { setTo(h.id); setError(''); }} /><span><b>{h.name}</b><small>{h.area}, {h.gate}</small></span></label>)}</div></fieldset>
-      <fieldset><legend>Choose an ambulance</legend><div className="opts">{cars.map(c => <label key={c.id}><input type="radio" name="car" checked={car === c.id} onChange={() => { setCar(c.id); setError(''); }} /><span><b>{c.name}</b><small>{c.driver}, {AMBULANCE_LABEL[c.type].toLowerCase()}</small></span><strong>{c.minutesAway} min</strong></label>)}{!cars.length && <p>{busy ? 'Finding ambulances' : 'No ambulance is free right now. This list updates by itself.'}</p>}</div></fieldset>
-      <fieldset className="wide2"><legend>What should they prepare? {needs.length} chosen</legend><div className="pick">{NEED_OPTIONS.map(n => <button key={n.id} aria-pressed={needs.includes(n.id)} onClick={() => setNeeds(l => (l.includes(n.id) ? l.filter(x => x !== n.id) : [...l, n.id]))}>{n.label}</button>)}</div></fieldset></div>}
-    <div className="foot">{error && <p className="err" role="alert">{error}</p>}{step === 1 && !consent && !error && <p className="soft">Add the consent form to continue.</p>}{step > 0 && <button className="plain" onClick={() => go(step - 1)}>Back</button>}
-      <button className="main" disabled={busy || (step === 1 && !consent)} onClick={step === 0 ? details : step === 1 ? () => go(2) : send}>{busy ? 'Please wait' : ['Next: documents', 'Next: ambulance', 'Send patient and ambulance'][step]}</button></div>
-  </div>;
+      {demo.length > 0 && <fieldset className="wide2"><legend>Demo: fill in a made-up patient</legend><div className="pick">{demo.map(d => <button key={d.reason} type="button" onClick={() => set({ priority: d.priority, reason: d.reason, needs: d.needs, other_need: d.other_need ?? '', age_group: d.age_group, ambulance_type: d.ambulance_type, contact_person: 'Emergency desk', note: '' })}>{d.reason}</button>)}</div></fieldset>}
+      {pick('How urgent?', PRIORITY, k => f.priority === k, k => set({ priority: k }))}
+      <label className="wide2">Main problem<input maxLength={200} value={f.reason} onChange={e => set({ reason: e.target.value })} /></label>
+      {pick('Age group', AGE, k => f.age_group === k, k => set({ age_group: k as never }))}
+      {pick('What must the hospital have?', NEED, k => f.needs.includes(k as CareNeed), k => set({ needs: f.needs.includes(k as CareNeed) ? f.needs.filter(n => n !== k) : [...f.needs, k as CareNeed] }))}
+      {f.needs.includes('other') && <label className="wide2">What else is needed?<input maxLength={80} value={f.other_need} onChange={e => set({ other_need: e.target.value })} /></label>}
+      {pick('Which ambulance?', TYPE, k => f.ambulance_type === k, k => set({ ambulance_type: k }))}
+      <label>Who can they call at your hospital?<input maxLength={80} placeholder="Emergency desk" value={f.contact_person} onChange={e => set({ contact_person: e.target.value })} /></label><label>Note for the hospital. Optional<input maxLength={500} value={f.note} onChange={e => set({ note: e.target.value })} /></label></div>}
+    {step === 1 && <><Hospitals list={list ?? []} to={to} onPick={id => { setTo(id); setError(''); }} /><p className="note">Beds and equipment are SIMULATED demo numbers. In real use, call the hospital.</p></>}
+    {step === 2 && <><dl className="facts"><dt>Urgency</dt><dd>{f.priority && PRIORITY[f.priority]}</dd><dt>Problem</dt><dd>{f.reason}</dd><dt>Age</dt><dd>{AGE[f.age_group]}</dd><dt>Needs</dt><dd>{f.needs.map(n => (n === 'other' ? f.other_need : NEED[n])).join(', ') || 'Nothing special'}</dd><dt>Ambulance</dt><dd>{f.ambulance_type && TYPE[f.ambulance_type]}</dd><dt>To</dt><dd>{hospital?.name}, about {Math.round(hospital?.estimate.minutes ?? 0)} min</dd><dt>Contact</dt><dd>{f.contact_person}</dd>{f.note && <><dt>Note</dt><dd>{f.note}</dd></>}</dl><label className="tick"><input type="checkbox" checked={checked} onChange={e => setChecked(e.target.checked)} />I checked this. It has no name, phone number or ID number.</label></>}
+    <div className="foot">{error && <p className="err" role="alert">{error}</p>}{step > 0 && <button className="plain" onClick={() => go(step - 1)}>Back</button>}<button className="main" disabled={busy || (step === 1 && !to) || (step === 2 && !checked)} onClick={step === 0 ? next : step === 1 ? () => go(2) : send}>{busy ? 'Please wait' : ['Next: hospital', 'Next: check', 'Send the request'][step]}</button></div>
+  </div></div>;
 }

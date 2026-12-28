@@ -296,13 +296,18 @@ def incident_state(incident):
 
 
 class PilotMap:
+    place = PILOT  # where it is; another city gives its own (city_map.py)
+
     def __init__(self):
+        nodes, ways = raw_map()
+        self._read(system4.MAP, nodes, ways, json.loads((DATA / "restrictions.json").read_text(encoding="utf-8"))["elements"])
+
+    def _read(self, graph_file, nodes, ways, relations):
         import osmnx as ox
 
         self.project = projector()
-        self.network = from_graphml(system4.MAP, self.project)
-        graph = ox.load_graphml(system4.MAP)
-        nodes, ways = raw_map()
+        self.network = from_graphml(graph_file, self.project)
+        graph = ox.load_graphml(graph_file)
         shapes, self.lonlat, way_ids, ends = [], [], [], []
         ring = []  # edges tagged or named as a roundabout
         for u, v, data in graph.edges(data=True):  # same order as the network
@@ -341,7 +346,6 @@ class PilotMap:
         self.shapes = shapes
         self.notes = {}
 
-        relations = json.loads((DATA / "restrictions.json").read_text(encoding="utf-8"))["elements"]
         self.banned, self.restriction_counts = banned_sequences(relations, shapes, ends, nodes, ways,
                                                                 self.network.into, self.network.out)
         turns = {b[0] for b in self.banned if len(b) == 1}
@@ -354,7 +358,7 @@ class PilotMap:
         # speeds are filed by link number.
         for edge in self.network.edges:
             edge.name = one_name(edge.name)
-        self.centre = self.xy(PILOT["centre"]["lat"], PILOT["centre"]["lon"])
+        self.centre = self.xy(self.place["centre"]["lat"], self.place["centre"]["lon"])
         self.summary, self.usual = self._tables()
 
     def landmarks(self):
@@ -380,12 +384,16 @@ class PilotMap:
         records = [json.loads(p.read_text()) for p in (system4.WORK / "hours").glob("*.json")]
         if not records and not (system4.WORK / "usual_speeds.parquet").exists():  # nothing recorded yet
             print("No bus recording yet: every road speed is an assumption (backend/config/route.yaml).")
-            return (pd.DataFrame(columns=["link", "bin_start_utc", "low_data"]).astype({"low_data": bool, "bin_start_utc": "datetime64[ns, UTC]"}),
-                    pd.DataFrame(columns=["link", "time_ist", "days", "low_data"]).astype({"low_data": bool}))
+            return self._no_tables()
         if not records or any(r["fingerprint"] != mark for r in records):
             raise SystemExit("System 4 results are missing or from older code: run  python backend/src/system4.py update")
         return (pd.read_parquet(system4.WORK / "summary_15min.parquet"),
                 pd.read_parquet(system4.WORK / "usual_speeds.parquet"))
+
+    @staticmethod
+    def _no_tables():
+        return (pd.DataFrame(columns=["link", "bin_start_utc", "low_data"]).astype({"low_data": bool, "bin_start_utc": "datetime64[ns, UTC]"}),
+                pd.DataFrame(columns=["link", "time_ist", "days", "low_data"]).astype({"low_data": bool}))
 
     def has_bus_data(self):
         return len(self.summary) > 0
@@ -439,7 +447,7 @@ class PilotMap:
     def engine(self, now=None):
         now = self.latest_time() if now is None else now
         router = Router(self.network, self.speeds(now), self.banned, self.unusable, self.notes)
-        engine = Engine(router, centre=self.centre, radius_m=PILOT["radius_m"])
+        engine = Engine(router, centre=self.centre, radius_m=self.place["radius_m"])
         engine.set_gates(self.gate_list)
         engine.roundabouts = self.roundabouts
         return engine

@@ -335,3 +335,17 @@ Full test of backend and ML (28 December 2026, handoff 1.5.2):
 165. The Cesium key is given to the browser only after sign-in.
 166. In a full test run the files under `ML/tests` run one at a time and the others two at a time. Two AI files at once made the Windows page file grow until drive C: was full.
 167. No Gurugram copy of the bus recordings was saved: it would be empty. City boundary: OpenStreetMap relation 10398244, because no outline of the Municipal Corporation exists there.
+
+The new screens on the real server (28 December 2026):
+
+168. The new screens stay as the friend designed them. All differences to the server are translated in one place, `frontend/apps/packages/shared/src`. No old address, event or field was changed.
+169. The server starts with Gurugram, with a database of its own. Delhi stays as `--city delhi`, because its tests and its demo use it.
+170. The screens have a page for each of the six roles, not for the three planned ones. Permissions stay as they were: the authority may still decide on road reports.
+171. The driver page never uses Mapbox: use in vehicles needs an extra licence. It draws our own roads.
+172. Live traffic is only looked at. It never enters a route or an arrival time. A road without colour is "no information".
+173. The simulation has its own copy of the route engine and writes nothing. In it, a new way is offered and a person accepts it, also at a closure; the vehicle stops before the closed road until then.
+174. A simulated accident on a road that is already slow adds no second delay.
+175. Patient names, phone numbers and documents of the planned screens were left out, because the server must not store them.
+176. Places whose only name is in a script other than Latin or Hindi are not used as place names.
+177. Public warnings and the AI note reader are not in the new screens yet. They stay in the older ones at `/classic/`.
+178. Pictures of the browser test stay on this computer (`other/docs/screenshots`, not in Git), because they show Mapbox maps.

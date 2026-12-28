@@ -1142,11 +1142,12 @@ class Workflow:
             if case["answer"]["state"] == DECLINED and step == "on_the_way":
                 return  # stands still until there is somewhere to go
             target, _ = self._target(case)
-            if not sim["path"] or sim["target"] != target["id"]:
+            shut = self.arrivals.closed()
+            if not sim["path"] or sim["target"] != target["id"] or sim["shut"] != shut:  # a road closed or opened on the way: another way from here
                 here, _ = self._here(case)
                 found = self.arrivals.between(here, (target["lat"], target["lon"]))
                 e = found["estimate"]
-                sim.update(path=found["path"], target=target["id"], gone=0.0, long=arrival.length(found["path"]),
+                sim.update(path=found["path"], target=target["id"], shut=shut, gone=0.0, long=arrival.length(found["path"]),
                            pace=arrival.length(found["path"]) / max(e["minutes"] * 60, 1))
             sim["gone"] = min(sim["gone"] + sim["pace"] * passed * sim["speed"], sim["long"])
             lat, lon = arrival.along(sim["path"], sim["gone"])

@@ -44,3 +44,6 @@ runs/
 /frontend/apps/apps/mobile/ios/
 /frontend/apps/.env
 node_modules
+
+# pictures of the browser test: they show Mapbox maps
+/other/docs/screenshots/

@@ -43,3 +43,20 @@ def test_guessing_ahead_allows_the_same_words_as_one_at_a_time():
         if chance.random() < 0.3:
             allowed(held, right[:n] + [chance.randrange(len(words)) for _ in range(3)])
         assert allowed(held, right[:n]) == wanted[n]
+
+
+def test_two_callers_at_once_load_the_model_once(tmp_path, monkeypatch):
+    import threading
+    import time
+
+    import report_reader
+
+    reader, loads = report_reader.LocalModel(tmp_path), []
+    monkeypatch.setattr(reader, "_short_of_memory", lambda: None)
+    monkeypatch.setattr(reader, "_load", lambda: (loads.append(1), time.sleep(0.2)))
+    callers = [threading.Thread(target=reader.load) for _ in range(2)]
+    for caller in callers:
+        caller.start()
+    for caller in callers:
+        caller.join()
+    assert loads == [1] and reader.state == "ready"

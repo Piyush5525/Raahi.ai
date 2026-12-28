@@ -1,92 +1,133 @@
-import { AMBULANCE_LABEL, DOCUMENT_LABEL, errorText, GROUP_LABEL, hasConsent, TRANSFER_LABEL, URGENCY_LABEL, type Hospital, type Need, type NeedGroup, type Transfer, type Urgency } from '@raahi/shared';
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode, type UIEvent } from 'react';
-import '../styles.css';
+import type { Raw } from '@raahi/shared';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMap, useScene } from '../components/CityMap';
+import { Card, Column, Facts, km, minutes, time, usePoll, useRun, useToast, Zoom } from '../components/ui';
+import { server } from '../config';
+import { AGE, HELP, KIT, NEED, PRIORITY, running, stage, STEP, TYPE, useCases, useLines, type Case } from './care';
 import './hospital.css';
-import type { CityTrip } from '../model/engine';
-import { care, time } from './care';
-import { HospitalMap, type MapHandle } from './HospitalMap';
-import { I, type HIcon } from './icons';
-import { SendPatient } from './SendPatient';
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-type Page = 'map' | 'patients' | 'send';
-const who = (t: Transfer) => `${t.patient.name}, ${t.patient.age}`;
-export const Urgent = ({ u }: { u: Urgency }) => <span className={`tag ${u}`}>{URGENCY_LABEL[u]}</span>;
-const Status = ({ t }: { t: Transfer }) => <span className={`tag s-${t.status}`}>{TRANSFER_LABEL[t.status]}</span>;
+const Urgent = ({ c }: { c: Case }) => (c.priority ? <span className={`tag ${c.priority}`}>{PRIORITY[c.priority]}</span> : null);
+const Status = ({ c }: { c: Case }) => { const [text, look] = stage(c); return <span className={`tag s-${look} ${look === 'critical' ? 'critical' : ''}`}>{text}</span>; };
+const needs = (c: Case) => (c.needs ?? []).map(n => (n === 'other' ? c.other_need || 'Other' : NEED[n])).join(', ') || 'Nothing special';
+const waitsForMe: Record<string, string> = { answer_referral: 'Answer this request', assign_ambulance: 'Choose an ambulance', answer_help: 'The driver asks for help', free_ambulance: 'Free the ambulance', choose_another_hospital: 'Choose another hospital', confirm_received: 'Confirm that the patient is here', get_ready: 'Get ready', check_not_arrived: 'The hospital says the patient is not there' };
+const chosenKey = 'raahi.chosen';
 
-/** The hospital side of the web dashboard. */
-export function HospitalApp({ token, onSignOut }: { token: string; onSignOut(): void }) {
-  const [me, setMe] = useState<{ hospital: Hospital; staffName: string } | null>(null), [incoming, setIncoming] = useState<Transfer[]>([]), [outgoing, setOutgoing] = useState<Transfer[]>([]), [chosen, setChosen] = useState(''), [page, setPage] = useState<Page>('map'), [draft, setDraft] = useState<Transfer>();
-  const [view, setView] = useState<'3d' | 'top'>('3d'), [night, setNight] = useState(() => { try { const s = localStorage.getItem('raahi.night'); if (s) return s === '1'; } catch { /* ignore */ } return matchMedia('(prefers-color-scheme: dark)').matches; });
-  const [error, setError] = useState(''), [toast, setToast] = useState(''), map = useRef<MapHandle>(null), root = useRef<HTMLDivElement>(null);
-  const load = useCallback(async () => { try { const [m, l] = await Promise.all([care.me(), care.listTransfers()]); setMe(m); setIncoming(l.incoming); setOutgoing(l.outgoing); setError(''); } catch (e) { setError(errorText(e)); } }, []);
-  useEffect(() => { care.setToken(token); void load(); const h = setInterval(() => void load(), 5000); return () => clearInterval(h); }, [load, token]);
-  useEffect(() => { document.documentElement.style.colorScheme = night ? 'dark' : 'light'; try { localStorage.setItem('raahi.night', night ? '1' : '0'); } catch { /* ignore */ } }, [night]);
-  useEffect(() => { if (!toast) return; const h = setTimeout(() => setToast(''), 4500); return () => clearTimeout(h); }, [toast]);
+/** The live map of transfers, for both hospital roles and for the ambulance service. */
+export function TransfersPage({ role }: { role: string }) {
+  const { cases, error, live, replace } = useCases(), { map } = useMap(), [chosen, setChosen] = useState(() => { try { return sessionStorage.getItem(chosenKey) ?? ''; } catch { return ''; } });
+  const open = useMemo(() => (cases ?? []).filter(running).sort((a, b) => Number(!!b.next_action) - Number(!!a.next_action)), [cases]), current = open.find(c => c.id === chosen) ?? open[0], lines = useLines(open);
+  const fleet = usePoll(() => (role === 'ambulance_service' ? server.fleet() : Promise.resolve([])), 10000, [role]);
+  const pick = (id: string) => { setChosen(id); try { sessionStorage.setItem(chosenKey, id); } catch { /* private window */ } };
+  useScene(useMemo(() => ({
+    hospitals: [...new Map(open.flatMap(c => [c.sending_hospital, c.receiving_hospital]).filter(h => !!h).map(h => [h.id, h])).values()].map(h => ({ id: h.id, name: h.name, at: [h.lon, h.lat] as [number, number], tone: h.id === current?.sending_hospital?.id ? 'from' as const : h.id === current?.receiving_hospital?.id ? 'to' as const : 'plain' as const })),
+    trips: [...open.filter(c => c.ambulance && c.receiving_hospital).map(c => ({ id: c.id, line: lines[c.id] ?? [], at: c.position ? [c.position.lon, c.position.lat] as [number, number] : null, to: (c.driver_step && !['accepted', 'started'].includes(c.driver_step) ? [c.receiving_hospital!.lon, c.receiving_hospital!.lat] : [c.sending_hospital!.lon, c.sending_hospital!.lat]) as [number, number], label: `${c.ambulance!.id}, ${c.patient_code}`, on: c.id === current?.id, urgent: c.priority === 'critical' })),
+      ...(fleet.data ?? []).filter(a => a.free).map(a => ({ id: `free-${a.id}`, line: [], at: [a.lon, a.lat] as [number, number], to: [a.lon, a.lat] as [number, number], label: `${a.id}, free`, on: false, urgent: false }))],
+    onPick: (kind: string, id: string) => { if (kind === 'trip' && !id.startsWith('free-')) pick(id); },
+  }), [open, current?.id, lines, fleet.data]));
+  useEffect(() => { if (current) map.fit([current.sending_hospital, current.receiving_hospital, current.position].filter(p => !!p).map(p => [p.lon, p.lat])); }, [current?.id, current?.receiving_hospital?.id, map]);
+  const show = (c: Case) => { if (c.id === current?.id && c.position) map.focus([c.position.lon, c.position.lat], 14.5); else pick(c.id); };
+  const list = role === 'sending_hospital' ? ['Sent by you', 'Leaving this hospital'] : role === 'receiving_hospital' ? ['Incoming', 'On the way to you'] : ['Transfers', 'Running now'];
 
-  const all = useMemo(() => [...incoming, ...outgoing.filter(o => o.status !== 'draft' && o.status !== 'done' && !incoming.some(i => i.id === o.id))], [incoming, outgoing]), current = all.find(t => t.id === chosen) ?? all[0], mine = !!current && current.from.id === me?.hospital.id;
-  const trips = useMemo<CityTrip[]>(() => all.map(t => ({ id: t.id, line: t.geometry, at: t.position, to: t.to?.position ?? t.from.position, label: `${t.ambulance?.id ?? ''}, ${t.minutesLeft} min`, on: t.id === current?.id, urgent: t.patient.urgency === 'critical' })), [all, current?.id]);
-  const pick = useCallback((id: string) => { setChosen(id); setPage('map'); }, []), show = (t: Transfer) => { if (t.status === 'draft') { setDraft(t); setPage('send'); } else { pick(t.id); if (t.position) map.current?.focus(t.position); } };
-  const replace = (x: Transfer) => { const f = (l: Transfer[]) => l.map(y => (y.id === x.id ? x : y)); setIncoming(f); setOutgoing(l => (l.some(y => y.id === x.id) || x.from.id !== me?.hospital.id ? f(l) : [...l, x])); };
-  const flip = async (t: Transfer, n: Need) => { replace({ ...t, needs: t.needs.map(x => (x.id === n.id ? { ...x, ready: !x.ready } : x)) }); try { replace(await care.setReady(t.id, n.id, !n.ready)); } catch (e) { replace(t); setToast(errorText(e)); } };
-  const add = () => { setDraft(undefined); setPage('send'); };
-
-  const ripple = (e: PointerEvent) => { if (calm || !(e.target as Element).closest('button') || !root.current) return; for (let n = 0; n < 2; n++) { const s = document.createElement('span'); s.className = 'fx'; s.style.left = `${e.clientX}px`; s.style.top = `${e.clientY}px`; root.current.append(s); setTimeout(() => s.remove(), 750); } };
-  const tilt = (e: PointerEvent) => { if (calm || e.pointerType !== 'mouse') return; const c = (e.target as Element).closest<HTMLElement>('.col .card'); root.current?.querySelectorAll<HTMLElement>('.card[data-tilt]').forEach(o => { if (o !== c) { o.style.removeProperty('--rx'); o.style.removeProperty('--ry'); delete o.dataset.tilt; } }); if (!c) return; const r = c.getBoundingClientRect(), m = r.height > 330 ? 1.6 : 5; c.dataset.tilt = '1'; c.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - 0.5) * m * 1.3}deg`); c.style.setProperty('--rx', `${(0.5 - (e.clientY - r.top) / r.height) * m}deg`); };
-
-  return <div className="app hosp" ref={root} onPointerDown={ripple} onPointerMove={tilt}>
-    <div className="stagebox"><HospitalMap ref={map} trips={trips} view={view} night={night} onPick={pick} /></div>
-    <header className="head"><span className="mark"><img src="./logo.svg" alt="RAAHI" /></span><h1>{me?.hospital.name ?? 'RAAHI'}</h1>
-      <div className="seg" role="group" aria-label="Map view">{([['3d', '3D', 'cube'], ['top', 'Top view', 'top']] as const).map(([v, t, i]) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}><I name={i} />{t}</button>)}</div>
-      <button className="round" aria-label={night ? 'Use day display' : 'Use night display'} onClick={() => setNight(!night)}><I name={night ? 'sun' : 'moon'} /></button>
-      <span className="clock"><i className={error ? 'bad' : ''} /><b>{time(new Date().toISOString())}</b> {new Date().toLocaleDateString('en-IN', { weekday: 'short' })}</span>
-      <button className="main next" onClick={add}>Send a patient</button></header>
-    {error && <p className="banner" role="alert">{error} {me && 'Showing the last update.'}</p>}
-
-    {page === 'map' && <div className="cols">
-      <Column side="left">
-        <Card name="Incoming" sub={`${incoming.length} on the way to you`} icon="ambulance"><div className="queue">{incoming.map(t => <button key={t.id} className="inc" aria-pressed={t.id === current?.id} onClick={() => show(t)}><span className="inrow"><b>{t.minutesLeft ? `${t.minutesLeft} min` : 'Here'}</b><Urgent u={t.patient.urgency} /></span><span>{who(t)}</span><span className="soft">{t.ambulance?.name}, from {t.from.name}</span></button>)}{!incoming.length && <p>Nothing incoming. Patients sent to you appear here.</p>}</div></Card>
-        <Card name="Sent by you" sub="Leaving this hospital" icon="out"><div className="queue">{outgoing.filter(t => t.status !== 'done').map(t => <button key={t.id} className="inc" aria-pressed={t.id === current?.id} onClick={() => show(t)}><span className="inrow"><b>{who(t)}</b><Status t={t} /></span><span className="soft">{t.status === 'draft' ? (hasConsent(t) ? 'Ready to send' : 'Consent form missing') : `To ${t.to?.name}, arrives ${time(t.times.arrives)}`}</span></button>)}{!outgoing.length && <p>No one yet.</p>}</div></Card>
+  return <>
+    {error && <p className="banner" role="alert">{error}{cases && ' Showing the last update.'}</p>}
+    {!error && cases && !live && <p className="banner" role="status">Live updates are reconnecting. The list still refreshes every 15 seconds.</p>}
+    <div className="cols">
+      <Column side="left"><Card name={list[0]} sub={cases ? `${open.length} running` : 'Loading'} icon="ambulance"><div className="queue">
+        {open.map(c => <button key={c.id} className="inc" aria-pressed={c.id === current?.id} onClick={() => show(c)}><span className="inrow"><b>{c.patient_code}</b><Urgent c={c} /></span><Status c={c} /><span className="soft">{role === 'sending_hospital' ? `To ${c.receiving_hospital?.name}` : role === 'receiving_hospital' ? `From ${c.sending_hospital?.name}` : `${c.sending_hospital?.name} to ${c.receiving_hospital?.name}`}{c.eta && `, ${Math.round(c.eta.minutes)} min`}</span>{c.next_action && waitsForMe[c.next_action] && <span className="due small">{waitsForMe[c.next_action]}</span>}</button>)}
+        {cases && !open.length && <p>{role === 'receiving_hospital' ? 'Nothing incoming. Patients sent to you appear here.' : role === 'sending_hospital' ? 'No transfer is running. Choose “Send a patient” to start one.' : 'No transfer is running.'}</p>}{!cases && !error && <p role="status">Loading</p>}</div></Card>
+        {role === 'ambulance_service' && <Card name="Ambulances" sub={fleet.data ? `${fleet.data.filter(a => a.free).length} of ${fleet.data.length} free` : 'Loading'} icon="list"><ul className="docs">{(fleet.data ?? []).map(a => <li key={a.id}><span><b>{a.id}</b><small>{a.driver_name}, {TYPE[a.type].toLowerCase()}</small></span><span className={`tag ${a.free ? 'good' : ''}`}>{a.free ? 'Free' : 'Busy'}</span></li>)}</ul>{fleet.error && <p className="err">{fleet.error}</p>}</Card>}
       </Column>
-      <Column side="right">{current && <><section className="card review" aria-label="Selected ambulance"><TripPanel t={current} mine={mine} onToast={setToast} /></section>{current.needs.length > 0 && <Prepare t={current} mine={mine} onFlip={n => void flip(current, n)} />}</>}</Column>
-      <div className="zoom" role="group" aria-label="Move the map">{([['plus', 'Zoom in', 'in'], ['minus', 'Zoom out', 'out'], ['turn', 'Rotate', 'turn'], ['home', 'Whole city', 'home']] as const).map(([i, t, v]) => <button key={v} aria-label={t} onClick={() => map.current?.move(v)}><I name={i} /></button>)}</div>
-    </div>}
-    {page === 'patients' && <div className="page card"><Patients incoming={incoming} outgoing={outgoing} onOpen={show} onAdd={add} /></div>}
-    {page === 'send' && me && <div className="page card"><SendPatient key={draft?.id ?? 'new'} from={me.hospital} draft={draft} onChange={replace} onSent={t => { setToast(`Sent to ${t.to?.name}. ${t.ambulance?.driver} is coming.`); pick(t.id); void load(); }} /></div>}
-    <nav className="dock" aria-label="Main">{([['map', 'Live map', 'cube'], ['patients', 'Patients', 'person'], ['send', 'Send a patient', 'plus']] as [Page, string, HIcon][]).map(([p, t, i]) => <button key={p} aria-current={page === p ? 'page' : undefined} aria-label={t} onClick={() => (p === 'send' ? add() : setPage(p))}><I name={i} /><span>{t}</span></button>)}<button aria-label="Sign out" onClick={onSignOut}><I name="out" /><span>Sign out</span></button></nav>
-    {toast && <div className="toast" role="status">{toast}</div>}
-  </div>;
+      <Column side="right">{current && <Panel key={current.id} c={current} role={role} onChange={replace} />}</Column>
+      <Zoom />
+    </div></>;
 }
 
-function TripPanel({ t, mine, onToast }: { t: Transfer; mine: boolean; onToast(m: string): void }) {
-  const [tab, setTab] = useState<'Patient' | 'Documents' | 'Driver'>('Patient'), p = t.patient, a = t.ambulance, adult = Number(p.age) >= 18, o2 = Number(p.oxygen), pulse = Number(p.pulse), sys = Number(p.bloodPressure.split('/')[0]);
-  const read: [string, string, boolean][] = [[p.oxygen && `${p.oxygen}%`, 'Oxygen', !!o2 && o2 < 94], [p.pulse, 'Pulse', adult && !!pulse && (pulse > 100 || pulse < 50)], [p.bloodPressure, 'BP', adult && !!sys && (sys >= 140 || sys < 90)]];
-  const ask = async () => { try { await care.askForDocument(t.id); onToast(`${t.from.name} has been asked`); } catch (e) { onToast(errorText(e)); } };
-  const facts = (l: [string, string | undefined][]) => <dl className="facts">{l.map(([k, v]) => <div key={k} style={{ display: 'contents' }}><dt>{k}</dt><dd className={k === 'Allergies' && v && !/^none/i.test(v) ? 'alarm' : ''}>{v || 'Not added'}</dd></div>)}</dl>;
+function Panel({ c, role, onChange }: { c: Case; role: string; onChange(c: Case): void }) {
+  const toast = useToast(), { busy, error, run } = useRun(), r = c.referral, a = c.ambulance, answer = c.hospital_answer, [arrived, word] = [c.driver_step === 'reached_hospital', c.eta?.to === 'pickup' ? 'to the pickup' : 'to the hospital'];
+  const act = (f: () => Promise<Case>, done: string) => void run(async () => { onChange(await f()); toast(done); });
   return <>
-    <div className="eta"><div><strong>{t.status === 'arrived' ? 'Here now' : `${t.minutesLeft} min`}</strong><span className="soft">{a?.name}, {t.kmLeft.toFixed(1)} km {mine ? `to ${t.to?.name}` : 'away'}</span></div>{t.status === 'on_way' && t.greenPath ? <span className="tag good">Green Path</span> : <Status t={t} />}</div>
-    <ol className="times">{([[t.times.reachedPickup, 'At pickup'], [t.times.leftPickup, 'Left pickup'], [t.times.arrived ?? t.times.arrives, 'Arrives'], [t.times.leaves, 'Leaves, about']] as const).map(([v, l], i) => <li key={l} className={i === 2 ? 'due' : v && i < 2 ? 'past' : ''}><b>{time(v)}</b>{l}</li>)}</ol>
-    <div className="inrow"><h2>{who(t)}</h2><Urgent u={p.urgency} /></div>
-    <div className="seg tabs3" role="tablist">{(['Patient', 'Documents', 'Driver'] as const).map(x => <button key={x} role="tab" aria-selected={tab === x} aria-pressed={tab === x} onClick={() => setTab(x)}>{x}</button>)}</div>
-    {tab === 'Patient' && <><p>{p.problem}</p><div className="reads">{read.map(([v, l, odd]) => <div key={l} className={odd ? 'odd' : ''}><b>{v || '--'}</b>{l}</div>)}</div>{facts([['Allergies', p.allergies], ['Blood group', p.bloodGroup], ['Conditions', p.conditions], ['Treatment given', p.treatmentGiven], ['Family contact', p.familyContact], ['Hospital ID', p.hospitalId]])}<p className="soft small">Entered by {t.from.name}</p></>}
-    {tab === 'Documents' && <><ul className="docs">{t.documents.map(d => <li key={d.id}><span><b>{DOCUMENT_LABEL[d.kind]}</b><small>{d.addedBy}, {time(d.addedAt)}</small></span>{d.url ? <a className="plain btn" href={d.url} target="_blank" rel="noreferrer">Open</a> : <button className="plain" onClick={() => onToast('This document has no file to open')}>Open</button>}</li>)}</ul>{!mine && <button className="plain" onClick={() => void ask()}>Ask {t.from.name} for a document</button>}</>}
-    {tab === 'Driver' && a && <>{facts([['Driver', a.driver], ['Paramedic', a.paramedic], ['Vehicle', a.name], ['Number plate', a.plate === 'Not added' ? '' : a.plate], ['Type', AMBULANCE_LABEL[a.type]], ['Phone', a.phone]])}{a.phone && <a className="main btn" href={`tel:${a.phone}`}>Call driver</a>}</>}
+    <section className="card review" aria-label="Selected transfer" data-code={c.patient_code}>
+      <div className="eta"><div><strong>{arrived ? 'Here' : c.eta ? `${Math.max(1, Math.round(c.eta.minutes))} min` : c.patient_code}</strong><span className="soft">{c.eta && !arrived ? `${a?.id}, ${km(c.eta.distance_m)} ${word}. Between ${Math.round(c.eta.minutes_low)} and ${Math.round(c.eta.minutes_high)} min` : stage(c)[0]}</span></div><Urgent c={c} /></div>
+      {c.simulated && <span className="tag sim">Demo transfer, not a real patient</span>}
+      {(c.eta || arrived) && <div className="inrow"><h2>{c.patient_code}</h2><Status c={c} /></div>}
+      {r && <p>{r.reason}</p>}
+      <Facts rows={[['From', c.sending_hospital?.name], ['To', c.receiving_hospital?.name], ['Age', r && AGE[r.age_group]], ['Needs', needs(c)], ['Asked for', c.ambulance_type && TYPE[c.ambulance_type]], ['Contact', r?.contact_person], ['Note', r?.note], ['Ambulance', a && `${a.id}, ${a.driver_name}`], ['On board', a?.equipment.map(e => KIT[e]).join(', ')], ['Hospital says', { waiting: 'No answer yet', accepted: 'Accepted', accepted_with_limits: 'Accepted with limits', declined: 'Declined' }[answer.state]], ['Limits', answer.limits], ['Reason', answer.reason], ['Last position', c.position && `${c.position.stale ? 'Old, ' : ''}${c.position.age_s < 90 ? `${c.position.age_s} s ago` : minutes(c.position.age_s) + ' ago'}${c.position.simulated ? ', simulated' : ''}`]]} />
+      {c.eta && <p className="soft small">Estimate, not checked for ambulances. {c.eta.how}</p>}
+      {c.help && !c.help.seen_at && <p className="note"><b>{HELP[c.help.kind]}</b><br />Asked by the driver at {time(c.help.at)}.</p>}
+      {error && <p className="err" role="alert">{error}</p>}
+      {role === 'receiving_hospital' && <Receive c={c} busy={busy} act={act} />}
+      {role === 'sending_hospital' && <Send c={c} busy={busy} act={act} />}
+      {role === 'ambulance_service' && <Dispatch c={c} busy={busy} act={act} />}
+    </section>
+    {!!c.checklist?.length && c.status === 'open' && answer.state !== 'waiting' && <Prepare c={c} mine={role === 'receiving_hospital'} busy={busy} act={act} />}
+    <Times c={c} />
   </>;
 }
-function Prepare({ t, mine, onFlip }: { t: Transfer; mine: boolean; onFlip(n: Need): void }) {
-  const n = t.needs.filter(x => x.ready).length;
-  return <Card name={mine ? `${t.to?.name} is preparing` : 'Prepare'} sub={`${n} of ${t.needs.length} ready`} icon="list"><div className="track big"><i style={{ width: `${(n / t.needs.length) * 100}%` }} /></div>{(Object.keys(GROUP_LABEL) as NeedGroup[]).map(g => { const l = t.needs.filter(x => x.group === g); return l.length > 0 && <fieldset key={g} className="needs"><legend>{GROUP_LABEL[g]}</legend>{l.map(x => <label key={x.id}><input type="checkbox" checked={x.ready} disabled={mine} onChange={() => onFlip(x)} /><span><b>{x.label}</b>{x.note && <small>{x.note}</small>}</span></label>)}</fieldset>; })}</Card>;
+type Act = (f: () => Promise<Case>, done: string) => void;
+interface Part { c: Case; busy: boolean; act: Act }
+/** A line of text that is asked for before something is done. */
+function Ask({ label, go, busy, onGo, onBack, optional, start = '' }: { label: string; go: string; busy: boolean; onGo(text: string): void; onBack(): void; optional?: boolean; start?: string }) {
+  const [text, setText] = useState(start);
+  return <form onSubmit={e => { e.preventDefault(); if (text.trim() || optional) onGo(text.trim()); }}><label>{label}<input autoFocus maxLength={280} value={text} onChange={e => setText(e.target.value)} /></label><p className="soft small">Do not write names, phone numbers or ID numbers.</p><div className="two"><button type="button" className="plain" onClick={onBack}>Back</button><button className="main" disabled={busy || (!optional && !text.trim())}>{go}</button></div></form>;
 }
-function Patients({ incoming, outgoing, onOpen, onAdd }: { incoming: Transfer[]; outgoing: Transfer[]; onOpen(t: Transfer): void; onAdd(): void }) {
-  const [q, setQ] = useState(''), rows = [...outgoing.map(t => ({ t, way: t.to ? `To ${t.to.name}` : 'Not sent yet' })), ...incoming.map(t => ({ t, way: `From ${t.from.name}` }))].filter(({ t }) => `${t.patient.name} ${t.patient.hospitalId}`.toLowerCase().includes(q.trim().toLowerCase()));
-  return <div className="inner"><div className="inrow"><h2>Patients</h2><button className="main" onClick={onAdd}>Add a patient</button></div><p>Only hospital and clinic staff can add or change records.</p><label>Find a patient<input type="search" placeholder="Name or hospital ID" value={q} onChange={e => setQ(e.target.value)} /></label>
-    <div className="tablebox"><table><thead><tr><th>Patient</th><th>Urgency</th><th>Moving</th><th>Status</th><th>Arrives</th><th><span className="vh">Open</span></th></tr></thead><tbody>{rows.map(({ t, way }) => <tr key={t.id}><td><b>{who(t)}</b><small>{t.patient.hospitalId || 'No hospital ID'}</small></td><td><Urgent u={t.patient.urgency} /></td><td>{way}</td><td><Status t={t} /></td><td>{time(t.times.arrives)}</td><td><button className="plain" aria-label={`Open ${t.patient.name}`} onClick={() => onOpen(t)}>{t.status === 'draft' ? 'Continue' : 'Open'}</button></td></tr>)}</tbody></table></div>{!rows.length && <p>No patient matches. Check the spelling, or add the patient.</p>}</div>;
+function Receive({ c, busy, act }: Part) {
+  const [ask, setAsk] = useState<'' | 'limits' | 'decline' | 'missing' | 'gate'>(''), answer = c.hospital_answer.state, can = c.status === 'open' && c.driver_step !== 'reached_hospital';
+  const send = (a: Raw.AnswerIn, done: string) => act(() => server.answer(c.id, a), done), late = c.status === 'waiting_for_confirmation' || c.driver_step === 'reached_hospital';
+  if (ask === 'limits') return <Ask label="What are the limits?" go="Accept with limits" busy={busy} onBack={() => setAsk('')} onGo={t => { setAsk(''); send({ answer: 'accepted_with_limits', limits: t }, 'Accepted with limits'); }} />;
+  if (ask === 'decline') return <Ask label="Why can you not take the patient?" go="Decline" busy={busy} onBack={() => setAsk('')} onGo={t => { setAsk(''); send({ answer: 'declined', reason: t }, 'Declined. The other hospital was told.'); }} />;
+  if (ask === 'missing') return <Ask label="Anything to add? Optional" optional go="Patient is not here" busy={busy} onBack={() => setAsk('')} onGo={t => { setAsk(''); act(() => server.notArrived(c.id, t || undefined), 'Reported as not here'); }} />;
+  if (ask === 'gate') return <Ask label="Which gate should the ambulance use?" go="Tell the driver" busy={busy} start={c.readiness?.entry_gate ?? ''} onBack={() => setAsk('')} onGo={t => { setAsk(''); act(() => server.gate(c.id, t), 'The driver was told'); }} />;
+  return <>
+    {answer === 'waiting' && can && <><button className="main" disabled={busy} onClick={() => send({ answer: 'accepted' }, 'Accepted. The other hospital was told.')}>Accept the patient</button><div className="two"><button className="plain" disabled={busy} onClick={() => setAsk('limits')}>Accept with limits</button><button className="plain" disabled={busy} onClick={() => setAsk('decline')}>Decline</button></div></>}
+    {late && !c.confirmation?.hospital_at && <><button className="main" disabled={busy} onClick={() => act(() => server.received(c.id), 'Patient received')}>Patient received</button><button className="plain" disabled={busy} onClick={() => setAsk('missing')}>The patient is not here</button></>}
+    {can && answer !== 'waiting' && <><p className="soft">Entrance told to the driver: <b>{c.readiness?.entry_gate}</b></p><button className="plain" disabled={busy} onClick={() => setAsk('gate')}>Change the entrance</button></>}
+  </>;
 }
-function Column({ side, children }: { side: 'left' | 'right'; children: ReactNode }) {
-  const lean = (e: UIEvent<HTMLDivElement>) => { const col = e.currentTarget; if (calm || col.scrollHeight <= col.clientHeight) return; col.querySelectorAll<HTMLElement>('.card').forEach(c => { const h = c.offsetHeight, t = c.offsetTop - col.scrollTop, m = h > 330 ? 7 : 38, a = Math.min(1, Math.max(0, -t / h)), b = Math.min(1, Math.max(0, (t + h - col.clientHeight) / h)); c.style.setProperty('--sx', `${a * m - b * m}deg`); c.style.setProperty('--sc', String(1 - Math.max(a, b) * (h > 330 ? 0.02 : 0.1))); c.style.transformOrigin = a > b ? '50% 100%' : '50% 0'; }); };
-  return <div className={`col ${side}`} onScroll={lean}>{children}</div>;
+function Send({ c, busy, act }: Part) {
+  const [ask, setAsk] = useState<'' | 'hospital' | 'cancel'>(''), [found, setFound] = useState<Raw.ShortlistHospital[] | null>(null), [to, setTo] = useState(''), [why, setWhy] = useState(''), declined = c.hospital_answer.state === 'declined', { error, run } = useRun();
+  useEffect(() => { if (ask === 'hospital') void run(async () => setFound((await server.shortlist(c.needs ?? [], c.id)).hospitals.filter(h => h.id !== c.receiving_hospital?.id && h.id !== c.sending_hospital?.id))); }, [ask]);
+  if (c.status !== 'open' || c.driver_step === 'reached_hospital') return c.next_action === 'check_not_arrived' ? <p className="note">The hospital says that the patient has not come. Call them and the ambulance service.</p> : null;
+  if (ask === 'cancel') return <Ask label="Why is the transfer cancelled?" go="Cancel the transfer" busy={busy} onBack={() => setAsk('')} onGo={t => { setAsk(''); act(() => server.cancelCase(c.id, t), 'Transfer cancelled'); }} />;
+  if (ask === 'hospital') return <fieldset><legend>Choose another hospital</legend>{error && <p className="err">{error}</p>}{!found && !error && <p role="status">Looking</p>}<Hospitals list={found ?? []} to={to} onPick={setTo} />{!declined && <label>Why change?<input maxLength={280} value={why} onChange={e => setWhy(e.target.value)} /></label>}<div className="two"><button className="plain" onClick={() => setAsk('')}>Back</button><button className="main" disabled={busy || !to || (!declined && !why.trim())} onClick={() => act(() => server.changeHospital(c.id, to, why.trim() || undefined), 'The new hospital was asked')}>Ask this hospital</button></div></fieldset>;
+  return <>{declined && <p className="note">This hospital declined. Choose another one now.</p>}<button className={declined ? 'main' : 'plain'} disabled={busy} onClick={() => setAsk('hospital')}>Choose another hospital</button><button className="link" disabled={busy} onClick={() => setAsk('cancel')}>Cancel the transfer</button></>;
 }
-function Card({ name, sub, icon, children }: { name: string; sub: string; icon: HIcon; children: ReactNode }) {
-  const [on, setOn] = useState(true);
-  return <section className="card" aria-label={name}><div className="cardhead"><span className="tile"><I name={icon} /></span><div><h2>{name}</h2><p>{sub}</p></div><button className="switch" role="switch" aria-checked={on} aria-label={`Show ${name.toLowerCase()}`} onClick={() => setOn(!on)}><i /></button></div>{on && children}</section>;
+export function Hospitals({ list, to, onPick }: { list: Raw.ShortlistHospital[]; to: string; onPick(id: string): void }) {
+  return <div className="opts">{list.map(h => <label key={h.id}><input type="radio" name="to" checked={to === h.id} onChange={() => onPick(h.id)} /><span><b>{h.name}</b><small className={h.matches ? 'okay' : 'due'}>{h.matches ? 'Has what you asked for' : `Missing: ${h.missing.map(n => NEED[n]).join(', ')}`}</small><small>{h.status_note}</small></span><strong>{Math.round(h.estimate.minutes)} min</strong></label>)}</div>;
+}
+function Dispatch({ c, busy, act }: Part) {
+  const [open, setOpen] = useState(!c.ambulance), [free, setFree] = useState<Raw.FreeAmbulance[] | null>(null), [car, setCar] = useState(''), [why, setWhy] = useState(''), [ask, setAsk] = useState(false), { error, run } = useRun(), toast = useToast(), can = c.status === 'open';
+  useEffect(() => { if (!open || !can) return; const go = () => void run(async () => { const l = await server.freeAmbulances(c.id); setFree(l); setCar(id => (l.some(x => x.id === id) ? id : '')); }); go(); const t = setInterval(go, 10000); return () => clearInterval(t); }, [open, can, c.id]);
+  const picked = free?.find(x => x.id === car), basic = picked?.type === 'basic' && c.ambulance_type === 'advanced', reason = !!c.ambulance || basic;
+  const drive = (action: 'start' | 'stop') => void run(async () => { await server.simulatedDrive(c.id, action); toast(action === 'start' ? 'A SIMULATED ambulance is driving this transfer' : 'The simulated ambulance has stopped'); });
+  if (ask) return <Ask label="How do you know that the crew has finished?" go="Free the ambulance" busy={busy} onBack={() => setAsk(false)} onGo={t => { setAsk(false); act(() => server.freeAmbulance(c.id, t), 'The ambulance is free'); }} />;
+  return <>
+    {c.help && !c.help.seen_at && <button className="main" disabled={busy} onClick={() => act(() => server.helpSeen(c.id), 'The driver knows that you saw it')}>I am helping the driver</button>}
+    {c.next_action === 'free_ambulance' && <button className="main" onClick={() => setAsk(true)}>Free the ambulance</button>}
+    {can && open && <fieldset><legend>{c.ambulance ? 'Send another ambulance' : 'Choose an ambulance'}</legend>{error && <p className="err" role="alert">{error}</p>}<div className="opts">{(free ?? []).map(x => <label key={x.id}><input type="radio" name="car" checked={car === x.id} onChange={() => setCar(x.id)} /><span><b>{x.id}</b><small>{x.driver_name}, {TYPE[x.type].toLowerCase()}</small>{x.warnings.map(w => <small key={w} className="due">{w}</small>)}</span><strong>{Math.round(x.estimate.minutes)} min</strong></label>)}</div>{free && !free.length && <p>No ambulance is free right now. This list updates by itself.</p>}{!free && !error && <p role="status">Looking for free ambulances</p>}
+      {picked && reason && <label>{basic ? 'Why is a basic ambulance safe for this patient?' : 'Why change the ambulance?'}<input maxLength={280} value={why} onChange={e => setWhy(e.target.value)} /></label>}
+      <button className="main" disabled={busy || !car || (reason && !why.trim())} onClick={() => act(() => server.assign(c.id, { ambulance_id: car, ...(c.ambulance ? { reason: why.trim() } : {}), ...(basic ? { basic_reason: why.trim() } : {}) }).then(x => { setOpen(false); return x; }), `${car} was sent`)}>{c.ambulance ? 'Change the ambulance' : 'Send this ambulance'}</button></fieldset>}
+    {can && c.ambulance && c.driver_step !== 'reached_hospital' && <button className="link" onClick={() => setOpen(!open)}>{open ? 'Keep this ambulance' : 'Change the ambulance'}</button>}
+    {can && c.ambulance && c.simulated && <fieldset className="simbox"><legend>Demo only</legend><div className="two"><button className="plain" onClick={() => drive('start')}>Simulate the drive</button><button className="plain" onClick={() => drive('stop')}>Stop it</button></div></fieldset>}
+  </>;
+}
+function Prepare({ c, mine, busy, act }: Part & { mine: boolean }) {
+  const list = c.checklist ?? [], n = list.filter(x => x.status === 'ready').length;
+  return <Card name={mine ? 'Prepare' : `${c.receiving_hospital?.name} is preparing`} sub={`${n} of ${list.length} ready`} icon="list"><div className="track big"><i style={{ width: `${(n / list.length) * 100}%` }} /></div><fieldset className="needs"><legend>{mine ? 'Tick what is ready' : 'Marked by the hospital'}</legend>{list.map(x => <label key={x.id}><input type="checkbox" checked={x.status === 'ready'} disabled={!mine || busy} onChange={() => act(() => server.checklist(c.id, x.id, x.status === 'ready' ? 'not_started' : 'ready'), 'Saved')} /><span><b>{x.label.en}</b>{x.status === 'arranging' && <small className="due">Being arranged</small>}</span></label>)}</fieldset></Card>;
+}
+function Times({ c }: { c: Case }) {
+  const t = usePoll(() => server.timeline(c.id), 20000, [c.id, c.updated_at]);
+  return <Card name="Times" sub="What happened when" icon="log"><ul className="line">{(t.data?.steps ?? []).map((s, n) => <li key={n}><time dateTime={s.at}>{time(s.at)}</time><span>{s.step in STEP ? STEP[s.step as keyof typeof STEP].done : s.step.replaceAll('_', ' ').replace(/^./, x => x.toUpperCase())}</span></li>)}</ul>{t.error && <p className="err">{t.error}</p>}</Card>;
+}
+
+/** Every transfer of this person, also the finished ones. */
+export function TransferList({ role }: { role: string }) {
+  const { cases, error } = useCases(), [q, setQ] = useState(''), [only, setOnly] = useState<'all' | 'running' | 'over'>('all');
+  const rows = (cases ?? []).filter(c => (only === 'all' || running(c) === (only === 'running')) && `${c.patient_code} ${c.sending_hospital?.name} ${c.receiving_hospital?.name} ${c.ambulance?.id ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const open = (c: Case) => { try { sessionStorage.setItem(chosenKey, c.id); } catch { /* private window */ } location.hash = '/transfers'; };
+  const cell = (label: string, v: ReactNode) => <td data-label={label}>{v}</td>;
+  return <div className="page card"><div className="inner"><div className="inrow"><h2>Transfers</h2>{role === 'sending_hospital' && <button className="main" onClick={() => { location.hash = '/send'; }}>Send a patient</button>}</div><p>Patients are shown by code. RAAHI keeps no names, phone numbers or documents.</p>
+    <div className="find"><label>Find a transfer<input type="search" placeholder="Code, hospital or ambulance" value={q} onChange={e => setQ(e.target.value)} /></label><div className="pick">{([['all', 'All'], ['running', 'Running'], ['over', 'Finished']] as const).map(([v, t]) => <button key={v} aria-pressed={only === v} onClick={() => setOnly(v)}>{t}</button>)}</div></div>
+    {error && <p className="err" role="alert">{error}</p>}
+    {rows.length > 0 && <div className="tablebox"><table><thead><tr><th>Patient code</th><th>Urgency</th><th>From</th><th>To</th><th>Status</th><th>Started</th><th><span className="vh">Open</span></th></tr></thead><tbody>{rows.map(c => <tr key={c.id}>{cell('Code', <b>{c.patient_code}</b>)}{cell('Urgency', <Urgent c={c} />)}{cell('From', c.sending_hospital?.name)}{cell('To', c.receiving_hospital?.name)}{cell('Status', <Status c={c} />)}{cell('Started', time(c.created_at))}{cell('', running(c) && <button className="plain" aria-label={`Open ${c.patient_code}`} onClick={() => open(c)}>Open</button>)}</tr>)}</tbody></table></div>}
+    {cases && !rows.length && <p>{cases.length ? 'No transfer matches.' : 'No transfers yet.'}</p>}{!cases && !error && <p role="status">Loading</p>}</div></div>;
 }

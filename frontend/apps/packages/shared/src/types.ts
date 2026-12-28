@@ -6,8 +6,8 @@ export type RoadStatus = 'open' | 'partial' | 'closed' | 'uncertain';
 export const ROAD_STATUSES: RoadStatus[] = ['open', 'partial', 'closed', 'uncertain'];
 export const STATUS_LABEL: Record<RoadStatus, string> = { open: 'Open', partial: 'Partial', closed: 'Closed', uncertain: 'Uncertain' };
 
-export type IncidentCategory = 'crash' | 'congestion' | 'signal';
-export const CATEGORY_LABEL: Record<IncidentCategory, string> = { crash: 'Crash', congestion: 'Congestion', signal: 'Signal' };
+export type IncidentCategory = 'crash' | 'congestion' | 'signal' | 'blockage' | 'breakdown' | 'other';
+export const CATEGORY_LABEL: Record<IncidentCategory, string> = { crash: 'Crash', congestion: 'Congestion', signal: 'Signal', blockage: 'Blockage', breakdown: 'Breakdown', other: 'Other problem' };
 export type VehicleClass = 'all' | 'car' | 'two_wheeler' | 'heavy';
 export const VEHICLE_LABEL: Record<VehicleClass, string> = { all: 'All vehicles', car: 'Cars', two_wheeler: 'Two-wheelers', heavy: 'Heavy vehicles' };
 
@@ -37,6 +37,11 @@ export interface Incident {
   cctv: 'live' | 'offline' | 'none';
   evidence: Evidence[];
   decisions: Decision[];
+  /** The roads near the reports, each with the directions it runs in. To close a road, one of these must be chosen. */
+  choices?: { road: string; ways: { key: string; label: string; path: LngLat[] }[] }[];
+  /** The road and direction of the standing decision. */
+  chosen?: { road: string; way: string } | null;
+  conflict?: boolean;
 }
 
 export interface StatusDecision {
@@ -46,6 +51,9 @@ export interface StatusDecision {
   reason: string;
   /** The version the reviewer was looking at. The backend rejects the update if it is out of date. */
   expectedVersion: number;
+  /** Which road and direction, from Incident.choices. The server needs them for closed and partial. */
+  road?: string;
+  way?: string;
   /** Required to reopen a closed road. */
   freshConfirmation?: boolean;
 }
@@ -105,4 +113,5 @@ export const PASS_LABEL: Record<Passability, string> = { all_moving: 'All lanes 
 export interface Report { requestId: string; position: LngLat; edgeId?: string; towards?: string; kind: ReportKind; passability: Passability; observedAt: string }
 export interface ReportReceipt { incidentId: string; merged: boolean }
 
-export interface Session { token: string; name: string; role: 'driver' | 'reviewer' | 'hospital' }
+/** `role` says which kind of screens; `account` is the exact role on the server, which decides what is allowed. */
+export interface Session { token: string; name: string; role: 'driver' | 'reviewer' | 'hospital' | 'dispatcher' | 'authority'; account?: 'sending_hospital' | 'receiving_hospital' | 'ambulance_service' | 'driver' | 'operator' | 'authority' }

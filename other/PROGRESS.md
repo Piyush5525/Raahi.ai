@@ -306,6 +306,7 @@ Resume from here with "continue". Before: 1168 tests, slowest of 20 cases at onc
 | 2A five hospitals, 18 access features, 2D and 3D map, previews, operator checks | done. 0 access points verified; ambulance routing off |
 | bus recordings | audited: 0 of 1,099,268 records are in Gurugram (`docs/DATASET_AUDIT.md`) |
 | tests | 1,614 of 1,614 pass (1,538 old, 76 new); browser test of the new page passes |
+| new screens joined to the server | done: `docs/FRONTEND_BACKEND_INTEGRATION.md`, `docs/BROWSER_TEST_REPORT.md`. One address for all: http://127.0.0.1:8000/. 1,649 server tests, 48 shared tests, 58 older browser tests and all new browser steps pass |
 | next | waits for the owner. Open: evening traffic check, TomTom permission, visits to the hospitals (`docs/MANUAL_REQUIREMENTS.md`) |
 
 Not pushed to GitHub: the owner said so for V1.

@@ -6,6 +6,7 @@ ESTIMATES, NOT VALIDATED FOR AMBULANCES. The shortlist is plain rules, not AI, a
 import math
 from datetime import timedelta
 
+from route_engine import CLOSED
 from workflow_text import NEEDS
 
 LABEL = "estimate, not validated for ambulances"
@@ -48,6 +49,11 @@ class Arrivals:
     def __init__(self, service, cfg):
         self.service, self.env, self.cfg = service, service.env, cfg
         self.kept = {}  # (a, b) -> (when, estimate): working one out keeps every other user waiting
+
+    def closed(self):
+        """The road segments that are closed now, as verified by an operator."""
+        with self.service.lock:
+            return frozenset(i for i, s in self.env.engine.board.state().items() if s[0] == CLOSED)
 
     def between(self, a, b):
         """From a to b, both (lat, lon): {"estimate": what may be shown, "path": points, "roads": [(name, metres)]}.

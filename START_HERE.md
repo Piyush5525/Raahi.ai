@@ -1,38 +1,60 @@
 # Start here
 
-**Newest: the Gurugram hospital map (V1).** How to start it: [other/docs/LOCAL_SETUP.md](other/docs/LOCAL_SETUP.md).
-
-**New: patient transfers (backend only, no screens yet).** To see one whole SIMULATED transfer run by itself, about a minute:
-
-```powershell
-.\.venv\Scripts\python.exe backend\scripts\run_workflow.py
-```
-
-To run the backend for the new screens, use `backend\src\api_run.py`. The person building the screens starts with
-[frontend/handoff/README.md](frontend/handoff/README.md). Everything below is about the **old** routing demo.
-
-This is a practice system. The ambulance is **SIMULATED**. Times are guesses, not tested on real ambulances.
+This is a practice system. Ambulances, patients and beds are **made up**. Times are guesses, not tested on real ambulances.
 Do not use it for a real patient.
 
 ## 1. Start it
 
-Open PowerShell in this folder. Type this and press Enter:
+Docker Desktop must be running. Open PowerShell in this folder and run:
 
 ```powershell
-.\.venv\Scripts\python.exe start.py
+powershell -ExecutionPolicy Bypass -File backend\scripts\dev.ps1 services
+powershell -ExecutionPolicy Bypass -File backend\scripts\dev.ps1 backend
 ```
 
-Wait until you see two addresses. The first time can take a few minutes.
-To stop it, press **Ctrl+C** in that window.
+After about half a minute, open **<http://127.0.0.1:8000/>**. Press **Ctrl+C** in the window to stop it.
+First time on a computer? See [other/docs/LOCAL_SETUP.md](other/docs/LOCAL_SETUP.md).
 
-## 2. Open the two screens
+## 2. Sign in
+
+| user | who it is |
+|---|---|
+| `sender` | hospital that sends a patient (Paras) |
+| `receiver` | hospital that takes the patient (Medanta) |
+| `dispatcher` | ambulance service |
+| `driver` | driver of ambulance AMB-01 |
+| `operator` | checks road reports |
+| `authority` | traffic police |
+
+The passwords are in the file `.env` in the folder `backend`, in the lines `RAAHI_DEMO_PASSWORD_...=`.
+Copy only the part after `=`. Do not show this file to anyone.
+
+## 3. One whole transfer
+
+Open a new private window for each user, because one window holds one sign-in.
+
+1. `sender`: **Send a patient**, press a made-up patient, choose Medanta, tick the box, **Send the request**.
+2. `receiver`: **Accept the patient**.
+3. `dispatcher`: choose AMB-01, **Send this ambulance**.
+4. `driver`: **Accept the job**, **Start driving**, **Simulate the drive**, **Show the way**. Then one step after the other.
+5. `receiver`: **Patient received**.
+
+To see traffic and the simulation, open **Routes and traffic** as any user except the driver.
+
+## The older demo in Delhi
+
+```powershell
+.\.venv\Scripts\python.exe start.py --city delhi
+```
+
+### Its two screens
 
 | screen | address | who signs in |
 |---|---|---|
 | Driver (make the window narrow, like a phone) | <http://127.0.0.1:8000/drive/> | `driver` |
 | Operator (make the window wide) | <http://127.0.0.1:8000/ops/> | `operator` |
 
-## 3. Passwords
+### Its passwords
 
 They are in the file named `.env` in the folder `backend`. Open it in Notepad.
 
@@ -41,7 +63,7 @@ They are in the file named `.env` in the folder `backend`. Open it in Notepad.
 
 Copy only the part after `=`. Do not show this file to anyone.
 
-## 4. What to click
+### What to click
 
 On the **driver** screen:
 

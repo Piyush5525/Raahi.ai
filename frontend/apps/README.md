@@ -51,11 +51,14 @@ The files appear in `apps/desktop/release`. They are not signed, so Windows and 
 
 ## Connect the backend
 
-1. Build the endpoints in `docs/API.md`.
-2. In `.env`, set `RAAHI_API_URL` to the backend's address.
-3. The backend must allow requests from `http://localhost:5173` and `app://raahi` (CORS).
+The backend is in `backend/src` of this repository. It serves the built dashboard itself, at http://127.0.0.1:8000/. See `other/docs/FRONTEND_BACKEND_INTEGRATION.md`.
 
-If something differs, `packages/shared/src/httpApi.ts` is the only file to change.
+While you change the screens with `npm run web`, the page comes from another address. Then:
+
+1. In `.env` here, set `RAAHI_API_URL=http://127.0.0.1:8000`.
+2. In `backend/.env`, set `RAAHI_FRONTEND_ORIGINS=http://localhost:5173`.
+
+All server addresses are in `packages/shared/src/backend.ts`. `httpApi.ts` and `httpCare.ts` translate them. The real calls are listed in `other/docs/API_COMPATIBILITY.md`; `docs/API.md` and `docs/API-HOSPITAL.md` are the first plan.
 
 ## Keys
 

@@ -187,7 +187,7 @@ class LocalModel:
         self.name = self.folder.name
         self.state = "idle" if self.folder.exists() else "off"
         self.min_gpu_gb, self.min_ram_gb, self.retry_s, self.tried = min_gpu_gb, min_ram_gb, retry_s, None
-        self.lock, self.waking, self.grammars = threading.Lock(), threading.Lock(), {}
+        self.lock, self.waking, self.loading, self.grammars = threading.Lock(), threading.Lock(), threading.Lock(), {}
 
     def wake(self):
         """Start loading in the background if nobody has. Returns the state at once."""
@@ -199,8 +199,12 @@ class LocalModel:
         return self.state
 
     def load(self):
-        if self.state not in ("idle", "loading"):
-            return
+        """Returns when the model is ready or has failed. A second caller waits: two copies fill the GPU."""
+        with self.loading:
+            if self.state in ("idle", "loading"):
+                self._load_or_fail()
+
+    def _load_or_fail(self):
         try:
             short = self._short_of_memory()
             if short:

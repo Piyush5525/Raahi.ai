@@ -4,8 +4,9 @@
 #   services   database, cache and road router in Docker; tables and hospital data. Safe to repeat
 #   map        Gurugram roads from OpenStreetMap (about 56 MB, once), road graph, OSRM files
 #   build      the screens
-#   backend    the server with the built screens: http://127.0.0.1:8000/gurugram/   (Ctrl+C stops it)
-#   frontend   the screens while you change them: http://localhost:5173/gurugram/   (needs backend too)
+#   backend    the server with the built screens: http://127.0.0.1:8000/   (Ctrl+C stops it)
+#   frontend   the screens while you change them: http://localhost:5173/   (needs backend too, and
+#              RAAHI_FRONTEND_ORIGINS=http://localhost:5173 in backend\.env)
 #   health     what is running
 #   verify     a few live requests to TomTom, Google and Cesium. Counts towards your free allowance
 #   report     hospital data quality and access reports
@@ -29,6 +30,7 @@ switch ($Command) {
         if (-not (Test-Path $Python)) { Invoke-Checked { py -3.12 -m venv .venv } }
         Invoke-Checked { & $Python -m pip install -r backend\requirements-backend.txt -r backend\requirements-test.txt }
         Push-Location frontend\web; try { Invoke-Checked { npm ci --no-audit --no-fund } } finally { Pop-Location }
+        Push-Location frontend\apps; try { Invoke-Checked { npm ci --ignore-scripts --no-audit --no-fund } } finally { Pop-Location }
     }
     "services" {
         Invoke-Checked { & $Python backend\src\v1\settings.py }
@@ -45,13 +47,16 @@ switch ($Command) {
         Copy-Item backend\data\gurugram\roads.osm backend\data\gurugram\osrm\roads.osm -Force
         Invoke-Checked { docker run --rm -m 3g -v "$Root\backend\data\gurugram\osrm:/data" $Osrm sh -c "osrm-extract -t 6 -p /opt/car.lua /data/roads.osm && osrm-partition /data/roads.osrm && osrm-customize /data/roads.osrm" }
     }
-    "build" { Push-Location frontend\web; try { Invoke-Checked { npm run build } } finally { Pop-Location } }
+    "build" {
+        Push-Location frontend\web; try { Invoke-Checked { npm run build } } finally { Pop-Location }
+        Push-Location frontend\apps; try { Invoke-Checked { npm run build -w "@raahi/dashboard" } } finally { Pop-Location }
+    }
     "backend" {
         if (Test-Port $Port) { throw "Port $Port is in use. Is the server running already? Or choose another: -Port 8010" }
         $env:RAAHI_AI = "off"   # V1 uses no AI model and no GPU
         & $Python backend\src\api_run.py --port $Port
     }
-    "frontend" { Push-Location frontend\web; try { npm run dev } finally { Pop-Location } }
+    "frontend" { Push-Location frontend\apps; try { npm run web } finally { Pop-Location } }
     "health" {
         docker ps --filter "name=raahi-v1" --format "{{.Names}}  {{.Status}}  {{.Ports}}"
         foreach ($p in 5432, 6379, 5000, $Port, 5173) { "port $p : " + $(if (Test-Port $p) { "in use" } else { "free" }) }
@@ -59,6 +64,9 @@ switch ($Command) {
     }
     "verify" { & $Python backend\src\v1\verify.py }
     "report" { Invoke-Checked { & $Python backend\src\v1\quality.py } }
-    "test" { Invoke-Checked { & $Python -m pytest -q } }
+    "test" {
+        Invoke-Checked { & $Python -m pytest -q }
+        Push-Location frontend\apps; try { Invoke-Checked { npm test } } finally { Pop-Location }
+    }
     "stop" { Invoke-Compose --profile routing stop; Write-Host "Stopped. The data is kept. A server started with 'backend' is stopped with Ctrl+C in its own window." }
 }

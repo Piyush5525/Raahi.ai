@@ -85,3 +85,7 @@ dialog{border:0;padding:0;background:none;color:inherit;max-width:min(430px,calc
 @media(max-width:899px){.app{height:auto;min-height:100%;overflow:visible}.stagebox{height:380px}.cols{position:relative;padding-top:392px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start;padding-bottom:84px}.cols::before{content:"";position:absolute;inset:372px 0 0;background:light-dark(#dde1fb,#0e1027);border-radius:20px 20px 0 0}.col{position:relative;inset:auto;width:auto;overflow:visible;padding:0 12px 12px;mask:none}.head h1,.clock{display:none}.head{flex-wrap:wrap}.zoom{right:10px;top:255px;transform:none}.dock{position:fixed}.mapnote{bottom:auto;top:325px}.page{position:relative;inset:auto;margin:0 12px;top:74px;overflow:visible}.signal{grid-template-columns:minmax(0,1fr)}.toast{position:fixed}.login{grid-template-columns:minmax(0,1fr)}.loginmap{display:none}}
 @media(max-width:560px){.dock span{display:none}.seg button{padding:0 10px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* flat map, map credit, account name */
+.flat{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}.flat:active{cursor:grabbing}.credit{position:absolute;right:8px;bottom:4px;font-size:12px;background:var(--bg);border-radius:8px;padding:1px 8px}.credit a{color:inherit}
+.who{margin-left:auto}.who .ic{width:18px;height:18px}.who span{color:var(--soft)}
+.head h1{text-shadow:0 0 6px var(--bg),0 0 12px var(--bg),0 0 18px var(--bg)}
