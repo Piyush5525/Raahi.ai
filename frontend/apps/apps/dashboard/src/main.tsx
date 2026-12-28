@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { renew } from './fresh';
 import './sheets.css';
+import './traffic/traffic.css';
 
 addEventListener('vite:preloadError', () => { renew(); });
 

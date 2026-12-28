@@ -319,6 +319,7 @@ Resume from here with "continue". Before: 1168 tests, slowest of 20 cases at onc
 | zero-cost mode switched off by the owner: Google, Mapbox, Mappls, Cesium on, with daily limits | done. Mappls answers 401 until this computer's address is allowed in its console |
 | redesign, phases 0, 1, 2 and 2b: 3D city, new live map, traffic on the way in front of the ambulance | done, accepted by the owner |
 | redesign, phase 3: Patients, Send a patient and the other sheets, computer and phone, day and night | done |
+| redesign, phase 4: road reports, evidence, decision and activity log; no cameras and no signals (no data) | done |
 | Owner's fixes: Google first, routes, directions, simulator, sharp text | done: Google Maps opens first with Mapbox behind it; main roads instead of lanes; next turn, list of turns, Re-center; simulator starts with a button and drives like a navigation screen; larger times with the arrival clock; sharp text | 
 | next | waits for the owner. Open: `docs/REMAINING_MANUAL_WORK.md`, `docs/MANUAL_REQUIREMENTS.md` |
 

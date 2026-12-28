@@ -3,11 +3,9 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { server, SIMULATOR } from './config';
 import { CityMap, LAYERS, MapContext, missing, useMapConfig, type MapHandle, type MapState } from './components/CityMap';
 import { Broken } from './components/Broken';
-import { Dashboard } from './components/Dashboard';
 import type { IconName } from './components/icons';
 import { Login } from './components/Login';
-import { ActivityLog } from './components/Pages';
-import { ShellContext, type ShellState } from './components/shell';
+import { ShellContext, type Action, type ShellState } from './components/shell';
 import { TabBar } from './components/TabBar';
 import { TopBar } from './components/TopBar';
 import { ripple, SignOutContext, ToastContext } from './components/ui';
@@ -26,6 +24,8 @@ import { ReportPage } from './pages/ReportPage';
 import { SimulatorDoor } from './pages/SimulatorDoor';
 import { SourcesPage } from './pages/SourcesPage';
 import { ShareProvider } from './share';
+import { ActivityLog } from './traffic/ActivityLog';
+import { RoadsPage } from './traffic/RoadsPage';
 
 const MapPage = lazy(() => import('./pages/MapPage').then(m => ({ default: m.MapPage })));
 type Account = NonNullable<Session['account']>;
@@ -38,7 +38,7 @@ const PAGE: Record<string, Page> = {
   send: { id: 'send', name: 'Send a patient', short: 'Send', icon: 'plus', show: () => <SendPatient /> },
   drive: { id: 'job', name: 'My job', short: 'My job', icon: 'ambulance', show: () => <DriverPage /> },
   alerts: { id: 'alerts', name: 'Emergencies', short: 'Alerts', icon: 'bell', show: () => <AlertsPage /> },
-  roads: { id: 'roads', name: 'Road reports', short: 'Reports', icon: 'road', show: () => <Dashboard /> },
+  roads: { id: 'roads', name: 'Road reports', short: 'Live map', icon: 'cube', show: () => <RoadsPage /> },
   report: { id: 'report', name: 'Report incident', short: 'Add report', icon: 'plus', show: r => <ReportPage role={r} /> },
   log: { id: 'log', name: 'Activity log', short: 'Log', icon: 'log', show: () => <ActivityLog /> },
   overview: { id: 'overview', name: 'Overview', short: 'Overview', icon: 'chart', show: r => <OverviewPage role={r} /> },
@@ -124,9 +124,9 @@ function Signed({ session, onSignOut }: { session: Session; onSignOut(): void })
   useEffect(() => steer.settle(), [focused, steer]);
   const map = useMemo<MapState>(() => ({ setScene, map: steer, kind, choose, failed, kinds: KINDS[group], why, layers, setLayer: (l: Layer, on: boolean) => setLayers(o => ({ ...o, [l]: on })), traffic, config, focused, setFocused }), [steer, kind, choose, failed, group, why, layers, traffic, config, focused]);
   useEffect(() => { setFocused(false); setFollow(false); setQuery(''); }, [page.id]);
-  const [hospital, setHospital] = useState(''), [follow, setFollow] = useState(false), [canFollow, setCanFollow] = useState(false), [query, setQuery] = useState('');
+  const [hospital, setHospital] = useState(''), [follow, setFollow] = useState(false), [canFollow, setCanFollow] = useState(false), [query, setQuery] = useState(''), [action, setAction] = useState<Action | null>(null);
   useEffect(() => { if (role === 'sending_hospital' || role === 'receiving_hospital') server.me().then(m => setHospital(m.hospital?.name ?? '')).catch(() => {}); }, [role]);
-  const shell = useMemo<ShellState>(() => ({ night, view, setView, hospital, follow, setFollow, canFollow, setCanFollow, query, setQuery }), [night, view, which, hospital, follow, canFollow, query]);
+  const shell = useMemo<ShellState>(() => ({ night, view, setView, hospital, follow, setFollow, canFollow, setCanFollow, query, setQuery, action, setAction }), [night, view, which, hospital, follow, canFollow, query, action]);
   const title = SIMULATOR ? 'Simulation' : hospital || TITLE[role] || 'RAAHI';
   const live = page.id === PAGE.transfers.id, sheet = SHEETS.includes(page.id);
 
@@ -136,7 +136,7 @@ function Signed({ session, onSignOut }: { session: Session; onSignOut(): void })
         <div className="stagebox" inert={sheet}>{!waiting && <CityMap ref={handle} kind={kind} scene={scene} layers={layers} view={view} night={night} config={config} onFail={onFail} onTraffic={setTraffic} />}</div>
         {sheet && <div className="tabback" aria-hidden="true" />}
         {kind === 'city' && !sheet && <p className="mapcredit">© OpenStreetMap contributors. Buildings and trees are decoration.</p>}
-        <TopBar title={title} online={online} view={view} onView={setView} onNight={() => setNight(!night)} live={live} sheet={sheet} onSend={role === 'sending_hospital' && page.id !== PAGE.send.id ? () => { location.hash = `/${PAGE.send.id}`; } : undefined} />
+        <TopBar title={title} online={online} view={view} onView={setView} onNight={() => setNight(!night)} live={live} sheet={sheet} find={live ? 'Find a transfer or ambulance' : page.id === PAGE.roads.id ? 'Find a road or a place' : undefined} onSend={role === 'sending_hospital' && page.id !== PAGE.send.id ? () => { location.hash = `/${PAGE.send.id}`; } : undefined} />
         {failed && !sheet && <p className="banner" role="alert">{failed} OpenStreetMap is shown instead, without traffic. <button className="link" onClick={() => choose(wanted)}>Try again</button></p>}
         {SIMULATOR && <p className="simonly" role="status">SIMULATION ONLY</p>}
         {config?.mode === 'demo' && <p className="demo" role="status">DEMO SERVER: ambulances, beds and patients are made up</p>}

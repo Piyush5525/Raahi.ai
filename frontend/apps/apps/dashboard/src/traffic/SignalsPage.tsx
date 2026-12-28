@@ -1,8 +1,7 @@
-import { clock, errorText, SIGNAL_LABEL, timeAgo, type Signal, type SignalMode } from '@raahi/shared';
+import { errorText, SIGNAL_LABEL, timeAgo, type Signal, type SignalMode } from '@raahi/shared';
 import { useState } from 'react';
 import { api } from '../config';
-import { Dialog } from './Dialog';
-import { usePoll } from './ui';
+import { Dialog } from '../components/Dialog';
 
 /** Not part of V1 and not in any menu. Kept for later. */
 export function SignalsPage({ signals, onSaved }: { signals: Signal[]; onSaved(s: Signal, message: string): void }) {
@@ -13,9 +12,4 @@ export function SignalsPage({ signals, onSaved }: { signals: Signal[]; onSaved(s
       <fieldset><legend>Signal mode</legend><div className="pick">{(Object.keys(SIGNAL_LABEL) as SignalMode[]).map(m => <button key={m} aria-pressed={s.mode === m} onClick={() => (m === 'outage' ? setOutage(s) : void save(s, m))}>{SIGNAL_LABEL[m]}</button>)}</div></fieldset></div>)}
     {outage && <Dialog title="Confirm the outage" onClose={() => setOutage(null)}><p>A missing feed alone cannot confirm a fault at {outage.junction}. Who confirmed it?</p>{['Officer at the junction', 'Traffic authority'].map(b => <button className="main" key={b} onClick={() => void save(outage, 'outage', b)}>{b}</button>)}<button className="plain" onClick={() => setOutage(null)}>Not confirmed yet</button></Dialog>}
   </div>;
-}
-/** Every decision on the road reports that the server still lists. */
-export function ActivityLog() {
-  const { data, error } = usePoll(() => api.listIncidents(), 15000, []), all = (data ?? []).flatMap(i => i.decisions.map(d => ({ i, d }))).sort((a, b) => b.d.at.localeCompare(a.d.at));
-  return <div className="page card"><div className="inner"><h2>Activity log</h2><p>Published road decisions</p>{error && <p className="err" role="alert">{error}</p>}<ul className="line">{all.map(({ i, d }, n) => <li key={n}><time dateTime={d.at}>{clock(d.at)}</time><span><b>{i.road}</b><small>{d.reviewer}: {d.text}</small></span></li>)}</ul>{data && !error && !all.length && <p>No road decisions published yet.</p>}{!data && !error && <p role="status">Loading</p>}</div></div>;
 }
