@@ -1,6 +1,7 @@
-import type { LngLat, Raw, StepName } from '@raahi/shared';
+import { lineLength, type LngLat, type Raw, type StepName } from '@raahi/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { useMap, useScene } from '../components/CityMap';
+import { drivenOn, TurnBanner } from '../components/Directions';
 import { ago, Card, Cols, Column, Facts, useRun, useToast, Zoom } from '../components/ui';
 import { server } from '../config';
 import { HELP, KIT, NEED, PRIORITY, running, stage, STEP, useCases, useWays, type Case } from '../hospital/care';
@@ -34,7 +35,7 @@ function Job({ c, onChange, toast }: { c: Case; onChange(c: Case): void; toast(t
   const { busy, error, setError, run } = useRun(), { map } = useMap(), { inside } = useShare(), [asking, setAsking] = useState(false), [follow, setFollow] = useState(false), ways = useWays(useMemo(() => [c], [c.id, c.driver_step, c.receiving_hospital?.id, c.status, c.ambulance?.id]));
   const step = c.driver_step, here = c.position, home = c.sending_hospital!, goal = c.receiving_hospital!, toPickup = !step || ['accepted', 'started', 'reached_patient'].includes(step), target = toPickup ? home : goal, driving = !!step && MOVING.includes(step), next = c.next_step;
   const act = (f: () => Promise<Case>, done: string) => void run(async () => { onChange(await f()); toast(done); });
-  const at: LngLat | null = here ? [here.lon, here.lat] : null, line = ways[c.id]?.line;
+  const at: LngLat | null = here ? [here.lon, here.lat] : null, line = ways[c.id]?.line, steps = ways[c.id]?.steps ?? [];
   useScene(useMemo(() => ({
     hospitals: [{ id: home.id, name: home.name, at: [home.lon, home.lat] as LngLat, tone: 'from' as const }, { id: goal.id, name: goal.name, at: [goal.lon, goal.lat] as LngLat, tone: 'to' as const }],
     lines: line?.length ? [{ id: 'way', line, tone: 'main' as const }] : [], car: at && { at, lost: !!here?.stale }, follow: follow && !!at,
@@ -42,7 +43,7 @@ function Job({ c, onChange, toast }: { c: Case; onChange(c: Case): void; toast(t
   useEffect(() => { map.fit([[home.lon, home.lat], [goal.lon, goal.lat], ...(at ? [at] : [])]); }, [c.id, goal.id, map]);
 
   const done = step ? ORDER.indexOf(step) : -1, there = inside === goal.id && next === 'reached_hospital';
-  return <Cols title={next ? `Next: ${STEP[next].todo}` : stage(c)[0]} first="right"><Column side="left"><Card name="Steps" sub={`${done + 1} of ${ORDER.length} done`} icon="list"><ol className="line stepsdone">{ORDER.map((s, n) => <li key={s} className={n <= done ? 'did' : ''}><span aria-hidden="true">{n <= done ? '✓' : n + 1}</span><span>{n <= done ? STEP[s].done : STEP[s].todo}</span></li>)}</ol></Card>
+  return <>{at && !here?.stale && driving && step !== 'reached_patient' && line && steps.length > 0 && <TurnBanner steps={steps} driven={drivenOn(line, at)} whole={lineLength(line) * 1000} />}<Cols title={next ? `Next: ${STEP[next].todo}` : stage(c)[0]} first="right"><Column side="left"><Card name="Steps" sub={`${done + 1} of ${ORDER.length} done`} icon="list"><ol className="line stepsdone">{ORDER.map((s, n) => <li key={s} className={n <= done ? 'did' : ''}><span aria-hidden="true">{n <= done ? '✓' : n + 1}</span><span>{n <= done ? STEP[s].done : STEP[s].todo}</span></li>)}</ol></Card>
     <Equipment c={c} busy={busy} onSave={items => act(() => server.equipmentCheck(c.id, items), 'Checked')} /></Column>
     <Column side="right"><section className="card review" aria-label="My job">
       <div className="eta"><div><strong>{c.eta ? `${Math.max(1, Math.round(c.eta.minutes))} min` : c.patient_code}</strong><span className="soft">{toPickup ? 'Pick up at' : 'Drive to'} {target.name}</span></div>{c.priority && <span className={`tag ${c.priority}`}>{PRIORITY[c.priority]}</span>}</div>
@@ -54,7 +55,7 @@ function Job({ c, onChange, toast }: { c: Case; onChange(c: Case): void; toast(t
       {at && driving && <button className="plain" aria-pressed={follow} onClick={() => setFollow(!follow)}>{follow ? 'Free the map' : 'Keep me in the middle'}</button>}
       {asking ? <fieldset><legend>What do you need?</legend><div className="pick">{Object.entries(HELP).map(([k, t]) => <button key={k} disabled={busy} onClick={() => { setAsking(false); act(() => server.askHelp(c.id, k as Raw.HelpIn['kind'] & string), 'The ambulance service was asked for help'); }}>{t}</button>)}<button onClick={() => setAsking(false)}>Back</button></div></fieldset> : c.status === 'open' && <button className="link" onClick={() => { setAsking(true); setError(''); }}>{c.help ? (c.help.seen_at ? 'Help is coming. Ask again' : 'Help was asked') : 'I need help'}</button>}
       <p className="soft small">{line?.length ? 'Route preview with assumed speeds. Not navigation, not checked for ambulances.' : 'No route is shown: it needs your position.'} Road signs and your judgement come first.</p>
-    </section><ShareCard /></Column><Zoom /></Cols>;
+    </section><ShareCard /></Column><Zoom /></Cols></>;
 }
 function Equipment({ c, busy, onSave }: { c: Case; busy: boolean; onSave(items: Raw.EquipmentIn['items']): void }) {
   const need = c.equipment_needed ?? [], [on, setOn] = useState<Record<string, boolean>>(() => c.equipment_check?.items ?? {});

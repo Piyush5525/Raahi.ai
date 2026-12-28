@@ -10,6 +10,7 @@ import json
 import math
 import pickle
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import yaml
@@ -130,6 +131,14 @@ class GurugramEnvironment(Environment):
     def __init__(self, now=None):
         self.pilot = load()
         self.engine = self.pilot.engine()
+        rule = CFG["engine"]
+        self.engine.router.turn_s = rule["turn_s"], rule["uturn_s"]
+        slow = lambda e: not e.name and e.highway in ("residential", "service", "living_street", "unclassified")
+        self.engine.router.speeds = [replace(s, kmh=k, low_kmh=k * s.low_kmh / s.kmh, high_kmh=k * s.high_kmh / s.kmh) if slow(e) and s.kmh > (k := rule["lane_kmh"]) else s
+                                     for e, s in zip(self.engine.router.net.edges, self.engine.router.speeds)]
+        for h in DEMO["hospitals"]:
+            if h["id"] in rule["address_road"]:
+                self.engine.front(self.xy(h["lat"], h["lon"]), rule["address_road"][h["id"]])
         self.info = {"centre": CFG["centre"], "radius_m": PLACE["radius_m"], "attribution": ATTRIBUTION, "bus_data_until": "none, all speeds are assumptions",
                      "starts": [{"id": h["id"], "lat": h["lat"], "lon": h["lon"], "en": h["name"], "hi": h["name"]} for h in DEMO["hospitals"]]}
 

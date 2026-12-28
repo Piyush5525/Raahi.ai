@@ -410,3 +410,12 @@ Phase 6 (28 December 2026):
 228. The line on a transfer card shows the steps of the driver, not the distance driven. A vehicle without a known place is not drawn; an old place is grey and says so.
 229. The buildings and trees of the 3D city are decoration, and the map says so. Roads and hospitals are real.
 230. The page of capacity shows its note above the form, and page titles are visible again, because the new top bar shows the hospital and not the page.
+231. Google Maps is the map that opens first, for every role, as the owner asked. When Google does not load or is switched off, Mapbox takes its place, and our own map is the last one. The daily limits were raised to 300 openings and 150 routes, which stays below Google's free amounts. The simulator keeps our own map, because simulated traffic does not belong on Google's.
+232. The strip "Hospital access unverified" was removed from the map at the owner's request. The fact stays in the route details ("Access: Entrances not verified"), and `ambulance_access_verified` stays false.
+233. ASSUMPTIONS for Gurugram routes: a turn costs 8 s, a U-turn 30 s, and an unnamed lane is driven at 12 km/h at most. Without them the engine crossed housing areas to save a few metres.
+234. Ways to and from Medanta start and end on Chowdhury Baktawar Singh Road, the road in its published address, on either side. This is not an entrance and does not claim to be one.
+235. Turn-by-turn directions are read from the map (our engine) or from the provider of the map on the screen (Google, Mapbox), and never mixed. For a real ambulance they start from its real GPS place; only the simulator moves an ambulance by itself.
+236. A person who drags the map lets it go; it comes back only with "Re-center".
+237. The simulator can be started with a button (`POST /v1/simulator/start`, operator, authority and ambulance service). The command is fixed; nothing from the request is used. It listens only on this computer, like before.
+238. Cards no longer lean or tilt, and nothing with words on it sits between two pixels, because both made letters soft. Panels are less transparent. Colours, fonts and the sign-in page are unchanged.
+239. The browser keeps files of older builds for 7 days, tries a map again before it gives up, and renews the page once when its files are gone. Before, a new build broke the maps of a page that was open.

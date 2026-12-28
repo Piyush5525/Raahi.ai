@@ -2,6 +2,14 @@
 
 No endpoint, event or field is renamed or removed without a line here. New ones are listed too.
 
+## 1.9.0 (29 December 2026)
+
+No endpoint, event or field was renamed or removed.
+
+- New optional field `steps`: `[{m, turn, road, text?}]`, the turns of a way. `m` counts metres from the start of the way. `turn` is `left`, `right`, `slight left`, `sharp right`, `uturn`, `continue`, `roundabout` or `roundabout:side:exit`. When `text` is there, show it as it is. It is in the routes of `GET /v1/routes/compare` and `POST /v1/routes/plan`, in `routes` and `present` of the simulation, and in `GET /v1/cases/{id}/route`, where it counts from the ambulance and is empty without a way on the road map. These are previews, not checked for ambulances.
+- New: `POST /v1/simulator/start` starts the separate simulator on the server's computer. It answers `{started, port}` at once; ask `GET /v1/simulator` until `running` is true.
+- Times of routes are a little longer, because turns now cost time.
+
 ## 1.8.0 (29 December 2026)
 
 No endpoint, event or field was renamed or removed.

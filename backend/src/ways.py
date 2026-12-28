@@ -102,8 +102,42 @@ class Ways:
         return {"mode": "route_preview", "operational": False, "origin": origin, "destination": destination, "routes": routes, "advice": advice,
                 "closed": [self.points([i]) for i in closed], "speeds": SPEEDS, "label": ETA_LABEL, "traffic_included": False}
 
+    @staticmethod
+    def steps(engine, path, offset=0.0):
+        """The turns of a way, each with the metres from its start. From the map alone: a turn may be forbidden or changed on the road."""
+        edges, limit = [engine.router.net.edges[i] for i in path], engine.cfg["turns"]["angle_deg"]
+        starts = [0.0]
+        for e in edges:
+            starts.append(starts[-1] + e.length)
+
+        def change(first, second):  # how far the way turns between the end of one piece of road and the start of another
+            return (second.bearing(0) - first.bearing(first.length) + 180) % 360 - 180
+
+        def side(bend):
+            return "uturn" if abs(bend) > 150 else "right" if bend > 0 else "left"
+
+        out = []
+        for m, action, road in engine.turn_list(path, offset):
+            if action == "continue":  # a slip road without a name bends away little by little, but the driver turns where it begins
+                n = k = min(range(len(edges)), key=lambda i: abs(starts[i] - offset - m))
+                while k > 1 and not edges[k - 1].name and starts[n] - starts[k - 1] < 250:
+                    k -= 1
+                bend = change(edges[k - 1], edges[n]) if 0 < k < n else 0
+                if abs(bend) > limit:
+                    m, action = round(starts[k] - offset), side(bend)
+                    while out and out[-1]["m"] >= m:
+                        out.pop()
+            elif out and action in ("left", "right") and out[-1]["turn"] == action and m - out[-1]["m"] <= 40:  # across a divided road: one turn, not two
+                near = lambda metres: min(range(1, len(edges)), key=lambda i: abs(starts[i] - offset - metres))
+                bend = change(edges[near(out[-1]["m"]) - 1], edges[near(m)])
+                if abs(bend) > limit:
+                    m, action = out.pop()["m"], side(bend)
+            if m >= 0 and (road or action != "continue"):
+                out.append({"m": m, "turn": action, "road": road or ""})
+        return out
+
     def _route(self, engine, n, plan):
-        return {"id": n, "coords": self.points(plan.path), "metres": round(plan.metres), "eta_s": round(plan.eta_s), "eta_low_s": round(plan.eta_low_s),
+        return {"id": n, "steps": self.steps(engine, plan.path, plan.start_offset), "coords": self.points(plan.path), "metres": round(plan.metres), "eta_s": round(plan.eta_s), "eta_low_s": round(plan.eta_low_s),
                 "eta_high_s": round(plan.eta_high_s), "by": main_roads(engine.router.net, plan.path), "gates": len(plan.gates), "warnings": plan.warnings}
 
     def case_route(self, username, role, case_id):
@@ -112,9 +146,10 @@ class Ways:
             case = self.flow._mine(username, role, case_id)
             guide = self.flow._guide(case) if case["ambulance"] and case["status"] == "open" else None
             if not guide:
-                return {"case_id": case_id, "coords": [], "to": None, "estimate": None, "traffic": None}
+                return {"case_id": case_id, "coords": [], "to": None, "estimate": None, "traffic": None, "steps": []}
             return {"case_id": case_id, "coords": [[round(a, 6), round(b, 6)] for a, b in guide["path"]], "to": guide["estimate"]["to"],
-                    "on_road_map": guide["estimate"]["method"] == "road_map", "estimate": guide["estimate"], "traffic": self._traffic(guide)}
+                    "on_road_map": guide["estimate"]["method"] == "road_map", "estimate": guide["estimate"], "traffic": self._traffic(guide),
+                    "steps": self.steps(self.env.engine, guide["segments"]) if guide.get("segments") else []}
 
     def _traffic(self, guide):
         """The colours of the line: only from live speeds. None for a straight line, which follows no road."""
@@ -239,7 +274,7 @@ class Ways:
         net, state, legs = engine.router.net, engine.board.state(), []
         for k, i in enumerate(path):
             offset = start if k == 0 else 0.0
-            seconds = engine.time_of([i], offset, state)[0]
+            seconds = engine.time_of([i], offset, state)[0] + (engine.router.turning(path[k - 1], i) if k else 0.0)
             legs.append({"edge": i, "road": net.edges[i].name, "metres": round(net.edges[i].length, 1), "from": round(offset, 1), "seconds": round(float(seconds), 1), "coords": self.points([i])})
         return legs
 
@@ -250,7 +285,7 @@ class Ways:
         shut = on_path(net, state, path, offset, (CLOSED,)) if now else []
         seconds = None if shut or not path else engine.time_of(path, offset, state)[0]
         present = {"passable": not shut, "eta_s": None if seconds is None else round(float(seconds)), "metres": round(sum(net.edges[i].length for i in path) - offset),
-                   "legs": self._legs(engine, path, offset)} if now else None
+                   "legs": self._legs(engine, path, offset), "steps": self.steps(engine, path, offset)} if now else None
         # an event without a coming place on the route is not on it; the first segment counts only if its middle is still ahead
         ahead = {i for n, i in enumerate(path) if n or net.edges[i].length / 2 > offset}
         here = {e["kind"] for e in shown if ahead & set(e["edges"]) and e["level"] != "free"}

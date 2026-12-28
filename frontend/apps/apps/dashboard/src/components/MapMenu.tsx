@@ -16,7 +16,7 @@ export const LEVEL = { low: 'Moving well', moderate: 'Some traffic', heavy: 'Hea
 /** What the colours mean, and honestly what is known about how fresh they are. */
 export function Legend() {
   const { kind, traffic, layers, why } = useMap();
-  if (!HAS_TRAFFIC[kind]) return <div data-feed="none"><p className="small"><b>Live traffic unavailable</b></p><p className="soft small">{why.google && why.mapbox ? 'Its services are switched off.' : `${MAP_NAME[kind]} has none. Choose Google Maps or Mapbox to see it.`}</p></div>;
+  if (!HAS_TRAFFIC[kind]) return <div data-feed="none">{why.google && why.mapbox ? <><p className="small"><b>Live traffic unavailable</b></p><p className="soft small">Its services are switched off.</p></> : <p className="soft small">“Live traffic” opens {MAP_NAME[why.mapbox ? 'google' : 'mapbox']}, which has it. {MAP_NAME[kind]} does not.</p>}</div>;
   if (!layers.traffic) return <p className="soft small">Live traffic is hidden.</p>;
   const old = traffic.at > 0 && Date.now() - traffic.at > 600000;
   return <div className="legendbox" data-feed={traffic.state}>{kind === 'mapbox' ? <><ul className="legend">{(Object.keys(LEVEL) as (keyof typeof LEVEL)[]).map(l => <li key={l}><i className={l} style={{ background: TRAFFIC_COLOR[l] }} />{LEVEL[l]}</li>)}</ul>
@@ -25,7 +25,7 @@ export function Legend() {
 }
 /** What the lines and signs of our own map mean. Only what is on the map now is explained. On a phone it is folded. */
 export function MapKey({ has, sim }: { /** In the simulation: with the colours of its traffic. */ sim?: boolean; has: { other: boolean; doubt: boolean; blocked: boolean; closed: boolean; partial: boolean; report: boolean } }) {
-  const { kind } = useMap(), [open, setOpen] = useState(() => innerWidth >= 1180);
+  const { kind } = useMap(), [open, setOpen] = useState(() => innerWidth >= 1180 && sim === undefined);
   if (kind !== 'osm' && kind !== 'cesium' && sim === undefined) return null;
   const all: [string, string, string, boolean][] = [['way', '', 'Selected route', true], ['other', '', 'Other route', has.other], ['doubt', '', 'Uncertain route', has.doubt], ['blocked', '', 'Blocked route', has.blocked], ['shut', '', 'Closed road', has.closed], ['slow', '', 'Partly blocked', has.partial], ['sign', '?', 'Unverified report', has.report], ['sign h', 'H', 'Hospital', true], ...(sim ? [['jam low', '', 'Free flow', true], ['jam moderate', '', 'Moderate', true], ['jam heavy', '', 'Heavy', true], ['jam severe', '', 'Severe', true]] as [string, string, string, boolean][] : [])], none = sim !== undefined;
   return <div className={`mapkey${open ? '' : ' shut'}`}><button aria-expanded={open} onClick={() => setOpen(!open)}>Legend</button>{open && <ul>{all.filter(x => x[3]).map(([c, s, t]) => <li key={t}><i className={c} aria-hidden="true">{s}</i>{t}</li>)}{none && <li>{sim ? 'No colour: not known' : 'Traffic feed lost: not known'}</li>}</ul>}</div>;
@@ -39,12 +39,14 @@ function ViewOnPhone() {
 export function MapMenu() {
   const m = useMap(), [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (!open) return; const out = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !box.current?.contains(e.target as Node)) setOpen(false); }; document.addEventListener('pointerdown', out); document.addEventListener('keydown', out); return () => { document.removeEventListener('pointerdown', out); document.removeEventListener('keydown', out); }; }, [open]);
+  // our own maps have no live traffic: switching it on opens the map that has it
+  const other = (['mapbox', 'google'] as const).find(k => m.kinds.includes(k) && !m.why[k]);
   const full = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
   return <div className="mapmenu" ref={box}><button className="glass-panel bar square" aria-expanded={open} aria-label={`Map: ${MAP_NAME[m.kind]}. Change the map or what it shows`} onClick={() => setOpen(!open)}><Icon name="layers" /></button>
     {open && <div className="menu card" role="dialog" aria-label="Map settings">
       <fieldset><legend>Map</legend><div className="maps">{m.kinds.map(k => <button key={k} aria-pressed={m.kind === k} disabled={!!m.why[k]} onClick={() => m.choose(k)}><b>{MAP_NAME[k]}</b><small>{m.why[k] ?? (k === 'cesium' && m.config?.off.cesium ? PLAIN_3D : ABOUT[k])}</small></button>)}</div></fieldset>
       <ViewOnPhone />
-      <fieldset><legend>Show on the map</legend>{(Object.keys(LAYER) as Layer[]).map(l => { const no = l === 'traffic' && !HAS_TRAFFIC[m.kind]; return <button key={l} className="layer" role="switch" aria-checked={m.layers[l] && !no} disabled={no} onClick={() => m.setLayer(l, !m.layers[l])}><span>{LAYER[l]}</span><i /></button>; })}</fieldset>
+      <fieldset><legend>Show on the map</legend>{(Object.keys(LAYER) as Layer[]).map(l => { const no = l === 'traffic' && !HAS_TRAFFIC[m.kind]; return <button key={l} className="layer" role="switch" aria-checked={m.layers[l] && !no} disabled={no && !other} onClick={() => { if (no && other) { m.setLayer(l, true); m.choose(other); } else m.setLayer(l, !m.layers[l]); }}><span>{LAYER[l]}</span><i /></button>; })}</fieldset>
       <Legend /><p className="soft small">{m.kind === 'cesium' && m.config?.off.cesium ? 'Roads and buildings: © OpenStreetMap contributors. The ground is flat, and almost all heights of buildings are only illustrative. Cesium ion is switched off.' : SOURCE[m.kind]}</p>
       <div className="two"><button className="plain" onClick={() => { setOpen(false); m.setFocused(true); }}>Only the map</button><button className="plain" onClick={full}>Full screen</button></div>
       <button className="link" onClick={() => { setOpen(false); location.hash = '/sources'; }}>Data sources</button></div>}</div>;

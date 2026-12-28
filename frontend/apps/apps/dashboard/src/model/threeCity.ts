@@ -50,7 +50,7 @@ export class ThreeCity {
   constructor(private el: HTMLElement, private onIncident: (id: string) => void, private onHospital: (id: string) => void, private onLost: () => void) {
     this.phone = el.clientWidth < 900 || matchMedia('(pointer: coarse)').matches;
     this.r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); /* throws without WebGL: the caller then shows ModelCity */
-    this.r.setPixelRatio(Math.min(devicePixelRatio, this.phone ? 1.5 : 2)); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFSoftShadowMap; this.r.shadowMap.autoUpdate = false; this.r.toneMapping = THREE.NoToneMapping;
+    this.r.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1.5), this.phone ? 1.5 : 2)); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFSoftShadowMap; this.r.shadowMap.autoUpdate = false; this.r.toneMapping = THREE.NoToneMapping;
     Object.assign(this.r.domElement.style, { position: 'absolute', inset: '0', width: '100%', height: '100%' }); this.tags.className = 'maptags'; el.append(this.r.domElement, this.tags);
     this.scene.environment = new THREE.PMREMGenerator(this.r).fromScene(new RoomEnvironment(), 0.03).texture; this.scene.add(this.world, this.inc);
     const c = document.createElement('canvas'); c.width = 64; c.height = 8; const g = c.getContext('2d')!; const k = g.createLinearGradient(0, 0, 64, 0); k.addColorStop(0, '#fff0'); k.addColorStop(0.45, '#ffffffc0'); k.addColorStop(0.5, '#fff0'); g.fillStyle = k; g.fillRect(0, 0, 64, 8); this.light = new THREE.CanvasTexture(c); this.light.wrapS = THREE.RepeatWrapping; this.light.repeat.set(1 / 3.4, 1);

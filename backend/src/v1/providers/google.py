@@ -27,7 +27,7 @@ class GoogleRoutes:
     def plan(self, a, b):
         """Up to three ways with their lines and the time that traffic adds, for the Google map only."""
         place = lambda p: {"location": {"latLng": {"latitude": p[0], "longitude": p[1]}}}
-        fields = "duration,staticDuration,distanceMeters,description,warnings,polyline.encodedPolyline"
+        fields = "duration,staticDuration,distanceMeters,description,warnings,polyline.encodedPolyline,legs.steps.distanceMeters,legs.steps.navigationInstruction"
         answer = self.web.ask("POST", URL, headers={"X-Goog-Api-Key": self.web.key or "", "X-Goog-FieldMask": ",".join(f"routes.{f}" for f in fields.split(","))},
                               json={"origin": place(a), "destination": place(b), "travelMode": "DRIVE", "routingPreference": "TRAFFIC_AWARE",
                                     "computeAlternativeRoutes": True, "languageCode": "en"})
@@ -36,10 +36,23 @@ class GoogleRoutes:
         try:
             found = [{"by": [r["description"]] if r.get("description") else [], "metres": r["distanceMeters"], "seconds": seconds(r["duration"]),
                       "calm_seconds": seconds(r["staticDuration"]) if r.get("staticDuration") else None, "path": decode(r["polyline"]["encodedPolyline"]),
-                      "warnings": r.get("warnings", []), "traffic": [], "unknown_share": None, "incidents": []} for r in answer.data.get("routes", [])]
+                      "steps": turns(r), "warnings": r.get("warnings", []), "traffic": [], "unknown_share": None, "incidents": []} for r in answer.data.get("routes", [])]
         except (KeyError, TypeError, ValueError, AttributeError, IndexError):
             return replace(answer, state="unavailable", data=None, why="the reply did not have the expected form")
         return replace(answer, state="ok" if found else "nothing", data=found)
+
+
+def turns(route):
+    out, metres = [], 0
+    for s in (s for leg in route.get("legs") or [] for s in leg.get("steps") or []):
+        how = s.get("navigationInstruction") or {}
+        kind = how.get("maneuver") or ""
+        if kind and kind != "DEPART":
+            side = "left" if "LEFT" in kind else "right" if "RIGHT" in kind else ""
+            turn = "roundabout" if "ROUNDABOUT" in kind else "uturn" if "UTURN" in kind else f"slight {side}" if side and ("SLIGHT" in kind or "RAMP" in kind or "FORK" in kind) else side or "continue"
+            out.append({"m": metres, "turn": turn, "road": "", "text": (how.get("instructions") or "").split("\n")[0]})
+        metres += s.get("distanceMeters") or 0
+    return out
 
 
 def seconds(text):

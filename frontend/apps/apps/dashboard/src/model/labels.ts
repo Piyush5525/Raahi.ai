@@ -3,7 +3,7 @@ import type { Spot } from './engine';
 type Rect = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
 const over = (a: Rect, b: Rect) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 /** Everything that lies over the map now, as it is on the screen: head, cards, buttons, warning, bar at the bottom. */
-export const obstacles = (): DOMRect[] => [...document.querySelectorAll('.head > *, .zoom, .dock, .edge, .access, .mapkey, .banner, .simonly, .simline, .sheet > .col > .card, .grab')].map(e => {
+export const obstacles = (): DOMRect[] => [...document.querySelectorAll('.head > *, .zoom, .dock, .edge, .turnbar, .mapkey, .banner, .simonly, .simline, .sheet > .col > .card, .grab')].map(e => {
   // a card that is scrolled away is still there above the sheet, but nobody sees it
   const r = e.getBoundingClientRect(), s = e.classList.contains('card') ? e.closest('.sheet')?.getBoundingClientRect() : null; if (!s) return r; const y = Math.max(r.top, s.top), x = Math.max(r.left, s.left); return new DOMRect(x, y, Math.max(0, Math.min(r.right, s.right) - x), Math.max(0, Math.min(r.bottom, s.bottom) - y));
 }).filter(r => r.width > 0 && r.height > 0);

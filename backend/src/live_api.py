@@ -320,6 +320,11 @@ def add(app, user, flow, hub=None):
         """Whether the separate simulator runs on this computer. Nothing is simulated here."""
         return door.state()
 
+    @app.post("/v1/simulator/start")
+    def simulator_start(who=only(*simulator.ROLES)):
+        """Starts the separate simulator on this computer. It takes up to a minute; ask GET /v1/simulator until it runs."""
+        return {"started": door.start(), "port": door.port}
+
     @app.post("/v1/hospital/capacity")
     def tell(body: CapacityIn, who=only("receiving_hospital")):
         return live.tell_capacity(who, body.can)

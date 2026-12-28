@@ -58,6 +58,7 @@ function Arrival({ c, plain }: { c: Case; plain?: boolean }) {
     <div className={`arrival${plain ? ' plainly' : ''}`}>
       <strong className={here || c.eta ? undefined : 'words'}>{here ? 'Here' : minutesOf(c) ?? (c.ambulance ? 'No time yet' : 'No ambulance')}</strong>
       {c.ambulance && <b>Ambulance {c.ambulance.id}</b>}
+      {eta && arrivesAt(c) && <b className="arrives">Arrives about {time(arrivesAt(c))}</b>}
       {eta && <span className="quiet">{km(eta.distance_m)} to the {eta.to === 'pickup' ? 'pickup' : 'hospital'}</span>}
       {eta && <span className="quiet">Estimate: {Math.round(eta.minutes_low)} to {Math.round(eta.minutes_high)} min</span>}
       {old && !here && <span className="oldplace">{c.position ? `Old position, seen ${ago(c.position.age_s)}` : 'Position not known'}</span>}

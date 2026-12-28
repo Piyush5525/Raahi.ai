@@ -48,13 +48,25 @@ class MapboxRoutes:
         measured = bool(notes.get("congestion") and notes.get("distance"))  # without both, a share would be a guess
         limits = notes.get("maxspeed") or []
         return {"by": [w for w in leg.get("summary", "").split(", ") if w], "metres": round(r["distance"]), "seconds": round(r["duration"]),
-                "calm_seconds": round(r["duration_typical"]) if r.get("duration_typical") else None, "path": path, "warnings": [],
+                "steps": self._steps(leg), "calm_seconds": round(r["duration_typical"]) if r.get("duration_typical") else None, "path": path, "warnings": [],
                 "traffic": [{"from": x, "to": y, "level": kind} for x, y, kind in runs(level)],
                 "unknown_share": round(sum(d for d, c in zip(far, level) if c == "unknown") / (sum(far) or 1), 3),
                 "jam_share": round(sum(d for d, c in zip(far, level) if c in ("heavy", "severe")) / (sum(far) or 1), 3),
                 "coverage_measured": measured,
                 "limits_known_share": round(sum(not m.get("unknown") and "speed" in m for m in limits) / len(limits), 3) if limits else None,
                 "incidents": [self._incident(i, path) for i in leg.get("incidents", [])]}
+
+    @staticmethod
+    def _steps(leg):
+        out, metres = [], 0.0
+        for s in leg.get("steps") or []:
+            how = s.get("maneuver") or {}
+            if how.get("type") not in ("depart", "arrive"):
+                kind, side = how.get("type") or "", how.get("modifier") or "straight"
+                turn = "roundabout" if kind in ("roundabout", "rotary") else "continue" if side == "straight" else side
+                out.append({"m": round(metres), "turn": turn, "road": s.get("name") or "", "text": how.get("instruction") or ""})
+            metres += s.get("distance") or 0
+        return out
 
     @staticmethod
     def _incident(i, path):

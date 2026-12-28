@@ -6,5 +6,8 @@ import './glass.css';
 import './hospital/live/live.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { renew } from './fresh';
+
+addEventListener('vite:preloadError', () => { renew(); });
 
 createRoot(document.getElementById('root')!).render(<App />);

@@ -1,5 +1,9 @@
 import { lineLength, pointAt, type LngLat } from '@raahi/shared';
-import type { Mark } from './engine';
+import type { CityTrip, Mark } from './engine';
+
+const safe = (t: string) => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+/** An ambulance with its time to go, for the maps of the providers. */
+export const carHtml = (t: CityTrip) => `${AMBULANCE}${t.on && (t.big || t.small) ? `<span class="cartag">${t.big ? `<b>${safe(t.big)}</b>` : ''}${safe(t.small ?? '')}</span>` : ''}`;
 
 /** The drawn marks that every map shares. */
 export const AMBULANCE = '<svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M-14-9H4V7h-18zM4-4h5l5 5v6H4z" fill="#fff"/><path d="M-5-6v9M-9.5-1.5h9" stroke="#d93636" stroke-width="2.800"/><circle cx="-7" cy="8" r="3.600" fill="#1d2147"/><circle cx="8" cy="8" r="3.600" fill="#1d2147"/></svg>';

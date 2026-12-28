@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { LngLat } from '@raahi/shared';
+import { lineLength, type LngLat } from '@raahi/shared';
 import { useMap, useScene } from '../../components/CityMap';
+import { drivenOn, TurnBanner } from '../../components/Directions';
 import { useShell } from '../../components/shell';
 import { TrafficKey } from '../../components/TrafficKey';
 import { Cols, km, usePoll, Zoom } from '../../components/ui';
 import { server } from '../../config';
 import { AHEAD_COLOR, measured } from '../../model/ahead';
-import type { CityTrip, Line, Spot } from '../../model/engine';
+import { HAS_TRAFFIC, type CityTrip, type Line, type Spot } from '../../model/engine';
 import { running, useCases, useWays, type Case } from '../care';
 import { where } from '../parts';
 import { CasePanel } from './CasePanel';
@@ -43,10 +44,13 @@ export function TransfersPage({ role }: { role: string }) {
   useEffect(() => { if (current && !follow) map.fit([current.sending_hospital, current.receiving_hospital, current.position].filter(p => !!p).map(at)); }, [current?.id, current?.receiving_hospital?.id, follow, map]);
   const ready = !!current?.ambulance && !!place;
   useEffect(() => { setCanFollow(ready); if (!ready) setFollow(false); return () => setCanFollow(false); }, [ready, setCanFollow, setFollow]);
-  useEffect(() => { if (follow && current && ready) map.follow(current.id); }, [follow, current?.id, ready, spot, kind, map]);
+  const turns = follow && !!way && way.steps.length > 0 && !!place && !place.stale && !!current && !arrived(current);
+  useEffect(() => { if (follow && current && ready) map.follow(current.id); }, [follow, current?.id, ready, spot, kind, turns, map]);
 
   // the colours on the map are those of every way that is drawn, not only of the chosen one
   const seen = Object.values(ways).filter(w => w.line.length > 1), parts = seen.flatMap(w => w.traffic?.parts ?? [{ fromKm: 0, toKm: 1, level: 'unknown' as const }]);
+  // a map with live traffic of its own shows it already: a key that says "no live traffic" beside it would only confuse
+  const keyed = seen.length > 0 && (!HAS_TRAFFIC[kind] || parts.some(p => p.level !== 'unknown'));
   // another content in the sheet of a phone starts at its top
   useEffect(() => { document.querySelector('.cols > .sheet')?.scrollTo(0, 0); }, [opened, follow, current?.id]);
   const side: Side = role === 'receiving_hospital' ? 'coming' : role === 'sending_hospital' ? 'leaving' : 'all';
@@ -55,7 +59,8 @@ export function TransfersPage({ role }: { role: string }) {
     <>
       {error && <p className="banner" role="alert">{error}{cases && ' Showing the last update.'}</p>}
       {!error && cases && !live && <p className="banner" role="status">Live updates are reconnecting. The list still refreshes every 15 seconds.</p>}
-      {seen.length > 0 && <TrafficKey traffic={parts} simulated={seen.some(w => w.traffic?.simulated)} />}
+      {keyed && <TrafficKey traffic={parts} simulated={seen.some(w => w.traffic?.simulated)} />}
+      {turns && <TurnBanner steps={way.steps} driven={drivenOn(way.line, at(place))} whole={lineLength(way.line) * 1000} />}
       <Cols title={title} data-show={detail ? 'case' : 'list'} data-follow={follow ? 'yes' : undefined}>
         {!follow && <ListPanel side={side} cases={cases ? found : null} total={open.length} current={current?.id} error={error} updated={updated} live={live} fleet={role === 'ambulance_service' ? fleet : null} onPick={c => { if (c.id === current?.id && c.position) map.focus(at(c.position), 14.5); pick(c.id); }} onFollow={ready ? () => setFollow(true) : undefined} />}
         {current && <CasePanel key={current.id} c={current} role={role} follow={follow} onBack={() => { setOpened(false); setFollow(false); }} onFollow={ready ? () => setFollow(true) : undefined} onChange={replace} />}

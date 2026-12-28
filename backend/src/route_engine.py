@@ -151,6 +151,18 @@ class Router:
         self.dead_ends = {v for v in self.node_xy
                           if len({network.edges[i].v for i in network.out.get(v, ())}) <= 1}
         self.vmax = max(s.kmh for s in self.speeds) / 3.6
+        self.turn_s = None  # (seconds for a turn, for a U-turn), or None: turns take no time (see `turns` in the settings)
+        self._ends = None
+        self.same = {}  # node -> the nodes that count as the same place: both sides of the road in front of a hospital
+
+    def turning(self, a, b):
+        """Seconds that the turn from one road into the next takes: slowing down, looking, going on."""
+        if self.turn_s is None:
+            return 0.0
+        if self._ends is None:
+            self._ends = [(e.bearing(min(12, e.length)), e.bearing(max(e.length - 12, 0))) for e in self.net.edges]
+        angle = turn(self._ends[b][0], self._ends[a][1])
+        return self.turn_s[1] if angle > 150 else self.turn_s[0] if angle > 50 else 0.0
 
     def seconds(self, i, factor=1.0):
         return self.net.edges[i].length / (self.speeds[i].kmh / 3.6) / factor
@@ -181,12 +193,14 @@ class Router:
         """starts: [(cost so far, edge, memory)] with the edge already counted. Returns (cost, edges) or None.
         costs: edge -> seconds, or missing when the edge must not be used."""
         gx, gy = self.node_xy[goal]
+        goals = self.same.get(goal, (goal,))
+        apart = max(math.dist(self.node_xy[g], (gx, gy)) for g in goals)
 
         def bound(i):  # never more than the real remaining time: straight line at the fastest speed anywhere
             if not use_heuristic:
                 return 0.0
             x, y = self.tail[i]
-            return math.hypot(x - gx, y - gy) / self.vmax
+            return max(0.0, math.hypot(x - gx, y - gy) - apart) / self.vmax
 
         best, parent, queue = {}, {}, []
         for cost, edge, memory in starts:
@@ -197,7 +211,7 @@ class Router:
             _, cost, edge, memory = heapq.heappop(queue)
             if cost > best[edge, memory]:
                 continue
-            if self.net.edges[edge].v == goal:
+            if self.net.edges[edge].v in goals:
                 path, state = [], (edge, memory)
                 while state:
                     path.append(state[0])
@@ -209,7 +223,7 @@ class Router:
                 remember = self.follow(edge, memory, nxt)
                 if remember is None:
                     continue
-                state, new = (nxt, remember), cost + costs[nxt]
+                state, new = (nxt, remember), cost + costs[nxt] + (self.turning(edge, nxt) if self.turn_s else 0.0)
                 if new < best.get(state, math.inf):
                     best[state], parent[state] = new, (edge, memory)
                     heapq.heappush(queue, (new + bound(nxt), new, nxt, remember))
@@ -232,6 +246,7 @@ class Engine:
         self.roundabouts = set()  # edges that are part of a roundabout
         self._timed = [], {}  # (one Speed per edge, seconds per usable edge at those speeds): working all out again is half the time of a route
         self._calm = None, None  # (normal speeds, node -> [(next node, seconds)]) for `looking`
+        self.fronts = []  # (where a hospital is, the node on the road of its published address)
         self.set_gates(())
 
     # ---- delays -------------------------------------------------------------
@@ -379,9 +394,25 @@ class Engine:
         """The road node a place is taken to be at, or None if it is not supported."""
         if math.dist(xy, self.centre) > self.radius:
             return None
+        for at, node in self.fronts:
+            if math.dist(xy, at) < 1:
+                return node
         distance = np.hypot(*(self.place_xy - xy).T)
         n = int(distance.argmin())
         return self.places[n] if distance[n] <= self.cfg["places"]["snap_m"] else None
+
+    def front(self, xy, road):
+        """The place at xy has its address on this road: ways to it start and end there, on either side, and not in the street that
+        happens to be nearest. This says nothing about where an entrance is. False if the road is too far away."""
+        net, main = self.router.net, set(self.places)
+        near = sorted((math.dist(xy, self.router.node_xy[n]), str(n), n) for n in {n for e in net.edges if e.name == road for n in (e.u, e.v)} & main)
+        if not near or near[0][0] > self.cfg["places"]["snap_m"]:
+            return False
+        node = near[0][2]
+        both = [n for d, _, n in near if d <= near[0][0] + 60 and math.dist(self.router.node_xy[n], self.router.node_xy[node]) <= 80]
+        self.router.same[node] = tuple(both)
+        self.fronts.append((tuple(xy), node))
+        return True
 
     def costs(self, state=None):
         """Seconds per usable edge under the current road status. Verified closures are simply absent."""
@@ -410,8 +441,8 @@ class Engine:
     def _starts(self, origin, on, costs, state, barred=frozenset()):
         """Where the search begins: at a node, or part way along the edge being driven."""
         if on is None:
-            return [(costs[i], i, self.router.state_after((i,))) for i in self.router.net.out.get(origin, ())
-                    if i in costs]
+            return [(costs[i], i, self.router.state_after((i,))) for n in self.router.same.get(origin, (origin,))
+                    for i in self.router.net.out.get(n, ()) if i in costs]
         edge, offset, history = on
         status, where, _ = state.get(edge, (CLEAR, None, ""))
         if status == CLOSED and (where is None or where > offset):
@@ -515,7 +546,7 @@ class Engine:
             low += self.edge_seconds(i, f, "high_kmh") * length / whole
             high += self.edge_seconds(i, f, "low_kmh") * length / whole
             metres[speed.source] = metres.get(speed.source, 0.0) + length
-        extra = sum(delays.values())
+        extra = sum(delays.values()) + sum(self.router.turning(a, b) for a, b in zip(path, path[1:]))
         return eta + extra, low + extra, high + extra, metres
 
     def warnings_on(self, path, offset, state):

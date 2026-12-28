@@ -7,12 +7,16 @@ It cannot touch anything real, for three reasons that do not depend on each othe
   own file    its sign-ins are in backend/data/app/simulator.db. It has no transfers, ambulances, patients, reports or positions
   database    it reads the hospitals from PostgreSQL with a connection that the database itself keeps read-only
 
-The normal server refuses /v1/simulation, and only says whether the simulator runs.
+The normal server refuses /v1/simulation. It only says whether the simulator runs, and can start it as a process of its own.
 """
+import atexit
 import json
 import os
+import subprocess
+import sys
 import time
 import urllib.request
+from pathlib import Path
 
 PORT = 8100
 NAME = "raahi-simulator"
@@ -74,7 +78,7 @@ class Door:
     """On the normal server: does the simulator run on this computer? Asks this computer only."""
 
     def __init__(self, port=PORT):
-        self.port, self.seen = port, (0.0, False)
+        self.port, self.seen, self.process = port, (0.0, False), None
 
     def running(self):
         at, was = self.seen
@@ -87,6 +91,24 @@ class Door:
             found = False
         self.seen = time.monotonic(), found
         return found
+
+    def start(self):
+        """Starts the simulator on this computer: always the same command, nothing from the request. True if it was not running yet."""
+        if self.running() or self.process and self.process.poll() is None:
+            return False
+        root = Path(__file__).resolve().parent
+        log = root.parents[1] / "data" / "simulator.txt"
+        log.parent.mkdir(exist_ok=True)
+        with log.open("w", encoding="utf-8") as out:
+            self.process = subprocess.Popen([sys.executable, str(root / "api_run.py"), "--simulator", "--port", str(self.port)], cwd=root.parents[1], stdin=subprocess.DEVNULL, stdout=out,
+                                            stderr=subprocess.STDOUT, env={**os.environ, "RAAHI_AI": "off", "PYTHONUTF8": "1"}, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        atexit.register(self.stop)
+        return True
+
+    def stop(self):
+        """Only the one that was started here."""
+        if self.process and self.process.poll() is None:
+            self.process.terminate()
 
     def state(self):
         return {"running": self.running(), "port": self.port, "command": COMMAND}

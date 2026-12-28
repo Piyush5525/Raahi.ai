@@ -10,7 +10,7 @@ import { ActivityLog } from './components/Pages';
 import { ShellContext, type ShellState } from './components/shell';
 import { TabBar } from './components/TabBar';
 import { TopBar } from './components/TopBar';
-import { ripple, SignOutContext, tilt, ToastContext } from './components/ui';
+import { ripple, SignOutContext, ToastContext } from './components/ui';
 import { TransfersPage } from './hospital/live/TransfersPage';
 import { TransferList } from './hospital/TransferList';
 import { SendPatient } from './hospital/SendPatient';
@@ -80,18 +80,19 @@ const TOOLS = ['map', 'job', 'report', 'simulation', 'journeys', 'alerts'];
 const LIVE = ['transfers', 'roads'];
 type Group = 'live' | 'tools';
 const KINDS: Record<Group, MapKind[]> = { live: ['city', 'mapbox', 'google', 'osm', 'cesium'], tools: ['mapbox', 'google', 'osm', 'cesium'] };
-const keyOf = (group: Group, role: string) => `raahi.map.${group === 'live' ? 'live' : role === 'driver' ? 'driver' : 'desk'}`;
-/** The map that this kind of user chose last on this device. For ways the first is Mapbox, with live traffic; our own map takes its place when Mapbox is off or its daily limit is reached. A driver starts with our own, which spares the battery. */
+/** Two: Google became the first map, so a choice from before that is not used. */
+const keyOf = (group: Group, role: string) => `raahi.map2.${group === 'live' ? 'live' : role === 'driver' ? 'driver' : 'desk'}`;
+/** The map that this kind of user chose last on this device, and Google Maps before anybody has chosen. The simulator has only made-up traffic, on our own map. */
 const kept = (group: Group, role: string): MapKind => {
   try { const k = localStorage.getItem(keyOf(group, role)) as MapKind | null; if (k && k in MAP_NAME && KINDS[group].includes(k)) return k; } catch { /* private window */ }
-  return group === 'live' ? 'city' : role === 'driver' || SIMULATOR ? 'osm' : 'mapbox';
+  return SIMULATOR ? 'osm' : 'google';
 };
 /** What stands beside the logo for people who do not work for one hospital. */
 const TITLE: Partial<Record<Account, string>> = { ambulance_service: 'Ambulance service', operator: 'Gurugram live', authority: 'Gurugram live', driver: 'My ambulance' };
 const place = () => location.hash.replace(/^#\/?/, '').split('/')[0];
 function Signed({ session, onSignOut }: { session: Session; onSignOut(): void }) {
   const [config, asked] = useMapConfig(), role = session.account!, pages = SIMULATOR ? [PAGE.sim] : PAGES[role], [at, setAt] = useState(place), page = SIMULATOR ? PAGE.sim : at === PAGE.sim.id && config?.mode === 'demo' ? PAGE.sim : pages.find(p => p.id === at) ?? (at === PAGE.sources.id ? PAGE.sources : at === PAGE.journeys.id && ['driver', 'operator', 'ambulance_service'].includes(role) ? PAGE.journeys : pages[0]);
-  const [views, setViews] = useState<{ osm: '3d' | 'top'; rest: '3d' | 'top' }>({ osm: 'top', rest: '3d' }), [scene, setScene] = useState<Partial<Scene>>(EMPTY), [toast, setToast] = useState(''), [, tick] = useState(0);
+  const [views, setViews] = useState<{ osm: '3d' | 'top'; rest: '3d' | 'top' }>({ osm: SIMULATOR ? '3d' : 'top', rest: '3d' }), [scene, setScene] = useState<Partial<Scene>>(EMPTY), [toast, setToast] = useState(''), [, tick] = useState(0);
   const [night, setNight] = useState(() => { try { const s = localStorage.getItem('raahi.night'); if (s) return s === '1'; } catch { /* ignore */ } return matchMedia('(prefers-color-scheme: dark)').matches; });
   const [online, setOnline] = useState(navigator.onLine), handle = useRef<MapHandle>(null), root = useRef<HTMLDivElement>(null);
   useEffect(() => { const f = () => setAt(place()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
@@ -99,10 +100,12 @@ function Signed({ session, onSignOut }: { session: Session; onSignOut(): void })
   useEffect(() => { document.documentElement.style.colorScheme = night ? 'dark' : 'light'; try { localStorage.setItem('raahi.night', night ? '1' : '0'); } catch { /* ignore */ } }, [night]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 5000); return () => clearTimeout(t); }, [toast]);
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 15000), f = () => setOnline(navigator.onLine); addEventListener('online', f); addEventListener('offline', f); return () => { clearInterval(t); removeEventListener('online', f); removeEventListener('offline', f); }; }, []);
-  const why = useMemo(() => missing(config, asked), [config, asked]), [group, setGroup] = useState<Group>(() => (TOOLS.includes(page.id) ? 'tools' : 'live')), [choice, setChoice] = useState<Record<Group, MapKind>>(() => ({ live: kept('live', role), tools: kept('tools', role) })), wanted = choice[group], [failed, setFailed] = useState(''), [layers, setLayers] = useState<Layers>(LAYERS), [traffic, setTraffic] = useState<TrafficState>({ state: 'loading', at: 0 }), [focused, setFocused] = useState(false);
+  const why = useMemo(() => missing(config, asked), [config, asked]), [group, setGroup] = useState<Group>(() => (TOOLS.includes(page.id) ? 'tools' : 'live')), [choice, setChoice] = useState<Record<Group, MapKind>>(() => ({ live: kept('live', role), tools: kept('tools', role) })), wanted = choice[group], [failed, setFailed] = useState(''), [stand, setStand] = useState(false), [layers, setLayers] = useState<Layers>(LAYERS), [traffic, setTraffic] = useState<TrafficState>({ state: 'loading', at: 0 }), [focused, setFocused] = useState(false);
   // whether a map service may be used comes from the server a moment later: until then nothing is drawn in its place
-  const waiting = wanted !== 'osm' && wanted !== 'city' && !asked, kind: MapKind = failed || (why[wanted] && !waiting) ? 'osm' : wanted, which = kind === 'osm' ? 'osm' as const : 'rest' as const, view = views[which], setView = (v: '3d' | 'top') => setViews(o => ({ ...o, [which]: v }));
-  const choose = useCallback((k: MapKind) => { setFailed(''); setTraffic({ state: 'loading', at: 0 }); setChoice(o => ({ ...o, [group]: k })); try { localStorage.setItem(keyOf(group, role), k); } catch { /* private window */ } }, [role, group]);
+  const waiting = wanted !== 'osm' && wanted !== 'city' && !asked, second = wanted === 'google' && !why.mapbox && !waiting, kind: MapKind = failed ? 'osm' : second && (stand || why.google) ? 'mapbox' : why[wanted] && !waiting ? 'osm' : wanted, which = kind === 'osm' ? 'osm' as const : 'rest' as const, view = views[which], setView = (v: '3d' | 'top') => setViews(o => ({ ...o, [which]: v }));
+  // when Google does not load, Mapbox takes its place, which has live traffic too; our own map is the last one
+  const onFail = useCallback((text: string) => { if (kind === 'google' && second) { setStand(true); setToast('Google Maps did not load. Mapbox is shown.'); } else setFailed(text); }, [kind, second]);
+  const choose = useCallback((k: MapKind) => { setFailed(''); setStand(false); setTraffic({ state: 'loading', at: 0 }); setChoice(o => ({ ...o, [group]: k })); try { localStorage.setItem(keyOf(group, role), k); } catch { /* private window */ } }, [role, group]);
   const next: Group = TOOLS.includes(page.id) ? 'tools' : LIVE.includes(page.id) ? 'live' : group;
   useEffect(() => { if (next !== group) { setFailed(''); setTraffic({ state: 'loading', at: 0 }); setGroup(next); } }, [next, group]);
   const steer = useMemo<MapHandle>(() => ({ focus: (p, z) => handle.current?.focus(p, z), fit: p => handle.current?.fit(p), move: m => handle.current?.move(m), coverage: l => handle.current?.coverage(l) ?? null, recenter: () => handle.current?.recenter(), settle: () => handle.current?.settle(), follow: id => handle.current?.follow(id) }), []);
@@ -117,8 +120,8 @@ function Signed({ session, onSignOut }: { session: Session; onSignOut(): void })
 
   return (
     <SignOutContext.Provider value={onSignOut}><MapContext.Provider value={map}><ShellContext.Provider value={shell}><ToastContext.Provider value={setToast}>
-      <div className={`app hosp ui${focused ? ' focused' : ''}`} data-page={page.id} ref={root} onPointerDown={e => ripple(root.current)(e)} onPointerMove={e => tilt(root.current)(e)}>
-        <div className="stagebox">{!waiting && <CityMap ref={handle} kind={kind} scene={scene} layers={layers} view={view} night={night} config={config} onFail={setFailed} onTraffic={setTraffic} />}</div>
+      <div className={`app hosp ui${focused ? ' focused' : ''}`} data-page={page.id} ref={root} onPointerDown={e => ripple(root.current)(e)}>
+        <div className="stagebox">{!waiting && <CityMap ref={handle} kind={kind} scene={scene} layers={layers} view={view} night={night} config={config} onFail={onFail} onTraffic={setTraffic} />}</div>
         {kind === 'city' && <p className="mapcredit">© OpenStreetMap contributors. Buildings and trees are decoration.</p>}
         <TopBar title={title} online={online} view={view} onView={setView} onNight={() => setNight(!night)} live={live} onSend={role === 'sending_hospital' && page.id !== PAGE.send.id ? () => { location.hash = `/${PAGE.send.id}`; } : undefined} />
         {failed && <p className="banner" role="alert">{failed} OpenStreetMap is shown instead, without traffic. <button className="link" onClick={() => choose(wanted)}>Try again</button></p>}

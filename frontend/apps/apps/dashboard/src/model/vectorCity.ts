@@ -1,10 +1,11 @@
 import type { LngLat } from '@raahi/shared';
 import { lineLength, pointAt } from '@raahi/shared';
-import { AttributionControl, Map as Maplibre, type GeoJSONSource, type LayerSpecification, type MapMouseEvent, ScaleControl, setWorkerUrl } from 'maplibre-gl';
+import { AttributionControl, LngLat as Place, Map as Maplibre, type GeoJSONSource, type LayerSpecification, type MapMouseEvent, ScaleControl, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { base, FONT } from './cityStyle';
 import { calm, covered, EMPTY, FEATURE_NAME, goalOf, HOME, LINE_COLOR, STATUS_COLOR, type Camera, type MapEngine, type Move, type Scene } from './engine';
+import { inside, LAND } from './edge';
 import { obstacles } from './labels';
 import { Room } from './roadNames';
 
@@ -26,9 +27,12 @@ export class VectorCity implements MapEngine {
   constructor(el: HTMLElement, address: string, token: () => string | null, start: Camera, night: boolean, view: '3d' | 'top', fail: (e: unknown) => void) {
     this.night = night; this.solid = view === '3d';
     const box = document.createElement('div'); box.className = 'vector'; this.cross.className = 'cross'; el.append(box);
-    this.m = new Maplibre({ container: box, style: base(night, this.solid, `${address}/v1/map/tiles/{z}/{x}/{y}`), center: start.center, zoom: start.zoom, pitch: this.solid ? 52 : 0, minZoom: 9.6, maxZoom: 19, maxPitch: 65, maxBounds: [[76.55, 28.05], [77.45, 28.8]], attributionControl: false, dragRotate: true, fadeDuration: calm() ? 0 : 200,
+    this.m = new Maplibre({ container: box, style: base(night, this.solid, `${address}/v1/map/tiles/{z}/{x}/{y}`), center: start.center, zoom: start.zoom, pitch: this.solid ? 52 : 0, minZoom: 9.6, maxZoom: 19, maxPitch: 65, maxBounds: [[LAND[0], LAND[1]], [LAND[2], LAND[3]]], attributionControl: false, dragRotate: true, pixelRatio: Math.max(devicePixelRatio || 1, 1.5), fadeDuration: calm() ? 0 : 200,
       transformRequest: url => (url.includes('/v1/map/tiles/') ? { url, headers: { Authorization: `Bearer ${token() ?? ''}` } } : { url }) });
     const m = this.m; box.append(this.cross);
+    // our tiles end at the border of the city: the camera never looks past it, so no empty ground is in sight
+    m.setTransformCameraUpdate(next => { const v = inside(next, box.clientWidth, box.clientHeight); return { center: new Place(v.center.lng, v.center.lat), zoom: v.zoom, pitch: v.pitch }; });
+    m.jumpTo({ center: start.center, zoom: start.zoom });
     m.addControl(new AttributionControl({ compact: false, customAttribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>' }), 'bottom-right'); m.addControl(new ScaleControl({ maxWidth: 90, unit: 'metric' }), 'bottom-right');
     const c = m.getCanvas(); c.setAttribute('aria-label', 'Road map. Arrow keys move it, plus and minus zoom, Shift and arrows turn it, Enter chooses the place in the middle.');
     c.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const p = this.centre(); this.tap([p.x, p.y]); } });
@@ -140,9 +144,16 @@ export class VectorCity implements MapEngine {
   }
   setScene(s: Scene) {
     const was = this.s; this.s = s; this.show(was);
-    if (s.follow && s.car && !s.car.lost) { this.m.easeTo({ center: s.car.at, offset: this.offset(), duration: 0, ...(was.follow ? {} : { zoom: Math.max(this.m.getZoom(), 15) }) }); }
+    if (s.follow && s.car && !s.car.lost) { this.ride(s.car, !was.follow); }
     if (s.car !== was.car) { const q = s.car && this.m.project(s.car.at); this.m.getContainer().dataset.car = q ? `${q.x.toFixed(1)},${q.y.toFixed(1)}` : ''; }
     if (s.traffic && !was.traffic) s.onTraffic({ state: 'failed', at: Date.now() });
+  }
+  private rode = false;
+  /** Like a navigation screen: the road ahead points up, the vehicle stands in the lower half. Seen from above, north stays up. */
+  private ride(car: NonNullable<Scene['car']>, fresh: boolean) {
+    const { h } = this.free(), [x, y] = this.offset(), now = this.m.getBearing(), solid = this.solid && car.heading !== undefined;
+    const turn = solid ? ((car.heading! - now + 540) % 360) - 180 : 0; this.rode = true;
+    this.m.easeTo({ center: car.at, offset: [x, y + (solid ? h * 0.12 : 0)], duration: 0, bearing: now + (fresh || calm() ? turn : turn * 0.09), ...(fresh ? { zoom: Math.max(this.m.getZoom(), solid ? 16.7 : 15.5), pitch: solid ? 60 : 0 } : {}) });
   }
   setNight(n: boolean) {
     if (n === this.night) return; this.night = n; if (!this.ready) { this.m.once('style.load', () => this.colours()); return; } this.colours();
@@ -165,7 +176,7 @@ export class VectorCity implements MapEngine {
   fit(points: LngLat[]) {
     if (!points.length) return; if (points.length < 2) return this.focus(points[0]); this.centre();
     const { c, w, h } = this.free(), pad = { left: c.left, right: c.right, top: c.top, bottom: c.bottom }, xs = points.map(p => p[0]), ys = points.map(p => p[1]), box: [LngLat, LngLat] = [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], mine = ++this.check;
-    this.m.fitBounds(box, { padding: pad, maxZoom: 16, bearing: this.m.getBearing(), pitch: this.solid ? 52 : 0, duration: calm() ? 0 : 900 });
+    this.m.fitBounds(box, { padding: pad, maxZoom: 16, bearing: this.rode ? 0 : this.m.getBearing(), pitch: this.solid ? 52 : 0, duration: calm() ? 0 : 900 }); this.rode = false;
     // seen from the side, near things need more room than far ones: go back until every point is in the free part
     let tries = 5; const look = () => { if (this.gone || mine !== this.check || !tries--) return; const out = points.some(p => { const q = this.m.project(p); return q.x < c.left - 22 || q.x > w - c.right + 22 || q.y < c.top - 22 || q.y > h - c.bottom + 22; }); if (!out) return; this.m.once('moveend', look); this.m.easeTo({ zoom: this.m.getZoom() - 0.22, around: this.m.unproject([w / 2 + (c.left - c.right) / 2, h / 2 + (c.top - c.bottom) / 2]), duration: calm() ? 0 : 160 }); };
     if (calm()) look(); else this.m.once('moveend', look);

@@ -201,4 +201,5 @@
 .ui .zoom,.ui [data-follow] .zoom{width:52px;top:112px;bottom:auto;right:auto;left:calc(100vw - 64px)}.ui .cols.sheet,.ui .cols{overflow:visible}
 }
 @media(max-width:359px){.ui .tabbar>button{font-size:12px}.brand .when b{font-size:14px}}
-@media(min-width:900px){.ui [data-show]:not(:has(.side.right)) .zoom{right:16px}}
+/* no panel on the right: the buttons go to the edge of the screen */
+@media(min-width:900px){.ui .cols:not(:has(.side.right,.col.right:not(.shut,:empty))) .zoom{right:16px}}

@@ -38,9 +38,9 @@ export function covered(): { left: number; right: number; top: number; bottom: n
   const box = (q: string) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? r : null; }, m = box('.stagebox') ?? { left: 0, right: innerWidth, top: 0, bottom: innerHeight, width: innerWidth, height: innerHeight };
   const out = { left: 40, right: 40, top: Math.max(box('.head')?.bottom ?? 0, 0) + 34, bottom: 56 }, zoom = box('.zoom'), dock = box('.nexthour') ?? box('.dock'), key = box('.mapkey');
   if (innerWidth >= 900) {
-    const l = box('.col.left > .card') ?? box('.side.left'), r = box('.col.right > .card') ?? box('.side.right'), note = box('.access') ?? box('.simonly'), line = box('.simline'); if (l) out.left = l.right + 60; if (r && r.width > 0) out.right = innerWidth - r.left + 60;
+    const l = box('.col.left > .card') ?? box('.side.left'), r = box('.col.right > .card') ?? box('.side.right'), note = box('.turnbar') ?? box('.simonly'), line = box('.simline'); if (l) out.left = l.right + 60; if (r && r.width > 0) out.right = innerWidth - r.left + 60;
     if (zoom) out.right = Math.max(out.right, innerWidth - zoom.left + 48); if (note) out.top = note.bottom + 40; if (dock) out.bottom = innerHeight - dock.top + 50; if (key) out.bottom = Math.max(out.bottom, innerHeight - key.top + 34); if (line) out.bottom = Math.max(out.bottom, innerHeight - line.top + 34);
-  } else { const sim = box('.simonly'); if (sim) out.top = Math.max(out.top, sim.bottom + 26); const s = box('.cols') ?? dock; if (s && s.left < m.right - 4 && s.right > m.left + 4) out.bottom = Math.max(0, m.bottom - s.top) + 48; if (zoom) out.right = Math.max(40, m.right - zoom.left + 22); }
+  } else { const sim = box('.turnbar') ?? box('.simonly'); if (sim) out.top = Math.max(out.top, sim.bottom + 26); const s = box('.cols') ?? dock; if (s && s.left < m.right - 4 && s.right > m.left + 4) out.bottom = Math.max(0, m.bottom - s.top) + (box('.turnbar') ? 26 : 48); if (zoom) out.right = Math.max(40, m.right - zoom.left + 22); }
   // a sheet that is pulled up leaves almost nothing: the map keeps at least a third for its subject
   if (out.top + out.bottom > m.height * 0.72) { out.top = Math.min(out.top, m.height * 0.36); out.bottom = Math.max(30, m.height * 0.72 - out.top); } if (out.left + out.right > m.width * 0.8) { out.left = 24; out.right = Math.min(out.right, 64); }
   return out;
@@ -49,7 +49,7 @@ export function covered(): { left: number; right: number; top: number; bottom: n
 export interface Scene {
   hospitals: Spot[]; features: Geo | null; incidents: Mark[]; selected: string; trips: CityTrip[]; lines: Line[];
   /** The vehicle of the simulation or of the driver. `lost`: only its last known place is known. */
-  car: { at: LngLat; lost: boolean } | null;
+  car: { at: LngLat; lost: boolean; /** Where it is heading, in degrees from north: a followed map turns with it. */ heading?: number } | null;
   /** The road the vehicle has driven already. */
   behind?: LngLat[] | null;
   /** Keep the camera on the vehicle. */

@@ -36,9 +36,11 @@ export interface HospitalPlace {
   hospital_id: string; name: string; address: string; campus: { lat: number; lon: number; note: string | null }; contact_phone: string | null; emergency_phone: string | null; published_service: string | null;
   bed_availability: string; transfer_acceptance: string; ambulance_routing: string; reviewed_on: string | null; access: Record<string, Access | null>;
 }
+/** One turn: metres from the start of the way. `turn`: left, right, slight left, uturn, continue, or roundabout:side:exit. `text`: the provider's own words. */
+export interface TurnStep { m: number; turn: string; road: string; text?: string }
 /** One way as Google or Mapbox gives it, judged by our server. `path` is [lat, lon]. */
 export interface PlanWay {
-  id: number; shortest: boolean; by: string[]; metres: number; seconds: number; calm_seconds: number | null; delay_s: number | null; path: LatLon[]; warnings: string[];
+  id: number; shortest: boolean; by: string[]; metres: number; seconds: number; calm_seconds: number | null; delay_s: number | null; path: LatLon[]; warnings: string[]; steps?: TurnStep[];
   traffic: { from: number; to: number; level: TrafficWord }[]; unknown_share: number | null; jam_share: number | null; limits_known_share?: number | null;
   incidents: { id: string; source: string; category: string; severity: string | null; closed: boolean; description: string; geometry: LatLon[]; created_at: string | null; verified_by_us: false }[];
   blocked_by: string[]; blocked_sure: boolean; doubtful: string[];
@@ -91,7 +93,7 @@ export interface Access { status: 'unverified' | 'verified' | 'rejected'; lat: n
 export interface AccessIn { status: Access['status']; restrictions?: string; emergency_access?: boolean; lat?: number; lon?: number; label?: string; source?: string; verified_on?: string; notes?: string; from_feature?: number; version: number }
 export interface Geo { type: 'FeatureCollection'; features: { type: 'Feature'; properties: Record<string, unknown>; geometry: { type: string; coordinates: unknown } }[] }
 
-export interface RouteWay { id: number; coords: LatLon[]; metres: number; eta_s: number; eta_low_s: number; eta_high_s: number; by: string[]; gates: number; warnings: string[]; /** The one the engine recommends. The list is in order of time. */ chosen?: boolean }
+export interface RouteWay { steps?: TurnStep[]; id: number; coords: LatLon[]; metres: number; eta_s: number; eta_low_s: number; eta_high_s: number; by: string[]; gates: number; warnings: string[]; /** The one the engine recommends. The list is in order of time. */ chosen?: boolean }
 export interface Advice { kind: 'closure_avoided' | 'no_route' | 'verify' | 'warn' | 'reroute' | 'faster' | 'keep'; text: string; confirm?: boolean; saving_s?: number }
 export interface Comparison { mode: 'route_preview'; origin: string; destination: string; routes: RouteWay[]; advice: Advice[]; closed: LatLon[][]; speeds: string; label: string; traffic_included: false }
 export type SimKind = 'accident' | 'accident_closed' | 'unverified' | 'congestion' | 'works' | 'partial' | 'closed';
@@ -103,10 +105,10 @@ export interface SimDecision { choice: 'keep' | 'offer' | 'must' | 'none'; text:
 export interface SimLeg { edge: number; road: string; metres: number; from: number; seconds: number; coords: LatLon[] }
 export interface SimWay extends RouteWay { legs: SimLeg[]; /** Simulated seconds more than on empty roads. */ delay_s: number }
 export interface SimShown { id: number; kind: SimKind; what: string; edges: number[]; level: SimLevel | null; lines: LatLon[][]; road: string; direction: string }
-export interface SimPlan { mode: 'simulation'; simulated: true; routes: SimWay[]; present: { passable: boolean; eta_s: number | null; metres: number; legs: SimLeg[]; delay_s: number } | null; advice: Advice[]; decision: SimDecision | null; events: SimShown[]; label: string }
+export interface SimPlan { mode: 'simulation'; simulated: true; routes: SimWay[]; present: { passable: boolean; eta_s: number | null; metres: number; legs: SimLeg[]; delay_s: number; steps?: TurnStep[] } | null; advice: Advice[]; decision: SimDecision | null; events: SimShown[]; label: string }
 export interface SimRequest { origin: string; destination: string; events?: SimEvent[]; at?: { edge: number; offset: number; before: number[] }; current?: number[]; /** Simulated seconds since the way was last changed. */ since_change_s?: number }
 export interface SimSegment { edge: number; road: string; direction: string; coords: LatLon[]; metres: number }
-export interface CaseRoute { case_id: string; coords: LatLon[]; to: string | null; on_road_map?: boolean; estimate: Raw.Estimate | null; /** Null when no road is followed. */ traffic?: TransferTraffic | null }
+export interface CaseRoute { case_id: string; coords: LatLon[]; to: string | null; on_road_map?: boolean; estimate: Raw.Estimate | null; /** Null when no road is followed. */ traffic?: TransferTraffic | null; steps?: TurnStep[] }
 
 const enc = encodeURIComponent;
 /** What the server says, as one sentence for a person. */
@@ -197,6 +199,8 @@ export class Backend {
   cityTiles() { return this.get<CityTiles>('/v1/map/city'); }
   /** Whether the separate simulator runs on the server's computer, and how to start it. */
   simulator() { return this.get<{ running: boolean; port: number; command: string }>('/v1/simulator'); }
+  /** Starts it on the server's computer. It answers at once: ask `simulator()` until it runs. */
+  startSimulator() { return this.post<{ started: boolean; port: number }>('/v1/simulator/start', {}); }
   /** Asked before a map is loaded that its provider counts. Refused when it is switched off or our own daily limit is reached. */
   openMap(kind: 'google' | 'mapbox' | 'cesium') { return this.post<{ today: number; per_day: number }>(`/v1/map/open/${kind}`, {}); }
   /** Named junctions, stations and stops, from OpenStreetMap. */

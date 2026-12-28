@@ -1,5 +1,5 @@
 import { errorText } from '@raahi/shared';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode, type UIEvent } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { calm as still } from '../model/engine';
 import { Icon, type IconName } from './icons';
 import { useMap } from './CityMap';
@@ -14,28 +14,11 @@ export const ripple = (root: HTMLElement | null) => (e: PointerEvent) => {
   if (calm || !(e.target as Element).closest('button') || !root) return;
   for (let n = 0; n < 2; n++) { const s = document.createElement('span'); s.className = 'fx'; s.style.left = `${e.clientX}px`; s.style.top = `${e.clientY}px`; root.append(s); setTimeout(() => s.remove(), 750); }
 };
-/** Cards tilt a little towards the mouse. */
-export const tilt = (root: HTMLElement | null) => (e: PointerEvent) => {
-  if (calm || e.pointerType !== 'mouse') return;
-  const c = (e.target as Element).closest<HTMLElement>('.col .card');
-  root?.querySelectorAll<HTMLElement>('.card[data-tilt]').forEach(o => { if (o !== c) { o.style.removeProperty('--rx'); o.style.removeProperty('--ry'); delete o.dataset.tilt; } });
-  if (!c) return;
-  const r = c.getBoundingClientRect(), m = r.height > 330 ? 1.6 : 5;
-  c.dataset.tilt = '1'; c.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - 0.5) * m * 1.3}deg`); c.style.setProperty('--rx', `${(0.5 - (e.clientY - r.top) / r.height) * m}deg`);
-};
-/** Cards lean back in 3D as they scroll past the edge of their column. */
+/** The cards at one side of the map. */
 export function Column({ side, children }: { side: 'left' | 'right'; children: ReactNode }) {
-  const lean = (e: UIEvent<HTMLDivElement>) => {
-    const col = e.currentTarget;
-    if (calm || col.scrollHeight <= col.clientHeight) return;
-    col.querySelectorAll<HTMLElement>('.card').forEach(c => {
-      const h = c.offsetHeight, t = c.offsetTop - col.scrollTop, m = h > 330 ? 7 : 38, a = Math.min(1, Math.max(0, -t / h)), b = Math.min(1, Math.max(0, (t + h - col.clientHeight) / h));
-      c.style.setProperty('--sx', `${a * m - b * m}deg`); c.style.setProperty('--sc', String(1 - Math.max(a, b) * (h > 330 ? 0.02 : 0.1))); c.style.transformOrigin = a > b ? '50% 100%' : '50% 0';
-    });
-  };
   const [open, setOpen] = useState(true), left = side === 'left', { map } = useMap();
   useEffect(() => map.settle(), [open, map]);
-  return <><div className={`col ${side}${open ? '' : ' shut'}`} onScroll={lean}>{children}</div><button className={`edge ${side}`} aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the ${side} cards`} onClick={() => setOpen(!open)}><Icon name="back" /></button></>;
+  return <><div className={`col ${side}${open ? '' : ' shut'}`}>{children}</div><button className={`edge ${side}`} aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the ${side} cards`} onClick={() => setOpen(!open)}><Icon name="back" /></button></>;
 }
 type Sheet = 'low' | 'mid' | 'high';
 const NEXT: Record<Sheet, Sheet> = { low: 'mid', mid: 'high', high: 'low' };

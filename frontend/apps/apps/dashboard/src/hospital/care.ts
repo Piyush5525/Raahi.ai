@@ -1,4 +1,4 @@
-import { toLine, type LngLat, type Raw, type TransferTraffic } from '@raahi/shared';
+import { toLine, type LngLat, type Raw, type TurnStep, type TransferTraffic } from '@raahi/shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { server } from '../config';
 import { useToast, usePoll } from '../components/ui';
@@ -29,7 +29,7 @@ export function useCases() {
   return { cases: poll.data, error: poll.error, live, at, replace, again };
 }
 /** The way behind an estimate, and what is known of its traffic. */
-export interface Way { line: LngLat[]; traffic: TransferTraffic | null }
+export interface Way { line: LngLat[]; traffic: TransferTraffic | null; steps: TurnStep[] }
 /** The ways of the running transfers, asked for again every 10 s and when a step changes. */
 export function useWays(cases: Case[]) {
   const [ways, setWays] = useState<Record<string, Way>>({});
@@ -38,7 +38,7 @@ export function useWays(cases: Case[]) {
     let over = false;
     const list = ids ? ids.split(',').map(x => x.split('|')[0]) : [];
     const ask = async () => {
-      const got = await Promise.all(list.map(async id => { const r = await server.caseRoute(id).catch(() => null); return [id, { line: toLine(r?.coords ?? []), traffic: r?.traffic ?? null }] as const; }));
+      const got = await Promise.all(list.map(async id => { const r = await server.caseRoute(id).catch(() => null); return [id, { line: toLine(r?.coords ?? []), traffic: r?.traffic ?? null, steps: r?.steps ?? [] }] as const; }));
       if (!over) setWays(Object.fromEntries(got));
     };
     void ask();

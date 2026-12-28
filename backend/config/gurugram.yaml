@@ -9,6 +9,10 @@ highways: [motorway, trunk, primary, secondary, tertiary, unclassified, resident
 engine:
   radius_m: 11000
   boundary_relation: 10398244  # the city (Gurugram tehsil); a road that leaves it is not in the engine
+  turn_s: 8                    # ASSUMPTION: a turn costs this long (slowing down, looking, going on) ...
+  uturn_s: 30                  # ... and a U-turn this long
+  lane_kmh: 12                 # ASSUMPTION: an unnamed lane or service road is not driven faster than this
+  address_road: {H001: "Chowdhury Baktawar Singh Road"}  # the road in the published address of a hospital; not an entrance
   landmark: {name: "IFFCO Chowk", lat: 28.4722, lon: 77.0720}  # to say which way a road goes
 city:
   name: {en: "Gurugram", hi: "गुरुग्राम"}
@@ -38,11 +42,11 @@ tomtom:
     - {name: "Old Gurugram, Sadar Bazar", lat: 28.4600, lon: 77.0265}
 # Our own limits on paid or counted services: far under the free allowance of each, so that a mistake cannot cost money.
 limits:
-  google: {per_minute: 10, per_day: 100}     # Routes with traffic: at most 3,100 a month
+  google: {per_minute: 15, per_day: 150}     # Routes with traffic: at most 4,650 a month
   mapbox: {per_minute: 20, per_day: 500}     # Directions: at most 15,500 a month
   mappls: {per_minute: 10, per_day: 150}
   # Openings of a map in the browser. A screen must ask for each one before it loads the map
-  google_maps: {per_minute: 10, per_day: 200}   # at most 6,200 a month
+  google_maps: {per_minute: 20, per_day: 300}   # the map that opens first; at most 9,300 a month
   mapbox_map: {per_minute: 10, per_day: 300}    # at most 9,300 a month
   cesium: {per_minute: 5, per_day: 50}
 advice:                      # ASSUMPTIONS for what is said about a way of Google or Mapbox

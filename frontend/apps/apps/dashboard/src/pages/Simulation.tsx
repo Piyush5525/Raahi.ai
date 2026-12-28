@@ -1,6 +1,7 @@
-import { errorText, type HospitalPlace, lineLength, pointAt, toLine, type LngLat, type SimEvent, type SimKind, type SimLeg, type SimLevel, type SimPlan, type SimSegment } from '@raahi/shared';
+import { bearing, errorText, type HospitalPlace, lineLength, pointAt, toLine, type LngLat, type SimEvent, type SimKind, type SimLeg, type SimLevel, type SimPlan, type SimSegment } from '@raahi/shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMap, useScene } from '../components/CityMap';
+import { TurnBanner } from '../components/Directions';
 import { Icon } from '../components/icons';
 import { MapKey } from '../components/MapMenu';
 import { Card, Cols, Column, km, minutes, usePoll, Zoom } from '../components/ui';
@@ -95,8 +96,10 @@ function Simulation({ from, to, pick, list }: { from: string; to: string; pick(a
     say(`Changed to the way via ${way.by.join(', ') || 'local roads'}.`, 'good'); void ask(events, feedDown, way.legs);
   }, [plan, busy, started, events, feedDown, ask, say]);
   const onLine = useCallback((id: string) => { if (id.startsWith('way') && !started) change(Number(id.slice(3))); }, [change, started]);
+  // over the next seconds of the drive, so that the map turns gently
+  const soon = legs.length ? spotOf(legs, Math.min(all, t + 2)) : null, ahead = car && soon && lineLength([car, soon]) > 0.002 ? bearing(car, soon) : undefined, lastHeading = useRef<number | undefined>(undefined); if (ahead !== undefined) lastHeading.current = ahead; const heading = lastHeading.current;
   const past = useMemo(() => (started && !lostAt ? [...trail, ...driven(legs, t)] : started ? trail : null), [started, trail, legs, Math.round(t * 4), lostAt]);
-  useScene(useMemo(() => ({ hospitals: marks, lines, incidents: pins, behind: past, car: car && started ? { at: lostAt ?? car, lost: !!lostAt } : null, follow: follow && started, onPlace: place, ...(started ? {} : { onLine }) }), [marks, lines, pins, past, car?.[0], car?.[1], started, lostAt, follow, place, onLine]));
+  useScene(useMemo(() => ({ hospitals: marks, lines, incidents: pins, behind: past, car: car && started ? { at: lostAt ?? car, lost: !!lostAt, heading } : null, follow: follow && started, onPlace: place, ...(started ? {} : { onLine }) }), [marks, lines, pins, past, car?.[0], car?.[1], heading, started, lostAt, follow, place, onLine]));
 
   /** The road piece for a new event: the one picked on the map, else one about 40% of the way ahead. */
   const target = () => { if (road) return road.edge; const goal = t + (all - t) * 0.4; let s = 0, best = -1; for (let n = 0; n < legs.length; n++) { s += legs[n].seconds; if (n > here.n && (s >= goal || best < 0)) { best = n; if (s >= goal && legs[n].road && legs[n].metres > 40) break; } } return best < 0 ? undefined : legs[best].edge; };
@@ -106,7 +109,7 @@ function Simulation({ from, to, pick, list }: { from: string; to: string; pick(a
     if (rest.length >= 20) return setError('At most 20 events at a time. Remove one first.'); const all = [...rest, it]; setEvents(all); setSegments([]); say(`Simulated: ${nameOf(it).toLowerCase()}.`); void ask(all, feedDown);
   };
   const change2 = (all: Live[], text: string) => { setEvents(all); say(text); void ask(all, feedDown); };
-  const go = () => { if (arrived) return; if (!started) { born.current = Date.now(); setStarted(true); say('The simulated ambulance has left.', 'good'); setFollow(innerWidth >= 900); } setRunning(true); };
+  const go = () => { if (arrived) return; if (!started) { born.current = Date.now(); setStarted(true); say('The simulated ambulance has left.', 'good'); setFollow(true); } setRunning(true); };
   const reset = () => { setRunning(false); setStarted(false); behind.current = []; changed.current = null; now.current = { ...now.current, legs: [], t: 0, clock: 0, started: false }; setLegs([]); setT(0); setClock(0); setTrail([]); setEvents([]); setSegments([]); setLostAt(null); setFeedDown(false); setFollow(false); setNotes([]); setPlan(null); void ask([], false); };
   const gps = () => { if (lostAt) { setLostAt(null); say('GPS is back.', 'good'); } else { setLostAt(car); say('GPS lost. The last known place is shown.', 'bad'); } };
   const feed = () => { const down = !feedDown; setFeedDown(down); say(down ? 'Traffic feed lost. Slow roads are unknown now.' : 'The traffic feed is back.', down ? 'bad' : 'good'); void ask(events, down); };
@@ -115,7 +118,8 @@ function Simulation({ from, to, pick, list }: { from: string; to: string; pick(a
   const field = (label: string, v: string, set: (id: string) => void) => <label>{label}<select value={v} disabled={started} onChange={x => set(x.target.value)}>{list.map(h => <option key={h.hospital_id} value={h.hospital_id}>{h.name}</option>)}</select></label>, off = busy || arrived || !legs.length;
   const SCENE: [string, () => void, boolean][] = [['1. Minor accident', () => add('accident'), off], ['2. Road closure', () => add('closed'), off], ['3. Heavy congestion', () => add('congestion', 'severe'), off], ['4. Road reopens', () => change2(events.filter(e => !SHUT.has(e.kind)), 'The road is open again.'), busy || !shutNow], ['5. Unverified report', () => add('unverified'), off]];
 
-  return <><MapKey has={legend} sim={!feedDown} /><Cols title={legs.length ? (arrived ? 'Arrived' : `${lostAt ? 'GPS lost' : `${minutes(left.s)} · ${km(left.m)}`}`) : status} first="right" data-mode="simulation" data-status={status} data-clock={clock.toFixed(1)} data-left={left.s.toFixed(1)}>
+  const steps = path && 'steps' in path ? path.steps ?? [] : [], length = legs.length ? legs.reduce((s, l) => s + l.metres, 0) - legs[0].from : 0;
+  return <><MapKey has={legend} sim={!feedDown} />{started && !arrived && !lostAt && legs.length > 0 && <TurnBanner simulated steps={steps} driven={length - left.m} whole={length} />}<Cols title={legs.length ? (arrived ? 'Arrived' : `${lostAt ? 'GPS lost' : `${minutes(left.s)} · ${km(left.m)}`}`) : status} first="right" data-mode="simulation" data-status={status} data-clock={clock.toFixed(1)} data-left={left.s.toFixed(1)}>
     <Column side="left">
       <Card name="Simulated drive" sub={started ? 'Reset to change the hospitals' : 'Between two hospitals'} icon="flask" fixed><div className="ends">{field('From (A)', from, id => pick(id, to))}{field('To (B)', to, id => pick(from, id))}<button className="plain" disabled={started} onClick={() => pick(to, from)}>Swap hospitals</button></div></Card>
       <Card name="Scenarios" sub={road ? `On ${road.road === 'unnamed road' ? 'the chosen road' : road.road}` : 'On the road ahead'} icon="play"><div className="pick stack">{SCENE.map(([name, f, no]) => <button key={name} disabled={no} onClick={f}>{name}</button>)}</div></Card>
@@ -130,7 +134,7 @@ function Simulation({ from, to, pick, list }: { from: string; to: string; pick(a
     </Column>
     <Column side="right"><section className="card review" aria-label="Simulated drive">
       <div className="eta"><div><strong>{lostAt || !legs.length ? '--' : arrived ? 'Here' : minutes(left.s)}</strong><span className="soft">{lostAt ? 'Not known until GPS is back' : arrived ? `After ${minutes(clock)}` : legs.length ? `${km(left.m)} left${legs[here.n].road ? `, on ${legs[here.n].road}` : ''}` : status}</span></div><span className="tag sim" role="status">{status}</span></div>
-      {legs.length > 0 && !lostAt && !arrived && <dl className="facts"><dt>Arrival</dt><dd>{at(clock + left.s)}</dd><dt>Traffic delay</dt><dd className={delay > 30 ? 'due' : ''}>{feedDown ? 'Not known' : delay > 30 ? `+${minutes(delay)}` : 'None simulated'}</dd></dl>}
+      {legs.length > 0 && !lostAt && !arrived && <dl className="facts"><dt>Arrives about</dt><dd>{at(clock + left.s)}</dd><dt>Traffic delay</dt><dd className={delay > 30 ? 'due' : ''}>{feedDown ? 'Not known' : delay > 30 ? `+${minutes(delay)}` : 'None simulated'}</dd></dl>}
       {error && <p className="err" role="alert">{error}</p>}{!legs.length && !busy && <button className="plain" onClick={reset}>Try again</button>}
       {busy && <div className="working" role="status"><i />Comparing the ways</div>}
       {decision && !busy && !(kept && decision.choice === 'offer') && <div className={`note why ${decision.choice}`} ref={told} role="status" data-choice={decision.choice}><b>{{ must: 'The way must change', none: 'No way is left', offer: 'A better way', keep: 'Keep this way' }[decision.choice]}</b><p>{decision.text}</p>{offered && <div className="two">{decision.choice === 'offer' ? <button className="plain" onClick={() => { setKept(true); say('The driver kept the present way.'); }}>Keep</button> : <span />}<button className="main" disabled={busy} onClick={() => change(0)}>Take the new way</button></div>}</div>}

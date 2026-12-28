@@ -4,7 +4,7 @@ import mapboxgl from 'mapbox-gl';
 import { iconPath } from '../components/icons';
 import { calm, covered, EMPTY, goalOf, FEATURE_NAME, HOME, LINE_COLOR, STATUS_COLOR, TRAFFIC_COLOR, type Camera, type Coverage, type MapEngine, type Move, type Scene } from './engine';
 import { spotHtml, untangle } from './labels';
-import { AMBULANCE, at, GOAL } from './marks';
+import { AMBULANCE, at, carHtml, GOAL } from './marks';
 
 const CAMERA = { ...HOME, pitch: 52, bearing: -20 };
 const none: FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -110,8 +110,8 @@ export class MapboxCity implements MapEngine {
     for (const t of trips) {
       if (!t.at) continue;
       let m = this.cars.get(t.id);
-      if (!m) { const b = document.createElement('button'); b.innerHTML = AMBULANCE; b.addEventListener('click', e => { e.stopPropagation(); this.s.onPick('trip', t.id); }); m = new mapboxgl.Marker({ element: b }).setLngLat(t.at).addTo(this.map); this.cars.set(t.id, m); }
-      m.setLngLat(t.at); const el = m.getElement(); el.classList.add('car'); el.classList.toggle('on', t.on); el.classList.toggle('urgent', t.urgent); el.setAttribute('aria-label', t.label);
+      if (!m) { const b = document.createElement('button'); b.addEventListener('click', e => { e.stopPropagation(); this.s.onPick('trip', t.id); }); m = new mapboxgl.Marker({ element: b }).setLngLat(t.at).addTo(this.map); this.cars.set(t.id, m); }
+      m.setLngLat(t.at); const el = m.getElement(), html = carHtml(t); if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } el.classList.add('car'); el.classList.toggle('on', t.on); el.classList.toggle('urgent', t.urgent); el.setAttribute('aria-label', t.label);
     }
     this.single('goal', goalOf(this.s), 'goal', GOAL, 'bottom');
   }
