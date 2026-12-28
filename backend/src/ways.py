@@ -112,9 +112,17 @@ class Ways:
             case = self.flow._mine(username, role, case_id)
             guide = self.flow._guide(case) if case["ambulance"] and case["status"] == "open" else None
             if not guide:
-                return {"case_id": case_id, "coords": [], "to": None, "estimate": None}
+                return {"case_id": case_id, "coords": [], "to": None, "estimate": None, "traffic": None}
             return {"case_id": case_id, "coords": [[round(a, 6), round(b, 6)] for a, b in guide["path"]], "to": guide["estimate"]["to"],
-                    "on_road_map": guide["estimate"]["method"] == "road_map", "estimate": guide["estimate"]}
+                    "on_road_map": guide["estimate"]["method"] == "road_map", "estimate": guide["estimate"], "traffic": self._traffic(guide)}
+
+    def _traffic(self, guide):
+        """The colours of the line: only from live speeds. None for a straight line, which follows no road."""
+        if not guide.get("segments"):
+            return None
+        with self.service.lock:
+            edges = self.env.engine.router.net.edges
+            return self.service.traffic.ahead(guide["segments"], [e.length for e in map(edges.__getitem__, guide["segments"])], self.service.clock())
 
     # ---- the SIMULATION ------------------------------------------------------------------------
 

@@ -1,4 +1,4 @@
-import { toLine, type LatLon, type LngLat, type Raw } from '@raahi/shared';
+import { toLine, type LngLat, type Raw, type TransferTraffic } from '@raahi/shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { server } from '../config';
 import { useToast, usePoll } from '../components/ui';
@@ -23,16 +23,27 @@ export function useCases() {
     return () => { clearTimeout(wait.current); stop(); };
   }, [again, setData]);
   const replace = useCallback((c: Case) => { setData(l => (l ? (l.some(x => x.id === c.id) ? l.map(x => (x.id === c.id ? { ...x, ...c } : x)) : [c, ...l]) : [c])); void again(); }, [again, setData]);
-  return { cases: poll.data, error: poll.error, live, replace, again };
+  // when the list last came from the server
+  const [at, setAt] = useState(0);
+  useEffect(() => { if (poll.data) setAt(Date.now()); }, [poll.data]);
+  return { cases: poll.data, error: poll.error, live, at, replace, again };
 }
-/** The line behind each running estimate, asked for again every 10 s and when a step changes. */
-export function useLines(cases: Case[]) {
-  const [lines, setLines] = useState<Record<string, LatLon[]>>({}), ids = useMemo(() => cases.filter(c => c.status === 'open' && c.ambulance && c.driver_step !== 'reached_hospital').map(c => `${c.id}|${c.driver_step ?? ''}|${c.receiving_hospital?.id ?? ''}`).slice(0, 12).join(), [cases]);
+/** The way behind an estimate, and what is known of its traffic. */
+export interface Way { line: LngLat[]; traffic: TransferTraffic | null }
+/** The ways of the running transfers, asked for again every 10 s and when a step changes. */
+export function useWays(cases: Case[]) {
+  const [ways, setWays] = useState<Record<string, Way>>({});
+  const ids = useMemo(() => cases.filter(c => c.status === 'open' && c.ambulance && c.driver_step !== 'reached_hospital').map(c => `${c.id}|${c.driver_step ?? ''}|${c.receiving_hospital?.id ?? ''}`).slice(0, 12).join(), [cases]);
   useEffect(() => {
-    let over = false; const list = ids ? ids.split(',').map(x => x.split('|')[0]) : [];
-    const ask = async () => { const got = await Promise.all(list.map(async id => [id, (await server.caseRoute(id).catch(() => null))?.coords ?? []] as const)); if (!over) setLines(Object.fromEntries(got)); };
-    void ask(); const t = setInterval(() => { if (list.length && !document.hidden) void ask(); }, 10000);
+    let over = false;
+    const list = ids ? ids.split(',').map(x => x.split('|')[0]) : [];
+    const ask = async () => {
+      const got = await Promise.all(list.map(async id => { const r = await server.caseRoute(id).catch(() => null); return [id, { line: toLine(r?.coords ?? []), traffic: r?.traffic ?? null }] as const; }));
+      if (!over) setWays(Object.fromEntries(got));
+    };
+    void ask();
+    const t = setInterval(() => { if (list.length && !document.hidden) void ask(); }, 10000);
     return () => { over = true; clearInterval(t); };
   }, [ids]);
-  return useMemo(() => Object.fromEntries(Object.entries(lines).map(([k, v]) => [k, toLine(v)])) as Record<string, LngLat[]>, [lines]);
+  return ways;
 }

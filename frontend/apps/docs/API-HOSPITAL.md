@@ -33,6 +33,18 @@ The server must also check these, even though the apps do:
 - Accept only PDF and image files, up to 20 MB. Check the real file type, not just its name.
 - `url` on a document should be a link that expires within minutes. Record who opened what.
 
+`traffic` on a Transfer is optional: `{ parts: [{ fromKm, toKm, level }], simulated, ageS }`. Kilometres count along `geometry`, from its start.
+
+| `level` | Colour | When |
+|---|---|---|
+| `clear` | green | There is a live speed, and it is at least 60% of the normal speed |
+| `slow` | yellow | The live speed is under 60% of normal (`traffic.slow_share` in `backend/config/route.yaml`) |
+| `heavy` | red | The live speed is under 35% of normal (`traffic.heavy_share`) |
+| `unknown` | indigo | No live speed. A usual or assumed speed is not live, so it is never `clear` |
+
+`simulated: true` must always be shown with the word SIMULATED. `ageS` is the age of the oldest live speed used, or `null`.
+This server has no `GET /transfers`. The same `traffic` is in the answer of `GET /v1/cases/{id}/route`, beside `coords`, and `null` when the line follows no road.
+
 `needIds` are the ids in `NEED_OPTIONS`. `status` moves in this order: `draft`, `requested`, `accepted`, `at_pickup`, `on_way`, `arrived`, `done`.
 
 ## Ambulance driver

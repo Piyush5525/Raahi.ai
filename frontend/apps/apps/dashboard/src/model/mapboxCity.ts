@@ -41,7 +41,7 @@ export class MapboxCity implements MapEngine {
     m.addLayer({ id: 'areas-edge', type: 'line', source: 'areas', slot: 'middle', minzoom: 13, paint: { 'line-color': '#4f55e0', 'line-width': 2, 'line-dasharray': [2, 1.5], ...lit } });
     m.addLayer({ id: 'roads', type: 'line', source: 'roads', slot: 'middle', layout: round, paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 12], ...lit } });
     m.addLayer({ id: 'trips-edge', type: 'line', source: 'trips', slot: 'middle', layout: round, paint: { 'line-color': '#ffffff', 'line-width': ['case', ['get', 'on'], 12, 7], ...lit } });
-    m.addLayer({ id: 'trips', type: 'line', source: 'trips', slot: 'middle', layout: round, paint: { 'line-color': ['case', ['get', 'on'], '#0fa968', '#8e95bd'], 'line-width': ['case', ['get', 'on'], 8, 4], ...lit } });
+    m.addLayer({ id: 'trips', type: 'line', source: 'trips', slot: 'middle', layout: round, paint: { 'line-color': ['case', ['get', 'on'], '#6a70f2', '#8e95bd'], 'line-width': ['case', ['get', 'on'], 8, 4], ...lit } });
     m.addLayer({ id: 'lines-edge', type: 'line', source: 'lines', slot: 'middle', layout: round, paint: { 'line-color': '#ffffff', 'line-width': ['match', ['get', 'tone'], 'other', 7, 'seg', 0, 14], ...lit } });
     m.addLayer({ id: 'lines', type: 'line', source: 'lines', slot: 'middle', layout: round, paint: { 'line-color': ['get', 'color'], 'line-width': ['match', ['get', 'tone'], 'other', 4, 'seg', 5, 10], ...lit } });
     m.addLayer({ id: 'closed', type: 'line', source: 'lines', slot: 'middle', filter: ['==', ['get', 'tone'], 'closed'], paint: { 'line-color': '#ffffff', 'line-width': 3, 'line-dasharray': [1, 1.4], ...lit } });

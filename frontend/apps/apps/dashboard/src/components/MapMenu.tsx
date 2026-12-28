@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { HAS_TRAFFIC, MAP_NAME, TRAFFIC_COLOR, type Layer, type MapKind } from '../model/engine';
 import { useMap } from './CityMap';
 import { Icon } from './icons';
+import { useShell } from './shell';
 import { time } from './ui';
 
-const ABOUT: Record<MapKind, string> = { google: 'Google live traffic', mapbox: '3D buildings, Mapbox traffic', osm: 'Our own map, 2D and 3D, free', cesium: '3D terrain and aerial pictures' }, PLAIN_3D = 'Globe view of our own data';
+const ABOUT: Record<MapKind, string> = { city: 'Real roads, decorative buildings', google: 'Google live traffic', mapbox: '3D buildings, Mapbox traffic', osm: 'Our own map, 2D and 3D, free', cesium: '3D terrain and aerial pictures' }, PLAIN_3D = 'Globe view of our own data';
 const LAYER: Record<Layer, string> = { traffic: 'Live traffic', routes: 'Routes', incidents: 'Road reports', hospitals: 'Other hospitals', ambulances: 'Ambulances' };
 const SOURCE: Record<MapKind, string> = {
+  city: 'Roads: © OpenStreetMap contributors. Buildings and trees are decoration, not real ones. The colours of a way come only from live speeds.',
   google: 'Map and traffic: Google. Hospital areas: © OpenStreetMap contributors. Google’s terms exclude emergency response: for looking only.', mapbox: 'Map and traffic: © Mapbox, © OpenStreetMap contributors.',
   osm: 'Map data: © OpenStreetMap contributors, prepared on our own server. It ends at the border of Gurugram. In 3D, almost all heights of buildings are only illustrative: OpenStreetMap knows few of them.', cesium: 'Terrain, aerial pictures and buildings: Cesium ion.  OpenStreetMap knows few buildings of Gurugram, so many are missing. Roads: © OpenStreetMap contributors.',
 };
@@ -28,14 +30,20 @@ export function MapKey({ has, sim }: { /** In the simulation: with the colours o
   const all: [string, string, string, boolean][] = [['way', '', 'Selected route', true], ['other', '', 'Other route', has.other], ['doubt', '', 'Uncertain route', has.doubt], ['blocked', '', 'Blocked route', has.blocked], ['shut', '', 'Closed road', has.closed], ['slow', '', 'Partly blocked', has.partial], ['sign', '?', 'Unverified report', has.report], ['sign h', 'H', 'Hospital', true], ...(sim ? [['jam low', '', 'Free flow', true], ['jam moderate', '', 'Moderate', true], ['jam heavy', '', 'Heavy', true], ['jam severe', '', 'Severe', true]] as [string, string, string, boolean][] : [])], none = sim !== undefined;
   return <div className={`mapkey${open ? '' : ' shut'}`}><button aria-expanded={open} onClick={() => setOpen(!open)}>Legend</button>{open && <ul>{all.filter(x => x[3]).map(([c, s, t]) => <li key={t}><i className={c} aria-hidden="true">{s}</i>{t}</li>)}{none && <li>{sim ? 'No colour: not known' : 'Traffic feed lost: not known'}</li>}</ul>}</div>;
 }
+/** On a phone the bar at the top has no room for these. */
+function ViewOnPhone() {
+  const { view, setView, setFollow } = useShell();
+  return <fieldset className="onphone"><legend>View</legend><div className="two">{([['3d', '3D'], ['top', 'Top view']] as const).map(([v, name]) => <button key={v} className={view === v ? 'main' : 'plain'} aria-pressed={view === v} onClick={() => { setFollow(false); setView(v); }}>{name}</button>)}</div></fieldset>;
+}
 /** Which map, what is on it, and where it comes from. */
 export function MapMenu() {
   const m = useMap(), [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (!open) return; const out = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !box.current?.contains(e.target as Node)) setOpen(false); }; document.addEventListener('pointerdown', out); document.addEventListener('keydown', out); return () => { document.removeEventListener('pointerdown', out); document.removeEventListener('keydown', out); }; }, [open]);
   const full = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
-  return <div className="mapmenu" ref={box}><button className="round wide" aria-expanded={open} aria-label={`Map: ${MAP_NAME[m.kind]}. Change the map or what it shows`} onClick={() => setOpen(!open)}><Icon name="layers" /><span>{MAP_NAME[m.kind]}</span></button>
+  return <div className="mapmenu" ref={box}><button className="glass-panel bar square" aria-expanded={open} aria-label={`Map: ${MAP_NAME[m.kind]}. Change the map or what it shows`} onClick={() => setOpen(!open)}><Icon name="layers" /></button>
     {open && <div className="menu card" role="dialog" aria-label="Map settings">
-      <fieldset><legend>Map</legend><div className="maps">{(Object.keys(MAP_NAME) as MapKind[]).map(k => <button key={k} aria-pressed={m.kind === k} disabled={!!m.why[k]} onClick={() => m.choose(k)}><b>{MAP_NAME[k]}</b><small>{m.why[k] ?? (k === 'cesium' && m.config?.off.cesium ? PLAIN_3D : ABOUT[k])}</small></button>)}</div></fieldset>
+      <fieldset><legend>Map</legend><div className="maps">{m.kinds.map(k => <button key={k} aria-pressed={m.kind === k} disabled={!!m.why[k]} onClick={() => m.choose(k)}><b>{MAP_NAME[k]}</b><small>{m.why[k] ?? (k === 'cesium' && m.config?.off.cesium ? PLAIN_3D : ABOUT[k])}</small></button>)}</div></fieldset>
+      <ViewOnPhone />
       <fieldset><legend>Show on the map</legend>{(Object.keys(LAYER) as Layer[]).map(l => { const no = l === 'traffic' && !HAS_TRAFFIC[m.kind]; return <button key={l} className="layer" role="switch" aria-checked={m.layers[l] && !no} disabled={no} onClick={() => m.setLayer(l, !m.layers[l])}><span>{LAYER[l]}</span><i /></button>; })}</fieldset>
       <Legend /><p className="soft small">{m.kind === 'cesium' && m.config?.off.cesium ? 'Roads and buildings: © OpenStreetMap contributors. The ground is flat, and almost all heights of buildings are only illustrative. Cesium ion is switched off.' : SOURCE[m.kind]}</p>
       <div className="two"><button className="plain" onClick={() => { setOpen(false); m.setFocused(true); }}>Only the map</button><button className="plain" onClick={full}>Full screen</button></div>

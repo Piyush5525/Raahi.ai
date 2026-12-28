@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useRun, useToast } from '../components/ui';
 import { server } from '../config';
 import { AGE, NEED, PRIORITY, TYPE } from './care';
-import { Hospitals } from './HospitalApp';
+import { Hospitals } from './CaseForms';
 
 type Form = Pick<Raw.ReferralIn, 'reason' | 'needs' | 'contact_person'> & { priority: Raw.ReferralIn['priority'] | ''; age_group: Raw.ReferralIn['age_group'] | ''; ambulance_type: Raw.ReferralIn['ambulance_type'] | ''; other_need: string; note: string };
 const EMPTY: Form = { priority: '', reason: '', needs: [], other_need: '', age_group: '', ambulance_type: '', contact_person: '', note: '' };

@@ -67,7 +67,7 @@ export class GoogleCity implements MapEngine {
   private lines() {
     for (const l of this.drawn) l.setMap(null); this.drawn = [];
     const add = (line: LngLat[], colour: string, weight: number, z: number) => { if (line.length > 1) this.drawn.push(new this.maps.Polyline({ map: this.map, path: line.map(point), strokeColor: colour, strokeWeight: weight, strokeOpacity: 1, zIndex: z, clickable: false })); };
-    for (const t of this.s.trips) { add(t.line, '#ffffff', t.on ? 11 : 6, 1); add(t.line, t.on ? '#0fa968' : '#8e95bd', t.on ? 7 : 4, 2); }
+    for (const t of this.s.trips) { add(t.line, '#ffffff', t.on ? 11 : 6, 1); add(t.line, t.on ? '#6a70f2' : '#8e95bd', t.on ? 7 : 4, 2); }
     const order = ['other', 'main', 'slow', 'mark', 'seg', 'closed'];
     for (const l of this.s.lines) { const z = 3 + 2 * order.indexOf(l.tone); if (l.tone !== 'seg') add(l.line, '#ffffff', l.tone === 'other' ? 7 : 13, z); add(l.line, l.color ?? LINE_COLOR[l.tone], l.tone === 'other' ? 4 : l.tone === 'seg' ? 5 : 9, z + 1); }
     for (const i of this.s.incidents) add(i.path, STATUS_COLOR[i.status], 6, 20);

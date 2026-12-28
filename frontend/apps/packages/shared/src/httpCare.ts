@@ -42,7 +42,7 @@ export class HttpCareApi implements CareApi {
   async me() { const m = await this.server.me(); if (!m.hospital) throw new ApiError(403, 'This account does not belong to a hospital.'); return { hospital: hospital(m.hospital), staffName: m.username }; }
   async listHospitals() { return (await this.server.shortlist([])).hospitals.map(hospital); }
   async listTransfers() {
-    const [m, cases] = await Promise.all([this.server.me(), this.server.cases()]), all = await Promise.all(cases.map(async c => { const t = toTransfer(c); if (c.status === 'open' && c.ambulance) t.geometry = toLine((await this.server.caseRoute(c.id)).coords); return t; }));
+    const [m, cases] = await Promise.all([this.server.me(), this.server.cases()]), all = await Promise.all(cases.map(async c => { const t = toTransfer(c); if (c.status === 'open' && c.ambulance) { const r = await this.server.caseRoute(c.id); t.geometry = toLine(r.coords); if (r.traffic) t.traffic = r.traffic; } return t; }));
     return m.role === 'receiving_hospital' ? { incoming: all.filter(t => t.status !== 'done'), outgoing: [] } : { incoming: [], outgoing: [...this.drafts.values(), ...all] };
   }
   findPatient() { return Promise.resolve(null); }

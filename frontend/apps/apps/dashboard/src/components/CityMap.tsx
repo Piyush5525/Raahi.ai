@@ -4,18 +4,19 @@ import { cityTiles, mapConfig, places, roads, server } from '../config';
 import { EMPTY, HOME, MAP_NAME, shown, type Camera, type Coverage, type Layer, type Layers, type MapEngine, type MapKind, type Move, type Scene, type TrafficState } from '../model/engine';
 import { FlatCity } from '../model/flatCity';
 
-export interface MapHandle { focus(p: LngLat, zoom?: number): void; fit(points: LngLat[]): void; move(m: Move): void; coverage(lines: LngLat[][]): Coverage | null; /** Back to what was shown last. */ recenter(): void; /** The cards over the map have changed: show the same subject in the free part, unless the person has moved the map. */ settle(): void }
+export interface MapHandle { focus(p: LngLat, zoom?: number): void; fit(points: LngLat[]): void; move(m: Move): void; coverage(lines: LngLat[][]): Coverage | null; /** Back to what was shown last. */ recenter(): void; /** The cards over the map have changed: show the same subject in the free part, unless the person has moved the map. */ settle(): void; /** Rides behind one ambulance. null lets go. */ follow(id: string | null): void }
 export interface MapState {
   setScene(s: Partial<Scene>): void; map: MapHandle;
   /** The map on the screen now, which is OpenStreetMap when the chosen one failed. */
   kind: MapKind; choose(k: MapKind): void; failed: string;
   /** Why a map cannot be chosen, or nothing. */
-  why: Partial<Record<MapKind, string>>; layers: Layers; setLayer(l: Layer, on: boolean): void; traffic: TrafficState; config: MapConfig | null; focused: boolean; setFocused(on: boolean): void;
+  /** The maps that this page can use. */
+  kinds: MapKind[]; why: Partial<Record<MapKind, string>>; layers: Layers; setLayer(l: Layer, on: boolean): void; traffic: TrafficState; config: MapConfig | null; focused: boolean; setFocused(on: boolean): void;
 }
 export const LAYERS: Layers = { traffic: true, hospitals: true, ambulances: true, incidents: true, routes: true };
-const still: MapHandle = { focus: () => {}, fit: () => {}, move: () => {}, coverage: () => null, recenter: () => {}, settle: () => {} };
+const still: MapHandle = { focus: () => {}, fit: () => {}, move: () => {}, coverage: () => null, recenter: () => {}, settle: () => {}, follow: () => {} };
 /** One map for the whole app. Each page says what it wants to see on it with useScene. */
-export const MapContext = createContext<MapState>({ setScene: () => {}, map: still, kind: 'osm', choose: () => {}, failed: '', why: {}, layers: LAYERS, setLayer: () => {}, traffic: { state: 'nothing', at: 0 }, config: null, focused: false, setFocused: () => {} });
+export const MapContext = createContext<MapState>({ setScene: () => {}, map: still, kind: 'osm', choose: () => {}, failed: '', kinds: [], why: {}, layers: LAYERS, setLayer: () => {}, traffic: { state: 'nothing', at: 0 }, config: null, focused: false, setFocused: () => {} });
 export const useMap = () => useContext(MapContext);
 /** Give a memoised object. Leaving the page clears the map. */
 export function useScene(scene: Partial<Scene>) {
@@ -45,11 +46,12 @@ export const CityMap = forwardRef<MapHandle, Props>(function CityMap({ kind, sce
   useEffect(() => {
     let gone = false; const el = box.current!, start = camera.current; setLoading(true); setNote('');
     const fail = (e: unknown) => { if (!gone) onFail(typeof e === 'string' ? e : e instanceof Error && /^(This browser|Google|Our own limit)/.test(e.message) ? e.message : `${MAP_NAME[kind]} could not load.`); };
-    const ready = (e: MapEngine) => { if (gone) return e.destroy(); engine.current = e; const l = latest.current; e.setNight(l.night); e.setView(l.view); e.setScene(l.whole); setLoading(false); if (early.current) { early.current = false; wish.current?.(); } };
+    const ready = (e: MapEngine) => { if (gone) return e.destroy(); engine.current = e; const l = latest.current; e.setNight(l.night); e.setView(l.view); e.setScene(l.whole); requestAnimationFrame(() => requestAnimationFrame(() => { if (!gone) setLoading(false); })); if (early.current) { early.current = false; wish.current?.(); } };
     // these maps are counted by their provider: the server says yes or no first
     const allowed = (k: 'google' | 'mapbox' | 'cesium') => server.openMap(k).catch(e => { throw new Error(errorText(e)); });
     if (kind === 'mapbox') allowed('mapbox').then(() => import('../model/mapboxCity')).then(m => { if (!gone) ready(new m.MapboxCity(el, config?.mapbox_token ?? '', latest.current.night, fail, start)); }).catch(fail);
     else if (kind === 'google') allowed('google').then(() => import('../model/googleCity')).then(m => m.GoogleCity.open(el, config?.google_maps_key ?? '', config?.google_map_id ?? 'DEMO_MAP_ID', latest.current.night, fail, start)).then(ready).catch(fail);
+    else if (kind === 'city') import('../model/cityScene').then(m => { if (!gone) ready(new m.CityScene(el, start, latest.current.night, latest.current.view, () => fail('This browser lost the 3D map.'))); }).catch(() => fail('This browser cannot draw the 3D city.'));
     else if (kind === 'cesium' && !document.createElement('canvas').getContext('webgl2')) fail(new Error('no WebGL'));
     else if (kind === 'cesium') Promise.all([import('../model/cesiumCity'), cityTiles().catch(() => ({ ready: false })), config?.cesium_token ? server.openMap('cesium').then(() => true, () => false) : false]).then(([m, have, ion]) => { if (!gone) ready(new m.CesiumCity(el, ion ? config!.cesium_token : null, roads(), t => { if (!gone) setNote(t); }, start, ion ? '' : 'our own data', have.ready)); }).catch(fail);
     else {
@@ -72,6 +74,6 @@ export const CityMap = forwardRef<MapHandle, Props>(function CityMap({ kind, sce
   // the window, the sheet or the phone's keyboard changed the size of the map: both ends of the route stay in sight
   useEffect(() => { const el = box.current!; let was = `${el.clientWidth}x${el.clientHeight}`; const see = new ResizeObserver(() => { const now = `${el.clientWidth}x${el.clientHeight}`; if (now !== was) { was = now; settle(true); } }), by = () => { moved.current = true; }; see.observe(el); el.addEventListener('pointerdown', by); el.addEventListener('wheel', by, { passive: true }); return () => { clearTimeout(timer.current); see.disconnect(); el.removeEventListener('pointerdown', by); el.removeEventListener('wheel', by); }; }, [settle]);
   const ask = (f: () => void) => { moved.current = false; wish.current = f; if (engine.current) f(); else early.current = true; };
-  useImperativeHandle(ref, () => ({ focus: (p, z) => ask(() => engine.current?.focus(p, z)), fit: p => ask(() => engine.current?.fit(p)), move: m => { moved.current = true; engine.current?.move(m); }, coverage: l => engine.current?.coverage?.(l) ?? null, recenter: () => { moved.current = false; if (wish.current) wish.current(); else engine.current?.move('home'); }, settle: () => settle() }), [settle]);
+  useImperativeHandle(ref, () => ({ focus: (p, z) => ask(() => engine.current?.focus(p, z)), fit: p => ask(() => engine.current?.fit(p)), move: m => { moved.current = true; engine.current?.move(m); }, coverage: l => engine.current?.coverage?.(l) ?? null, recenter: () => { moved.current = false; if (wish.current) wish.current(); else engine.current?.move('home'); }, settle: () => settle(), follow: id => ask(() => { const e = engine.current; if (e?.follow) return e.follow(id); const at = latest.current.whole.trips.find(t => t.id === id)?.at; if (at) e?.focus(at, 16); }) }), [settle]);
   return <><div ref={box} className="stage" data-map={kind} role="region" aria-label={`Map of Gurugram, ${MAP_NAME[kind]}. What it shows is also written in the cards.`} />{(loading || note) && <p className="mapnote" role="status">{loading ? 'Loading the map' : note}</p>}</>;
 });

@@ -13,6 +13,7 @@ from route_engine import Speed
 
 CFG = yaml.safe_load((Path(__file__).resolve().parent.parent / "config" / "route.yaml").read_text(encoding="utf-8"))
 SIMULATED = "SIMULATED traffic"
+LIVE = (SIMULATED, "a recent bus")  # every other source is a usual or assumed speed: never call that clear
 
 
 class Traffic:
@@ -47,6 +48,25 @@ class Traffic:
         """Of these, the ones clearly slower than normal."""
         speeds = self.speeds(now)
         return {i for i in segments if speeds[i].kmh < self.base[i].kmh * self.cfg["slow_share"]}
+
+    def ahead(self, segments, lengths, now):
+        """The traffic along a route, for its colours. segments: their numbers in driving order; lengths: metres of each.
+        Kilometres count from the start of the route. Without a live speed a part is `unknown`, never `clear`."""
+        speeds, parts, ages, km = self.speeds(now), [], [], 0.0
+        for i, metres in zip(segments, lengths):
+            speed, start = speeds[i], km
+            km += metres / 1000
+            if speed.source not in LIVE:
+                level = "unknown"
+            else:
+                share = speed.kmh / self.base[i].kmh
+                level = "heavy" if share < self.cfg["heavy_share"] else "slow" if share < self.cfg["slow_share"] else "clear"
+                ages.append(speed.age_s or 0)
+            if parts and parts[-1]["level"] == level:
+                parts[-1]["toKm"] = round(km, 3)
+            else:
+                parts.append({"fromKm": round(start, 3), "toKm": round(km, 3), "level": level})
+        return {"parts": parts, "simulated": any(speeds[i].source == SIMULATED for i in segments), "ageS": max(ages) if ages else None}
 
     def shares(self, now, lengths):
         """source -> share of road length."""

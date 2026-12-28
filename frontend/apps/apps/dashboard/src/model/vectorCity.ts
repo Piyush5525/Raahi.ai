@@ -81,7 +81,7 @@ export class VectorCity implements MapEngine {
     if (!this.ready) return; const s = this.s, n = this.night, halo = n ? '#10132f' : '#ffffff';
     if (!was || was.lines !== s.lines || was.trips !== s.trips) {
       const order = { other: 0, main: 1, done: 2, slow: 3, mark: 4, seg: 5, closed: 6 } as Record<string, number>;
-      this.put('lines', [...[...s.trips].filter(t => t.line.length > 1).sort((a, b) => Number(a.on) - Number(b.on)).map(t => feature('LineString', t.line, { id: t.id, tone: t.on ? 'trip-on' : 'trip', color: t.on ? '#0fa968' : '#8e95bd', dash: false })),
+      this.put('lines', [...[...s.trips].filter(t => t.line.length > 1).sort((a, b) => Number(a.on) - Number(b.on)).map(t => feature('LineString', t.line, { id: t.id, tone: t.on ? 'trip-on' : 'trip', color: t.on ? '#6a70f2' : '#8e95bd', dash: false })),
         ...[...s.lines].filter(l => l.line.length > 1 && l.tone !== 'road').sort((a, b) => order[a.tone] - order[b.tone]).map(l => feature('LineString', l.line, { id: l.id, tone: l.tone, dash: !!l.dash, halo, deep: n ? '#c5c8ff' : '#262b94', color: l.color ?? (l.tone === 'main' ? (n ? '#5b62f0' : LINE_COLOR.main) : l.tone === 'other' ? (n ? '#8a92c8' : '#8a90b8') : l.tone === 'done' ? (n ? '#4a4f7d' : '#b3b8d6') : LINE_COLOR[l.tone]) }))]);
       this.put('roads', s.lines.filter(l => l.tone === 'road' && l.line.length > 1).map(l => feature('LineString', l.line, { color: l.color ?? '#9aa0c4' })));
       const main = s.lines.find(l => l.tone === 'main' && l.line.length > 1)?.line ?? s.trips.find(t => t.on && t.line.length > 1)?.line, key = main ? `${main.length}|${main[0]}|${main[main.length - 1]}|${main[main.length >> 1]}` : '';

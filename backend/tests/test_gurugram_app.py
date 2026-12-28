@@ -175,6 +175,8 @@ def test_who_may_see_the_route_of_a_case(world):
         seen = world(user, "GET", where)
         assert seen.status_code == 200 and len(seen.json()["coords"]) > 5, user
         assert made.json()["patient_code"] not in seen.text and "fracture" not in seen.text
+        assert {p["level"] for p in seen.json()["traffic"]["parts"]} == {"unknown"}, user  # no live speed here: never green
+        assert seen.json()["traffic"]["simulated"] is False
     for user in ("receiver2", "driver2", "operator", "authority"):
         assert world(user, "GET", where).status_code in (403, 404), user
     assert world(None, "GET", where).status_code == 401

@@ -33,10 +33,12 @@ export type TransferStatus = 'draft' | 'requested' | 'accepted' | 'at_pickup' | 
 export const TRANSFER_LABEL: Record<TransferStatus, string> = { draft: 'Draft', requested: 'Asked', accepted: 'To pickup', at_pickup: 'At pickup', on_way: 'On the way', arrived: 'Arrived', done: 'Finished' };
 export interface TransferTimes { booked?: string; reachedPickup?: string; leftPickup?: string; arrives?: string; arrived?: string; leaves?: string }
 
+/** How the traffic moves along `geometry`, in kilometres from its start. `unknown`: no live speed, so never show it as clear. */
+export interface TransferTraffic { parts: { fromKm: number; toKm: number; level: 'clear' | 'slow' | 'heavy' | 'unknown' }[]; simulated: boolean; /** Seconds since the oldest live speed that was used. */ ageS: number | null }
 export interface Transfer {
   id: string; status: TransferStatus; patient: PatientDetails; documents: CaseDocument[];
   from: Hospital; to: Hospital | null; needs: Need[]; ambulance: Ambulance | null; times: TransferTimes;
-  position: LngLat | null; geometry: LngLat[]; kmLeft: number; minutesLeft: number; greenPath: boolean;
+  position: LngLat | null; geometry: LngLat[]; kmLeft: number; minutesLeft: number; greenPath: boolean; traffic?: TransferTraffic;
 }
 
 export interface SignalAhead { junction: string; position: LngLat; state: 'green' | 'asked' | 'unknown' }

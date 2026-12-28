@@ -1,7 +1,14 @@
+import type { AheadPart } from './ahead';
 import type { Geo, Incident, LngLat, RoadStatus } from '@raahi/shared';
 export type Move = 'in' | 'out' | 'turn' | 'home' | 'north';
 /** An ambulance trip on the map. */
-export interface CityTrip { id: string; line: LngLat[]; at: LngLat | null; to: LngLat; label: string; on: boolean; urgent: boolean }
+export interface CityTrip { id: string; line: LngLat[]; at: LngLat | null; to: LngLat; label: string; on: boolean; urgent: boolean;
+  /** Without it, the whole way is drawn as not known. */
+  traffic?: AheadPart[];
+  /** The last known place is old: the vehicle may be somewhere else by now. */
+  old?: boolean;
+  /** Two short lines for the sign beside the vehicle. */
+  big?: string; small?: string }
 /** Mapbox and the built-in models follow this, so the screens do not care which one is showing. */
 export interface CityEngine { setTrips?(trips: CityTrip[], onPick: (id: string) => void): void; setData(incidents: Incident[], selected: string): void; setNight(night: boolean): void; setView(v: '3d' | 'top'): void; focus(p: LngLat): void; move(m: Move): void; destroy(): void }
 
@@ -14,10 +21,10 @@ export interface Line { id: string; line: LngLat[]; tone: Tone; color?: string; 
 export type Mark = Pick<Incident, 'id' | 'path' | 'status' | 'road' | 'needsReview'>;
 export interface TrafficState { state: 'loading' | 'shown' | 'nothing' | 'failed'; at: number }
 export type TrafficLevel = 'low' | 'moderate' | 'heavy' | 'severe' | 'closed' | 'none';
-export type MapKind = 'mapbox' | 'google' | 'osm' | 'cesium';
-export const MAP_NAME: Record<MapKind, string> = { google: 'Google Maps', mapbox: 'Mapbox', osm: 'OpenStreetMap', cesium: 'Cesium 3D' };
+export type MapKind = 'city' | 'mapbox' | 'google' | 'osm' | 'cesium';
+export const MAP_NAME: Record<MapKind, string> = { city: '3D city', google: 'Google Maps', mapbox: 'Mapbox', osm: 'OpenStreetMap', cesium: 'Cesium 3D' };
 /** Which maps have live traffic of their own. The other two show none, and never that of another provider. */
-export const HAS_TRAFFIC: Record<MapKind, boolean> = { google: true, mapbox: true, osm: false, cesium: false };
+export const HAS_TRAFFIC: Record<MapKind, boolean> = { city: false, google: true, mapbox: true, osm: false, cesium: false };
 export type Layer = 'traffic' | 'hospitals' | 'ambulances' | 'incidents' | 'routes';
 export type Layers = Record<Layer, boolean>;
 export interface Camera { center: LngLat; zoom: number }
@@ -29,9 +36,9 @@ export function shown(s: Scene, l: Layers): Scene {
 /** How many pixels of the map are covered at each side, measured on the screen, with room for the name of a hospital at the edge. */
 export function covered(): { left: number; right: number; top: number; bottom: number } {
   const box = (q: string) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? r : null; }, m = box('.stagebox') ?? { left: 0, right: innerWidth, top: 0, bottom: innerHeight, width: innerWidth, height: innerHeight };
-  const out = { left: 40, right: 40, top: Math.max(box('.head')?.bottom ?? 0, 0) + 34, bottom: 56 }, zoom = box('.zoom'), dock = box('.dock'), key = box('.mapkey');
+  const out = { left: 40, right: 40, top: Math.max(box('.head')?.bottom ?? 0, 0) + 34, bottom: 56 }, zoom = box('.zoom'), dock = box('.nexthour') ?? box('.dock'), key = box('.mapkey');
   if (innerWidth >= 900) {
-    const l = box('.col.left > .card'), r = box('.col.right > .card'), note = box('.access') ?? box('.simonly'), line = box('.simline'); if (l) out.left = l.right + 60; if (r) out.right = innerWidth - r.left + 60;
+    const l = box('.col.left > .card') ?? box('.side.left'), r = box('.col.right > .card') ?? box('.side.right'), note = box('.access') ?? box('.simonly'), line = box('.simline'); if (l) out.left = l.right + 60; if (r && r.width > 0) out.right = innerWidth - r.left + 60;
     if (zoom) out.right = Math.max(out.right, innerWidth - zoom.left + 48); if (note) out.top = note.bottom + 40; if (dock) out.bottom = innerHeight - dock.top + 50; if (key) out.bottom = Math.max(out.bottom, innerHeight - key.top + 34); if (line) out.bottom = Math.max(out.bottom, innerHeight - line.top + 34);
   } else { const sim = box('.simonly'); if (sim) out.top = Math.max(out.top, sim.bottom + 26); const s = box('.cols') ?? dock; if (s && s.left < m.right - 4 && s.right > m.left + 4) out.bottom = Math.max(0, m.bottom - s.top) + 48; if (zoom) out.right = Math.max(40, m.right - zoom.left + 22); }
   // a sheet that is pulled up leaves almost nothing: the map keeps at least a third for its subject
@@ -53,6 +60,8 @@ const nothing = () => {};
 export const EMPTY: Scene = { hospitals: [], features: null, incidents: [], selected: '', trips: [], lines: [], car: null, follow: false, traffic: false, pin: null, onPick: nothing, onPlace: nothing, onTraffic: nothing };
 export interface MapEngine {
   setScene(s: Scene): void; setNight(night: boolean): void; setView(v: '3d' | 'top'): void; focus(p: LngLat, zoom?: number): void; fit(points: LngLat[]): void; move(m: Move): void; destroy(): void; camera(): Camera; look(c: Camera): void;
+  /** Rides behind one ambulance. null lets go. */
+  follow?(id: string | null): void;
   /** Which part of the main-road length in view has a traffic colour. Null when it cannot be measured, for example from too far away. */
   coverage?(roads: LngLat[][]): Coverage | null;
 }

@@ -1,4 +1,5 @@
 import { CITY_BOUNDARY, edgeLine, EDGES, insidePolygon, junction, JUNCTIONS, type Incident, type LngLat } from '@raahi/shared';
+import { AHEAD_COLOR, trafficParts } from './ahead';
 import { calm, STATUS_COLOR, type CityEngine, type CityTrip, type Move } from './engine';
 
 /** A 3D city drawn on a plain 2D canvas, so it also works on computers without WebGL. Buildings are decorative. */
@@ -69,7 +70,11 @@ function render(s: Scene): { hits: Hit[]; toGround(x: number, y: number): P2 } {
   if (c.d < 13) for (const r of ROADS) for (const [a, b] of r.dashes) strip(a, b, 0.007, P.lane, 0, 0.004);
   const byEdge = new Map(s.incidents.map(i => [i.edgeId, i]));
   for (const i of s.incidents) for (let k = 1; k < i.path.length; k++) strip(flat(i.path[k - 1]), flat(i.path[k]), 0.045, STATUS_COLOR[i.status], 0.056, 0.006);
-  for (const t of [...(s.trips ?? [])].sort((a, b) => Number(a.on) - Number(b.on))) for (let i = 1; i < t.line.length; i++) { const a = flat(t.line[i - 1]), b = flat(t.line[i]); strip(a, b, t.on ? 0.1 : 0.06, '#ffffff', 0, 0.007); strip(a, b, t.on ? 0.075 : 0.045, t.on ? '#0fa968' : '#8e95bd', 0, 0.008); }
+  for (const t of [...(s.trips ?? [])].sort((a, b) => Number(a.on) - Number(b.on))) for (let i = 1, km = 0; i < t.line.length; i++) { const a = flat(t.line[i - 1]), b = flat(t.line[i]); strip(a, b, t.on ? 0.1 : 0.06, '#ffffff', 0, 0.007); if (!t.on) { strip(a, b, 0.045, '#8e95bd', 0, 0.008); continue; }
+    /* the same traffic colours as the 3D map */
+    const l = gap(a, b) || 1, on = (d: number): P2 => [a[0] + (b[0] - a[0]) * (d - km) / l, a[1] + (b[1] - a[1]) * (d - km) / l];
+    for (const p of trafficParts(t.traffic, km * 10, (km + l) * 10)) strip(on(p.a / 10), on(p.b / 10), 0.075, AHEAD_COLOR[p.level], 0, 0.008);
+    km += l; }
   /* Traffic follows the published status: none on a closed road, slow on a busy one. */
   for (const v of CARS) {
     const i = byEdge.get(v.e.id), speed = i?.status === 'closed' ? 0 : i && (i.delayMinutes >= 3 || i.status === 'partial') ? 0.3 : 1;

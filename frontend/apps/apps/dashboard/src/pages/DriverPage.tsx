@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMap, useScene } from '../components/CityMap';
 import { ago, Card, Cols, Column, Facts, useRun, useToast, Zoom } from '../components/ui';
 import { server } from '../config';
-import { HELP, KIT, NEED, PRIORITY, running, stage, STEP, useCases, useLines, type Case } from '../hospital/care';
+import { HELP, KIT, NEED, PRIORITY, running, stage, STEP, useCases, useWays, type Case } from '../hospital/care';
 import { useShare, type ShareState } from '../share';
 
 const ORDER = Object.keys(STEP) as StepName[], MOVING: StepName[] = ['accepted', 'started', 'reached_patient', 'patient_on_board', 'on_the_way'];
@@ -31,10 +31,10 @@ function ShareCard() {
     {on && <p className="soft small">Keep this page open. A browser stops sending when the phone is locked or the page is closed.</p>}</section>;
 }
 function Job({ c, onChange, toast }: { c: Case; onChange(c: Case): void; toast(t: string): void }) {
-  const { busy, error, setError, run } = useRun(), { map } = useMap(), { inside } = useShare(), [asking, setAsking] = useState(false), [follow, setFollow] = useState(false), lines = useLines(useMemo(() => [c], [c.id, c.driver_step, c.receiving_hospital?.id, c.status, c.ambulance?.id]));
+  const { busy, error, setError, run } = useRun(), { map } = useMap(), { inside } = useShare(), [asking, setAsking] = useState(false), [follow, setFollow] = useState(false), ways = useWays(useMemo(() => [c], [c.id, c.driver_step, c.receiving_hospital?.id, c.status, c.ambulance?.id]));
   const step = c.driver_step, here = c.position, home = c.sending_hospital!, goal = c.receiving_hospital!, toPickup = !step || ['accepted', 'started', 'reached_patient'].includes(step), target = toPickup ? home : goal, driving = !!step && MOVING.includes(step), next = c.next_step;
   const act = (f: () => Promise<Case>, done: string) => void run(async () => { onChange(await f()); toast(done); });
-  const at: LngLat | null = here ? [here.lon, here.lat] : null, line = lines[c.id];
+  const at: LngLat | null = here ? [here.lon, here.lat] : null, line = ways[c.id]?.line;
   useScene(useMemo(() => ({
     hospitals: [{ id: home.id, name: home.name, at: [home.lon, home.lat] as LngLat, tone: 'from' as const }, { id: goal.id, name: goal.name, at: [goal.lon, goal.lat] as LngLat, tone: 'to' as const }],
     lines: line?.length ? [{ id: 'way', line, tone: 'main' as const }] : [], car: at && { at, lost: !!here?.stale }, follow: follow && !!at,

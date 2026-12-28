@@ -1,5 +1,6 @@
 import { ApiError, ConflictError } from './api';
 import type * as Raw from './backendTypes';
+import type { TransferTraffic } from './care';
 
 /** The real addresses of the RAAHI server (backend/src). Every screen and both adapters (httpApi, httpCare) go through here. */
 export type Role = Raw.LoginOut['role'];
@@ -105,7 +106,7 @@ export interface SimShown { id: number; kind: SimKind; what: string; edges: numb
 export interface SimPlan { mode: 'simulation'; simulated: true; routes: SimWay[]; present: { passable: boolean; eta_s: number | null; metres: number; legs: SimLeg[]; delay_s: number } | null; advice: Advice[]; decision: SimDecision | null; events: SimShown[]; label: string }
 export interface SimRequest { origin: string; destination: string; events?: SimEvent[]; at?: { edge: number; offset: number; before: number[] }; current?: number[]; /** Simulated seconds since the way was last changed. */ since_change_s?: number }
 export interface SimSegment { edge: number; road: string; direction: string; coords: LatLon[]; metres: number }
-export interface CaseRoute { case_id: string; coords: LatLon[]; to: string | null; on_road_map?: boolean; estimate: Raw.Estimate | null }
+export interface CaseRoute { case_id: string; coords: LatLon[]; to: string | null; on_road_map?: boolean; estimate: Raw.Estimate | null; /** Null when no road is followed. */ traffic?: TransferTraffic | null }
 
 const enc = encodeURIComponent;
 /** What the server says, as one sentence for a person. */

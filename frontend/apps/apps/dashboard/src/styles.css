@@ -148,7 +148,6 @@ a.clock{text-decoration:none;color:inherit}
 @media(hover:hover){.tiles a:hover{border-color:var(--blue)}}
 .health summary{justify-content:flex-start;gap:8px;font:700 17px/1.2 var(--head)}.health summary .tag{font:700 14px/1.3 "Figtree Variable",sans-serif;white-space:normal}.hosp .health{padding:6px 16px}.hosp .health[open]{padding-bottom:14px}
 /* the header names the page on a wide screen, so the page does not say it again */
-@media(min-width:900px){.page .inner>h2:first-child,.page .inner>.inrow:first-child>h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.page .inner>.inrow:first-child{min-height:24px}}
 /* legend of our own map */
 .mapkey{position:absolute;z-index:1;left:50%;transform:translateX(-50%);bottom:100px;display:flex;align-items:center;gap:4px 12px;background:var(--bg);box-shadow:var(--sh);border-radius:14px;padding:0 14px 0 4px;max-width:calc(100vw - 700px);font-size:13px;font-weight:600}.mapkey button{background:none;min-height:44px;padding:0 10px;font-weight:700;font-size:14px;color:var(--link)}.mapkey.shut{padding:0}
 .mapkey ul{list-style:none;margin:0;padding:5px 0;display:flex;flex-wrap:wrap;gap:4px 14px}.mapkey li{display:flex;align-items:center;gap:6px;white-space:nowrap}.mapkey i{font-style:normal;width:24px;height:0;border-top:4px solid #9298bd;border-radius:2px;flex:none}.mapkey i.way{border-top:7px solid light-dark(#4f55e0,#7d83ff)}.mapkey i.blocked{border-top:4px dashed #b3202c}.mapkey i.shut{border-top:7px solid #a01c2c}.mapkey i.slow{border-top:7px solid #ef7d1a}
@@ -194,3 +193,4 @@ a.clock{text-decoration:none;color:inherit}
 @media(min-width:900px){.app:has(>.banner) .access,.app:has(>.banner) .simonly{top:142px}}.banner .link{color:#2a2478;text-decoration:underline}
 @media(max-width:380px){.dock button{padding:0;font-size:11px;letter-spacing:-.01em}}@media(max-width:350px){.dock button{font-size:10px;letter-spacing:-.02em}}
 .gm.spot.plain{background:none;padding:0;min-height:0;box-shadow:none}
+.page p>a,.sheet p>a{display:inline-flex;align-items:center;min-height:44px}

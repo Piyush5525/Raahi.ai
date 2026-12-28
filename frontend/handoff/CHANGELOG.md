@@ -2,6 +2,12 @@
 
 No endpoint, event or field is renamed or removed without a line here. New ones are listed too.
 
+## 1.8.0 (29 December 2026)
+
+No endpoint, event or field was renamed or removed.
+
+- `GET /v1/cases/{id}/route` has a new optional field `traffic`: `{parts: [{fromKm, toKm, level}], simulated, ageS}`, or null without an ambulance. The kilometres count from the ambulance. `level` is `clear`, `slow`, `heavy` or `unknown`. Draw `unknown` in indigo and never in green: nobody measured there. Show the word SIMULATED when `simulated` is true. In Gurugram every part is `unknown` today.
+
 ## 1.7.0 (29 December 2026)
 
 No endpoint, event or field was renamed or removed, and nothing under `/api` changed.

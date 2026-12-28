@@ -91,7 +91,7 @@ class Arrivals:
                    live_bus_age_min=[round(min(ages) / 60), round(max(ages) / 60)] if ages else None,
                    bus_data_until=bus.isoformat() if bus else None,
                    bus_data_age_h=round((now - bus).total_seconds() / 3600, 1) if bus else None)
-        return {"estimate": out, "path": path, "roads": roads}
+        return {"estimate": out, "path": path, "roads": roads, "segments": list(plan.path)}
 
     def rough(self, a, b):
         """Without the road map, at once."""

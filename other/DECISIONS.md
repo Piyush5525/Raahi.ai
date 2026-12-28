@@ -402,3 +402,11 @@ Phase 6 (28 December 2026):
 220. Mapbox with live traffic is the first map, except for drivers, whose battery matters. Our own map takes its place when Mapbox is off or at its limit.
 221. TomTom stays hidden: its terms need a written agreement for ambulance use. HERE has a key but no code.
 222. The simulator and all automatic tests never ask an outside service, whatever `.env` says.
+223. The 3D city of the redesign is the map of the live page. Mapbox, Google, OpenStreetMap and Cesium stay for "Routes" and as a choice, although the design guide says to remove Mapbox: the owner asked for all of them a few hours earlier. The owner decides.
+224. There is no `GET /transfers`. The colours of the way come as an extra field `traffic` of `/v1/cases/{id}/route`; no endpoint was invented.
+225. Gurugram has no live speeds of our own, so the way is indigo ("No live traffic") in real use. Colours of Google or Mapbox are not copied onto our map: their terms forbid it.
+226. Very slow means below 35 % of the free speed (`heavy_share` in `route.yaml`). This is an assumption.
+227. Left out of the new screens because the server has no such data: patient names, readings (oxygen, pulse, blood pressure), allergies, blood group, documents, paramedic, "Call driver", signals and the green path, minutes saved, time of leaving.
+228. The line on a transfer card shows the steps of the driver, not the distance driven. A vehicle without a known place is not drawn; an old place is grey and says so.
+229. The buildings and trees of the 3D city are decoration, and the map says so. Roads and hospitals are real.
+230. The page of capacity shows its note above the form, and page titles are visible again, because the new top bar shows the hospital and not the page.

@@ -72,7 +72,7 @@ export class FlatCity implements MapEngine {
 
     const trace = (l: LngLat[]) => { g.beginPath(); l.forEach((p, i) => { const q = this.px(p); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); };
     const stroke = (l: LngLat[], colour: string, width: number, dash: number[] = []) => { if (l.length < 2) return; trace(l); g.setLineDash(dash); g.strokeStyle = colour; g.lineWidth = width; g.stroke(); g.setLineDash([]); };
-    for (const t of [...this.s.trips].sort((a, b) => Number(a.on) - Number(b.on))) { stroke(t.line, '#fff', t.on ? 11 : 6); stroke(t.line, t.on ? '#0fa968' : '#8e95bd', t.on ? 7 : 4); }
+    for (const t of [...this.s.trips].sort((a, b) => Number(a.on) - Number(b.on))) { stroke(t.line, '#fff', t.on ? 11 : 6); stroke(t.line, t.on ? '#6a70f2' : '#8e95bd', t.on ? 7 : 4); }
     const room = new Room(w, h), main: LngLat[][] = [];
     for (const tone of ['road', 'other', 'main', 'done', 'slow', 'mark', 'seg', 'closed'] as const) for (const l of this.s.lines) {
       if (l.tone !== tone) continue;

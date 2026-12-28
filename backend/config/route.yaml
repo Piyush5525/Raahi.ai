@@ -21,6 +21,7 @@ status:
 traffic:
   recent_max_age_min: 30    # a bus speed older than this is not "recent" (the window backend/src/live_bus.py uses)
   slow_share: 0.6           # ASSUMPTION: below this share of the normal speed counts as a slowdown
+  heavy_share: 0.35         # ASSUMPTION: below this share of the normal speed the traffic is shown as very slow (red)
   simulated_share:          # ASSUMPTION: the demo's SIMULATED traffic drives at this share of the normal speed
     slow: 0.5
     heavy: 0.2
