@@ -13,6 +13,7 @@ BACKEND = Path(__file__).resolve().parents[2]
 ENV_FILES = (BACKEND.parent / ".env", BACKEND / ".env")
 OUTSIDE = ("google_maps", "google", "mapbox", "mappls", "cesium", "tomtom", "here")  # each may send a bill
 OFF = "switched off: RAAHI runs in zero-cost mode (other/docs/ZERO_COST_AUDIT.md)"
+NOT_CHOSEN = "switched off: not named in RAAHI_APPROVED_PROVIDERS"
 
 
 def named(*names):

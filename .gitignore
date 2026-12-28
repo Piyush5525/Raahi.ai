@@ -47,3 +47,8 @@ node_modules
 
 # pictures of the browser test: they show Mapbox maps
 /other/docs/screenshots/
+
+# design references from the owner, never in git
+/raahi-redesign/
+/raahi-redesign.zip
+/ADD-ON-PROMPT.md

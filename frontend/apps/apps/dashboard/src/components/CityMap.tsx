@@ -1,4 +1,4 @@
-import type { LngLat, MapConfig } from '@raahi/shared';
+import { errorText, type LngLat, type MapConfig } from '@raahi/shared';
 import { createContext, forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { cityTiles, mapConfig, places, roads, server } from '../config';
 import { EMPTY, HOME, MAP_NAME, shown, type Camera, type Coverage, type Layer, type Layers, type MapEngine, type MapKind, type Move, type Scene, type TrafficState } from '../model/engine';
@@ -29,7 +29,7 @@ export function useMapConfig(): [MapConfig | null, boolean] {
   useEffect(() => { let over = false; mapConfig().then(x => { if (!over) setC(x); }).catch(() => {}).finally(() => { if (!over) setDone(true); }); return () => { over = true; }; }, []);
   return [c, done];
 }
-export const SAVING = 'Switched off: zero-cost mode';
+export const SAVING = 'Switched off';
 export const missing = (c: MapConfig | null, done: boolean): Partial<Record<MapKind, string>> => ({
   ...(c?.mapbox_token ? {} : { mapbox: c?.off.mapbox ? SAVING : done ? 'No Mapbox token is set on the server.' : 'Asking the server.' }), ...(c?.google_maps_key ? {} : { google: c?.off.google ? SAVING : done ? 'No browser key for Google Maps is set on the server.' : 'Asking the server.' }),
 });
@@ -44,12 +44,14 @@ export const CityMap = forwardRef<MapHandle, Props>(function CityMap({ kind, sce
   const again = kind === 'google' ? night : false;
   useEffect(() => {
     let gone = false; const el = box.current!, start = camera.current; setLoading(true); setNote('');
-    const fail = (e: unknown) => { if (!gone) onFail(typeof e === 'string' ? e : e instanceof Error && /^(This browser|Google)/.test(e.message) ? e.message : `${MAP_NAME[kind]} could not load.`); };
+    const fail = (e: unknown) => { if (!gone) onFail(typeof e === 'string' ? e : e instanceof Error && /^(This browser|Google|Our own limit)/.test(e.message) ? e.message : `${MAP_NAME[kind]} could not load.`); };
     const ready = (e: MapEngine) => { if (gone) return e.destroy(); engine.current = e; const l = latest.current; e.setNight(l.night); e.setView(l.view); e.setScene(l.whole); setLoading(false); if (early.current) { early.current = false; wish.current?.(); } };
-    if (kind === 'mapbox') import('../model/mapboxCity').then(m => { if (!gone) ready(new m.MapboxCity(el, config?.mapbox_token ?? '', latest.current.night, fail, start)); }).catch(fail);
-    else if (kind === 'google') import('../model/googleCity').then(m => m.GoogleCity.open(el, config?.google_maps_key ?? '', config?.google_map_id ?? 'DEMO_MAP_ID', latest.current.night, fail, start)).then(ready).catch(fail);
+    // these maps are counted by their provider: the server says yes or no first
+    const allowed = (k: 'google' | 'mapbox' | 'cesium') => server.openMap(k).catch(e => { throw new Error(errorText(e)); });
+    if (kind === 'mapbox') allowed('mapbox').then(() => import('../model/mapboxCity')).then(m => { if (!gone) ready(new m.MapboxCity(el, config?.mapbox_token ?? '', latest.current.night, fail, start)); }).catch(fail);
+    else if (kind === 'google') allowed('google').then(() => import('../model/googleCity')).then(m => m.GoogleCity.open(el, config?.google_maps_key ?? '', config?.google_map_id ?? 'DEMO_MAP_ID', latest.current.night, fail, start)).then(ready).catch(fail);
     else if (kind === 'cesium' && !document.createElement('canvas').getContext('webgl2')) fail(new Error('no WebGL'));
-    else if (kind === 'cesium') Promise.all([import('../model/cesiumCity'), cityTiles().catch(() => ({ ready: false }))]).then(([m, have]) => { if (!gone) ready(new m.CesiumCity(el, config?.cesium_token ?? null, roads(), t => { if (!gone) setNote(t); }, start, config?.off.cesium || !config?.cesium_token ? 'zero-cost mode' : '', have.ready)); }).catch(fail);
+    else if (kind === 'cesium') Promise.all([import('../model/cesiumCity'), cityTiles().catch(() => ({ ready: false })), config?.cesium_token ? server.openMap('cesium').then(() => true, () => false) : false]).then(([m, have, ion]) => { if (!gone) ready(new m.CesiumCity(el, ion ? config!.cesium_token : null, roads(), t => { if (!gone) setNote(t); }, start, ion ? '' : 'our own data', have.ready)); }).catch(fail);
     else {
       // the detailed map needs the tiles on the server and WebGL in the browser; without one of them the plain road map takes its place, and says so
       const plain = (why: string) => { if (gone) return; const kept = roads(); kept.catch(() => { if (!gone) setNote('The roads could not be loaded from the server.'); }); ready(new FlatCity(el, kept, start, places())); if (why) setNote(why); };

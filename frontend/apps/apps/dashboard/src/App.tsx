@@ -71,8 +71,8 @@ export function App() {
   return <Signed key={session.token} session={session} onSignOut={() => leave()} />;
 }
 
-/** The map that this kind of user chose last on this device. The first is our own one: it needs no map service, costs nothing and spares the battery. */
-const kept = (role: string): MapKind => { try { const k = localStorage.getItem(`raahi.map.${role === 'driver' ? 'driver' : 'desk'}`); if (k === 'google' || k === 'mapbox' || k === 'osm' || k === 'cesium') return k; } catch { /* private window */ } return 'osm'; };
+/** The map that this kind of user chose last on this device. The first is Mapbox, with live traffic; our own map takes its place when Mapbox is off or its daily limit is reached. A driver starts with our own, which spares the battery. */
+const kept = (role: string): MapKind => { try { const k = localStorage.getItem(`raahi.map.${role === 'driver' ? 'driver' : 'desk'}`); if (k === 'google' || k === 'mapbox' || k === 'osm' || k === 'cesium') return k; } catch { /* private window */ } return role === 'driver' || SIMULATOR ? 'osm' : 'mapbox'; };
 const place = () => location.hash.replace(/^#\/?/, '').split('/')[0];
 function Signed({ session, onSignOut }: { session: Session; onSignOut(): void }) {
   const [config, asked] = useMapConfig(), role = session.account!, pages = SIMULATOR ? [PAGE.sim] : PAGES[role], [at, setAt] = useState(place), page = SIMULATOR ? PAGE.sim : at === PAGE.sim.id && config?.mode === 'demo' ? PAGE.sim : pages.find(p => p.id === at) ?? (at === PAGE.sources.id ? PAGE.sources : at === PAGE.journeys.id && ['driver', 'operator', 'ambulance_service'].includes(role) ? PAGE.journeys : pages[0]);

@@ -1,6 +1,6 @@
 # What the outside services may cost
 
-> **Since zero-cost mode (28 December 2026) none of these services is asked at all.** See [ZERO_COST_AUDIT.md](ZERO_COST_AUDIT.md). This page is for the day you approve one.
+> **Since 29 December 2026 the owner has these services switched on.** Zero-cost mode can be switched on again by deleting `RAAHI_ZERO_COST` and `RAAHI_APPROVED_PROVIDERS` in `backend/.env`.
 
 28 December 2026. For the owner. Nothing was bought and no paid plan was switched on.
 
@@ -9,11 +9,11 @@
 | Service | Free each month | Our own limit | Most in a month | Price after that |
 |---|---|---|---|---|
 | Google Routes with traffic (Compute Routes Pro) | 5,000 | 10 a minute, 100 a day | 3,100 | about $10 for 1,000 |
-| Google map shown | 10,000 | none in our program | depends on use | about $7 for 1,000 |
+| Google map shown | 10,000 | 10 a minute, 200 a day | 6,200 | about $7 for 1,000 |
 | Mapbox Directions | 100,000 | 20 a minute, 500 a day | 15,500 | see Mapbox |
-| Mapbox map shown | 50,000, by a third party's page | none in our program | depends on use | see Mapbox |
+| Mapbox map shown | 50,000, by a third party's page | 10 a minute, 300 a day | 9,300 | see Mapbox |
 | Mappls | by your account | 10 a minute, 150 a day | 4,650 | not known to us; look in the Mappls console |
-| Cesium ion | free plan, not for commercial use | none | | |
+| Cesium ion | free plan, not for commercial use | 50 openings a day | 1,550 | |
 | TomTom | not used | 0 | 0 | |
 
 The limits of the server count per provider and live in `backend/config/gurugram.yaml`. The count is kept in Redis, so a restart does not begin again. A new day begins at 05:30 Indian time.

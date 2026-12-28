@@ -14,7 +14,7 @@ export const LEVEL = { low: 'Moving well', moderate: 'Some traffic', heavy: 'Hea
 /** What the colours mean, and honestly what is known about how fresh they are. */
 export function Legend() {
   const { kind, traffic, layers, why } = useMap();
-  if (!HAS_TRAFFIC[kind]) return <div data-feed="none"><p className="small"><b>Live traffic unavailable</b></p><p className="soft small">{why.google && why.mapbox ? 'Its services are switched off so that nothing can cost money.' : `${MAP_NAME[kind]} has none. Choose Google Maps or Mapbox to see it.`}</p></div>;
+  if (!HAS_TRAFFIC[kind]) return <div data-feed="none"><p className="small"><b>Live traffic unavailable</b></p><p className="soft small">{why.google && why.mapbox ? 'Its services are switched off.' : `${MAP_NAME[kind]} has none. Choose Google Maps or Mapbox to see it.`}</p></div>;
   if (!layers.traffic) return <p className="soft small">Live traffic is hidden.</p>;
   const old = traffic.at > 0 && Date.now() - traffic.at > 600000;
   return <div className="legendbox" data-feed={traffic.state}>{kind === 'mapbox' ? <><ul className="legend">{(Object.keys(LEVEL) as (keyof typeof LEVEL)[]).map(l => <li key={l}><i className={l} style={{ background: TRAFFIC_COLOR[l] }} />{LEVEL[l]}</li>)}</ul>
@@ -37,7 +37,7 @@ export function MapMenu() {
     {open && <div className="menu card" role="dialog" aria-label="Map settings">
       <fieldset><legend>Map</legend><div className="maps">{(Object.keys(MAP_NAME) as MapKind[]).map(k => <button key={k} aria-pressed={m.kind === k} disabled={!!m.why[k]} onClick={() => m.choose(k)}><b>{MAP_NAME[k]}</b><small>{m.why[k] ?? (k === 'cesium' && m.config?.off.cesium ? PLAIN_3D : ABOUT[k])}</small></button>)}</div></fieldset>
       <fieldset><legend>Show on the map</legend>{(Object.keys(LAYER) as Layer[]).map(l => { const no = l === 'traffic' && !HAS_TRAFFIC[m.kind]; return <button key={l} className="layer" role="switch" aria-checked={m.layers[l] && !no} disabled={no} onClick={() => m.setLayer(l, !m.layers[l])}><span>{LAYER[l]}</span><i /></button>; })}</fieldset>
-      <Legend /><p className="soft small">{m.kind === 'cesium' && m.config?.off.cesium ? 'Roads and buildings: © OpenStreetMap contributors. The ground is flat, and almost all heights of buildings are only illustrative. Cesium ion is switched off (zero-cost mode).' : SOURCE[m.kind]}</p>
+      <Legend /><p className="soft small">{m.kind === 'cesium' && m.config?.off.cesium ? 'Roads and buildings: © OpenStreetMap contributors. The ground is flat, and almost all heights of buildings are only illustrative. Cesium ion is switched off.' : SOURCE[m.kind]}</p>
       <div className="two"><button className="plain" onClick={() => { setOpen(false); m.setFocused(true); }}>Only the map</button><button className="plain" onClick={full}>Full screen</button></div>
       <button className="link" onClick={() => { setOpen(false); location.hash = '/sources'; }}>Data sources</button></div>}</div>;
 }

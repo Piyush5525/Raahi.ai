@@ -196,6 +196,8 @@ export class Backend {
   cityTiles() { return this.get<CityTiles>('/v1/map/city'); }
   /** Whether the separate simulator runs on the server's computer, and how to start it. */
   simulator() { return this.get<{ running: boolean; port: number; command: string }>('/v1/simulator'); }
+  /** Asked before a map is loaded that its provider counts. Refused when it is switched off or our own daily limit is reached. */
+  openMap(kind: 'google' | 'mapbox' | 'cesium') { return this.post<{ today: number; per_day: number }>(`/v1/map/open/${kind}`, {}); }
   /** Named junctions, stations and stops, from OpenStreetMap. */
   places() { return this.get<Geo>('/v1/map/places'); }
   compare(origin: string, destination: string) { return this.get<Comparison>(`/v1/routes/compare?origin=${enc(origin)}&destination=${enc(destination)}`); }

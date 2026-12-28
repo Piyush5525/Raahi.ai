@@ -254,7 +254,7 @@ class Live:
             p = rows[name]
             last, old = p["last"], p["last"] and (now - datetime.fromisoformat(p["last"]["at"])).total_seconds() > SEEN_S
             state = "unknown" if self.hub.off(name) or not last or old else "good" if last["state"] == "working" else "bad"
-            words_ = "Switched off (zero-cost mode). Live traffic unavailable" if self.hub.off(name) else "No key is set" if not p["configured"] else "Not asked yet" if not last else ("Last answer worked" if last["state"] == "working" else f"Last answer: {last['why'] or last['state']}") + (", some time ago" if old else "")
+            words_ = "Switched off. Live traffic unavailable" if self.hub.off(name) else "No key is set" if not p["configured"] else "Not asked yet" if not last else ("Last answer worked" if last["state"] == "working" else f"Last answer: {last['why'] or last['state']}") + (", some time ago" if old else "")
             add(f"traffic_{name}", f"Traffic: {p['name'].split(' (')[0]}", state, words_, last and last["at"])
         add("incidents", "Incident data", "caution", "Reports made in RAAHI only. No city-wide provider of accidents or closures is connected.")
         if role in ("operator", "authority", "ambulance_service"):

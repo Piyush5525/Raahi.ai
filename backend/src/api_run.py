@@ -45,6 +45,7 @@ from report_reader import LocalModel, Off
 from roads import PILOT
 from route_map import IST, ROUNDABOUT_NAME, PilotMap
 from v1 import api as v1_api
+from v1 import settings as v1_settings
 from workflow import Workflow
 from workflow_store import WorkflowStore
 
@@ -282,7 +283,9 @@ def build(db=None, rules=None, city="delhi", live=False, only_simulation=False):
     first, *_, last = [(h["lat"], h["lon"]) for h in flow.store.hospitals().values()]
     flow.arrivals.between(first, last)  # the first route after a start is ten times slower; no user should wait for it
     threading.Thread(target=flow.run, daemon=True).start()
-    hub = v1_api.Hub(mode="live" if live else "simulator" if only_simulation else "demo")
+    # the simulator never asks an outside service, whatever is switched on for the real server
+    config = v1_settings.settings().model_copy(update={"zero_cost": True}) if only_simulation else None
+    hub = v1_api.Hub(config, mode="live" if live else "simulator" if only_simulation else "demo")
     if live:
         flow.edges = hub.edges
     if hub.config.tomtom_polling and not hub.off("tomtom") and not only_simulation:

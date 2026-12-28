@@ -193,3 +193,4 @@ a.clock{text-decoration:none;color:inherit}
 @media(max-width:899px){.app:has(.simonly) .mapnote{top:104px}.head .seg{padding:2px}.head .seg button{min-height:44px}}
 @media(min-width:900px){.app:has(>.banner) .access,.app:has(>.banner) .simonly{top:142px}}.banner .link{color:#2a2478;text-decoration:underline}
 @media(max-width:380px){.dock button{padding:0;font-size:11px;letter-spacing:-.01em}}@media(max-width:350px){.dock button{font-size:10px;letter-spacing:-.02em}}
+.gm.spot.plain{background:none;padding:0;min-height:0;box-shadow:none}

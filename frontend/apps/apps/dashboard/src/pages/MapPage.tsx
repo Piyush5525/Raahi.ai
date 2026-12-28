@@ -59,7 +59,7 @@ const doubts = (w: Way) => [...w.doubtful.map(r => `${r}: to be checked`), ...w.
 
 /** One workspace: the routes between two hospitals, live traffic, road reports and the hospitals, on whichever map is chosen. */
 export function MapPage({ role }: { role: string }) {
-  const { map, kind, traffic, layers, config } = useMap(), places = usePoll(() => server.hospitals(), 300000, []), gates = usePoll<Geo>(() => server.features(), 3600000, []), now = usePoll(() => server.roadStatus(), 15000, []);
+  const { map, kind, traffic, layers, config, why, choose } = useMap(), places = usePoll(() => server.hospitals(), 300000, []), gates = usePoll<Geo>(() => server.features(), 3600000, []), now = usePoll(() => server.roadStatus(), 15000, []);
   const [ends, setEnds] = useState<[string, string]>(() => { try { const e = JSON.parse(sessionStorage.getItem('raahi.ends') ?? '') as [string, string]; if (e.length === 2 && e[0] !== e[1]) return e; } catch { /* the first time */ } return ['H001', 'H002']; }), [from, to] = ends, [own, setOwn] = useState(false), [open, setOpen] = useState(''), [report, setReport] = useState(''), [q, setQ] = useState(''), [spot, setSpot] = useState<LngLat | null>(null);
   const put = (a: string, b: string) => { if (a === b) return; setEnds([a, b]); try { sessionStorage.setItem('raahi.ends', JSON.stringify([a, b])); } catch { /* private window */ } };
   const setFrom = (id: string) => (id === to ? put(to, from) : put(id, to)), setTo = (id: string) => (id === from ? put(to, from) : put(from, id));
@@ -81,6 +81,7 @@ export function MapPage({ role }: { role: string }) {
 
   if (!places.data) return <Cols title="Routes and traffic"><Column side="left"><Card name="Routes and traffic" icon="route" fixed>{places.error ? <><p className="err" role="alert">{places.error}</p><button className="plain" onClick={() => void places.again()}>Try again</button></> : <p role="status">Loading the hospitals</p>}</Card></Column></Cols>;
   const found = list.filter(h => `${h.name} ${h.address}`.toLowerCase().includes(q.trim().toLowerCase())), old = view && Date.now() - view.at > OLD_MS, field = (label: string, v: string, set: (id: string) => void) => <label>{label}<select value={v} onChange={x => set(x.target.value)}>{list.map(h => <option key={h.hospital_id} value={h.hospital_id}>{h.name}</option>)}</select></label>;
+  const other = !why.mapbox ? 'mapbox' as const : !why.google ? 'google' as const : null;
   const live = source !== 'own', stamp = view && time(new Date(view.at).toISOString()), via = (w: Way) => (w.by.length ? `Via ${w.by.join(', ')}` : 'Via local roads'), ordered = [...(view?.ways ?? [])].sort((a, b) => Number(!!a.blocked_by.length) - Number(!!b.blocked_by.length) || a.seconds - b.seconds), fastest = ordered.find(w => !w.blocked_by.length), wide = innerWidth >= 900;
   const lead = <p className="access" role="note"><Icon name="uncertain" /><b>{ACCESS_NOTE}</b></p>;
   const range = (w: Way) => w.between && `${minutes(w.between[0]).replace(' min', '')}–${minutes(w.between[1])}`, many = (view?.ways.length ?? 0) > 1;
@@ -95,6 +96,7 @@ export function MapPage({ role }: { role: string }) {
       <Card name="Route alternatives" sub={busy ? 'Calculating' : view ? `${view.ways.length === 1 ? 'One route' : `${view.ways.length} routes, quickest first`}` : 'Not available'} icon="route" fixed>
         <div className="basis">{(shown || !busy) && <span className="tag">{!shown ? 'No estimate' : error ? 'Last estimate · update failed' : live ? 'Traffic-aware ETA' : 'Live traffic unavailable'}</span>}{stamp && <span className="soft small">{live ? `Calculated at ${stamp}` : `Assumed speeds, ${stamp}`}</span>}
           <Tip about="how the times are calculated">{live ? `${NAME[source]} estimates the travel time for ordinary cars and says that it takes traffic into account. It does not publish when it observed that traffic.` : 'The RAAHI route engine uses OpenStreetMap roads and an assumed speed for each kind of road. No live traffic is counted, so the real time can be much longer.'} No route is checked for ambulances. {live && 'These routes stay on this map and are not stored.'}</Tip></div>
+        {kind === 'osm' && other && <button className="plain" onClick={() => choose(other)}><Icon name="feed" />See live traffic on {MAP_NAME[other]}</button>}{live && !own && <button className="plain" onClick={() => choose('osm')}>Back to our own map</button>}
         {live && shown && <Detail w={shown} name={NAME[source]} />}
         {error && <p className="err" role="alert">{error}</p>}
         {live && old && !busy && <p className="note" role="status">Calculated at {stamp}. Traffic may have changed.</p>}

@@ -11,6 +11,8 @@ No endpoint, event or field was renamed or removed, and nothing under `/api` cha
 - `GET /v1/map/places`: named junctions, stations and stops from OpenStreetMap.
 - `GET /v1/map/city` and `GET /v1/map/tiles/{z}/{x}/{y}`: our own detailed map as vector tiles (zoom 9 to 15). `ready: false` means that it was not made on this computer: draw the plain road map then. An empty tile answers 204.
 - `GET /v1/simulator` (operator, authority, ambulance service): does the separate simulator run, on which port, and the command to start it.
+- `POST /v1/map/open/{kind}` (`google_maps`, `mapbox_map`, `cesium`): ask this before you open one of these maps. 409: it is switched off. 429: today's limit is reached. Show our own map then.
+- The owner has Google, Mapbox, Mappls and Cesium switched on now, on their own computer. Without settings they are still off, so keep handling `off`.
 - `overview`: more figures, each with a `group`. A figure that nobody can count is null with a reason. Never show it as 0.
 
 **The simulator** is a server of its own (port 8100). Only there `POST /v1/simulation/plan` works; the normal server still answers 403.

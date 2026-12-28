@@ -397,3 +397,8 @@ Phase 6 (28 December 2026):
 215. In the simulation another way is recommended only if it saves 60 s and 5 % of the time left, and not within 120 s after a change. A closed road is the exception.
 216. A small accident with the road open may now lead to a recommendation in `decision`, because phase 8 asks for it. `advice` stays a warning, as before.
 217. In the simulation a person accepts each change of the route. Nothing changes by itself.
+218. The owner switched zero-cost mode off on 29 December 2026: Google, Mapbox, Mappls and Cesium ion are used again. The mode stays in the code, and is on when `.env` says nothing.
+219. Opening a paid map is counted by our server first (Google 200, Mapbox 300, Cesium 50 a day). Over the limit our own map stays.
+220. Mapbox with live traffic is the first map, except for drivers, whose battery matters. Our own map takes its place when Mapbox is off or at its limit.
+221. TomTom stays hidden: its terms need a written agreement for ambulance use. HERE has a key but no code.
+222. The simulator and all automatic tests never ask an outside service, whatever `.env` says.

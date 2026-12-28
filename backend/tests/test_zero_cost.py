@@ -111,3 +111,18 @@ def test_the_tests_cannot_leave_this_computer():
     with pytest.raises(no_outside.Outside):
         no_outside.getaddrinfo("example.org", 443)
     assert no_outside.ours("127.0.0.1") and no_outside.ours("localhost") and not no_outside.ours("8.8.8.8")
+
+
+def test_a_paid_map_opens_only_when_chosen_and_only_so_often(asked):
+    assert client(hub(**KEYS)).post("/v1/map/open/mapbox", json={}).status_code == 409
+    h = hub(**KEYS, **ON)
+    h.openings["google"] = ("google_maps", Limit("test", 99, 2))
+    c = client(h)
+    assert [c.post("/v1/map/open/google", json={}).status_code for _ in range(3)] == [200, 200, 429]
+    assert c.post("/v1/map/open/mapbox", json={}).status_code == 200 and c.post("/v1/map/open/other", json={}).status_code == 422
+    assert asked == []
+
+
+def test_the_limits_stay_under_what_is_free_each_month():
+    free = {"google": 5_000, "google_maps": 10_000, "mapbox": 100_000, "mapbox_map": 50_000}  # read on 28 December 2026 (API_COST_REPORT.md)
+    assert all(CFG["limits"][name]["per_day"] * 31 < most for name, most in free.items())

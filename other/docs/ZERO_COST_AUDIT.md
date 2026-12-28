@@ -1,5 +1,7 @@
 # Zero-cost audit
 
+> **Switched off by the owner on 29 December 2026.** Google, Mapbox, Mappls and Cesium ion are asked again. Our own daily limits apply: see [API_COST_REPORT.md](API_COST_REPORT.md). The mode itself still exists: without the two lines in `backend/.env` it is on. The page below describes it.
+
 28 December 2026. For the owner.
 
 **Result:** RAAHI cannot send a request to a service that could charge you. This zero-cost mode is on by itself, even when `.env` says nothing about it and every key is there. Your keys and the code for each service were kept.

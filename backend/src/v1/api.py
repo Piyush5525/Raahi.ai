@@ -24,7 +24,7 @@ from v1.providers.osrm import Osrm
 from v1.providers.tomtom import Feed, TomTomFlow, TomTomIncidents
 from v1.providers.web import Limit, Web
 from v1.roads import CFG, DATA
-from v1.settings import OFF, settings
+from v1.settings import NOT_CHOSEN, OFF, settings
 from v1.tracking import Tracker
 
 PERMISSION = "TomTom's terms need a written agreement for ambulance use, so its data is not shown (other/docs/tomtom_terms.md)"
@@ -44,7 +44,12 @@ class Hub:
 
     def off(self, name):
         """Why this provider may not be asked, or nothing."""
-        return "" if self.config.permits(name) else OFF
+        return "" if self.config.permits(name) else OFF if self.config.zero_cost else NOT_CHOSEN
+
+    @cached_property
+    def openings(self):
+        """How often each paid map may still be opened: the browser asks before it loads one."""
+        return {kind: (name, Limit(limit, **CFG["limits"][limit], cache=self.cache)) for kind, name, limit in (("google", "google_maps", "google_maps"), ("mapbox", "mapbox", "mapbox_map"), ("cesium", "cesium", "cesium"))}
 
     @cached_property
     def health(self):
@@ -107,7 +112,7 @@ class Hub:
         mapbox = secret(self.config.mapbox_token)
         if mapbox and not mapbox.startswith("pk."):  # only a public token is made for browsers
             mapbox = None
-        off = {kind: OFF for kind, name in (("google", "google_maps"), ("mapbox", "mapbox"), ("cesium", "cesium"), ("mappls", "mappls")) if not self.config.permits(name)}
+        off = {kind: self.off(name) for kind, name in (("google", "google_maps"), ("mapbox", "mapbox"), ("cesium", "cesium"), ("mappls", "mappls")) if not self.config.permits(name)}
         return Maps(CFG, None if "cesium" in off else secret(self.config.cesium_token), None if "google" in off else browser, self.config.google_map_id, self.mode,
                     None if "mapbox" in off else mapbox, off)
 
@@ -194,6 +199,16 @@ def add(app, user, hub):
     def map_config(who=Depends(user)):
         return hub.maps.map_config()
 
+    @app.post("/v1/map/open/{kind}")
+    def open_map(kind: Literal["google", "mapbox", "cesium"], who=Depends(user)):
+        """A screen asks this before it loads a map that is counted by its provider. Over our own limit the answer is no, and our own map stays."""
+        name, limit = hub.openings[kind]
+        if hub.off(name):
+            raise Refused(409, f"This map is {hub.off(name)}")
+        if not limit.allows():
+            raise Refused(429, "Our own limit for this map is reached")
+        return {"today": limit.used(), "per_day": limit.per_day}
+
     @app.get("/v1/map/roads")
     def map_roads(who=Depends(user)):
         if not (DATA / "map_roads.geojson").exists():
@@ -261,7 +276,7 @@ def add(app, user, hub):
         if name not in sources.CHECKS:
             raise Refused(404, "this provider cannot be checked from the server")
         if hub.off(name):
-            raise Refused(409, f"{sources.ABOUT[name]['name']} is {OFF}")
+            raise Refused(409, f"{sources.ABOUT[name]['name']} is {hub.off(name)}")
         if not hub.health.may_check(name):
             raise Refused(429, "checked a moment ago; each check is a counted request, so wait 5 minutes")
         sources.CHECKS[name](hub)

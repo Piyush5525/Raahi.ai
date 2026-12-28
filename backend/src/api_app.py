@@ -92,7 +92,7 @@ MAP_ADDRESSES = {
     "mapbox": {"img-src": "https://*.mapbox.com", "connect-src": "https://api.mapbox.com https://events.mapbox.com https://*.tiles.mapbox.com"},
     "google_maps": {"script-src": "https://maps.googleapis.com https://maps.gstatic.com", "style-src": "https://fonts.googleapis.com", "font-src": "https://fonts.gstatic.com",
                     "img-src": "https://*.googleapis.com https://*.gstatic.com https://*.google.com", "connect-src": "https://*.googleapis.com https://*.gstatic.com"},
-    "cesium": {"img-src": "https://*.cesium.com", "connect-src": "https://*.cesium.com"}}
+    "cesium": {"img-src": "https://*.cesium.com http://*.virtualearth.net", "connect-src": "https://*.cesium.com http://*.virtualearth.net"}}
 
 
 def page_rules(outside):

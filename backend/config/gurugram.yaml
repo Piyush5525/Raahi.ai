@@ -41,6 +41,10 @@ limits:
   google: {per_minute: 10, per_day: 100}     # Routes with traffic: at most 3,100 a month
   mapbox: {per_minute: 20, per_day: 500}     # Directions: at most 15,500 a month
   mappls: {per_minute: 10, per_day: 150}
+  # Openings of a map in the browser. A screen must ask for each one before it loads the map
+  google_maps: {per_minute: 10, per_day: 200}   # at most 6,200 a month
+  mapbox_map: {per_minute: 10, per_day: 300}    # at most 9,300 a month
+  cesium: {per_minute: 5, per_day: 50}
 advice:                      # ASSUMPTIONS for what is said about a way of Google or Mapbox
   heavy_share: 0.15          # this much of the way is heavy or worse: it is called congested
   slow_share: 1.25           # ... or it takes this many times the usual time
