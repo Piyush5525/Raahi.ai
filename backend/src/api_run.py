@@ -208,7 +208,7 @@ def web_app(service, env, roads=None, workflow=None, origins=(), v1=None, live=F
             journeys.add(app, user, workflow, v1)
             live_api.refuse_demo(app)
         if only_simulation:
-            simulator.add(app, NEW_WEB)
+            simulator.add(app, NEW_WEB, service)
 
         @app.get("/map/roads")
         def map_roads(who=Depends(user)):

@@ -69,13 +69,15 @@ const ALERT: Record<string, { status: RoadStatus; title: string; detail: string;
   no_route: { status: 'closed', title: 'No open route', detail: 'Do not follow guidance. Use your judgement or call control.', say: 'No open route was found.' },
 };
 
+/** What the screens keep of a sign-in. */
+export const sessionOf = (s: { token: string; username: string; role: Role }): Session => ({ token: s.token, name: s.username, role: SCREENS[s.role], account: s.role });
 export class HttpApi implements RaahiApi {
   readonly server: Backend;
   private goals = new Map<string, Place>(); private seq = Date.now(); private closed = new Set<string>();
   constructor(server: Backend | string) { this.server = typeof server === 'string' ? new Backend(server) : server; }
   setToken(t: string | null) { this.server.setToken(t); }
 
-  async signIn(username: string, password: string): Promise<Session> { const s = await this.server.login(username, password); return { token: s.token, name: s.username, role: SCREENS[s.role], account: s.role }; }
+  async signIn(username: string, password: string): Promise<Session> { return sessionOf(await this.server.login(username, password)); }
   /* Accounts are made by the owner of the server. There is no text message, so no code either. */
   signUp() { return none('Making an account'); }
   signInWithGoogle() { return none('Google sign-in'); }

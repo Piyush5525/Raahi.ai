@@ -1,4 +1,4 @@
-import type { Session } from '@raahi/shared';
+import { sessionOf, type Session } from '@raahi/shared';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { server, SIMULATOR } from './config';
 import { CityMap, LAYERS, MapContext, missing, useMapConfig, type MapHandle, type MapState } from './components/CityMap';
@@ -66,11 +66,20 @@ const save = (s: Session | null) => { try { const old = s && JSON.stringify({ to
 
 /** A driver's place goes on being sent while the driver moves between the pages. */
 const Around = ({ role, children }: { role: Account; children: ReactNode }) => (role === 'driver' ? <ShareProvider>{children}</ShareProvider> : <>{children}</>);
+/** On the simulator: the pass from RAAHI, taken out of the address at once. */
+const pass = (() => { const t = SIMULATOR ? /^#ticket=([\w.]+)$/.exec(location.hash)?.[1] ?? '' : ''; if (t) history.replaceState(null, '', location.pathname); return t; })();
 export function App() {
-  const [session, setSession] = useState<Session | null>(() => { const s = load(); server.setToken(s?.token ?? null); return s; }), [note, setNote] = useState('');
+  const [session, setSession] = useState<Session | null>(() => { const s = load(); server.setToken(s?.token ?? null); return s; }), [note, setNote] = useState(''), [entering, setEntering] = useState(!!pass);
   const leave = useCallback((why = '') => { save(null); server.setToken(null); setNote(why); setSession(null); location.hash = ''; }, []);
   useEffect(() => { server.onExpired = () => leave('Your sign-in has ended. Sign in again.'); }, [leave]);
-  if (!session) return <Login note={note} onDone={s => { server.setToken(s.token); save(s); setNote(''); setSession(s); }} />;
+  const enter = useCallback((s: Session) => { server.setToken(s.token); save(s); setNote(''); setSession(s); }, []), tried = useRef(false);
+  useEffect(() => {
+    if (!pass || tried.current) return;
+    tried.current = true;
+    server.enterSimulator(pass).then(r => enter(sessionOf(r))).catch(() => setNote('Please sign in once more.')).finally(() => setEntering(false));
+  }, [enter]);
+  if (entering) return <p className="mapnote" role="status">Opening the simulation</p>;
+  if (!session) return <Login note={note} onDone={enter} />;
   return <Signed key={session.token} session={session} onSignOut={() => leave()} />;
 }
 

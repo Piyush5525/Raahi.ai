@@ -201,6 +201,10 @@ export class Backend {
   simulator() { return this.get<{ running: boolean; port: number; command: string }>('/v1/simulator'); }
   /** Starts it on the server's computer. It answers at once: ask `simulator()` until it runs. */
   startSimulator() { return this.post<{ started: boolean; port: number }>('/v1/simulator/start', {}); }
+  /** A pass for the simulator, good once and for a minute. */
+  simulatorPass() { return this.post<{ ticket: string }>('/v1/simulator/pass', {}); }
+  /** On the simulator: the pass instead of a password. */
+  enterSimulator(ticket: string) { return this.post<Raw.LoginOut>('/v1/simulator/enter', { ticket }); }
   /** Asked before a map is loaded that its provider counts. Refused when it is switched off or our own daily limit is reached. */
   openMap(kind: 'google' | 'mapbox' | 'cesium') { return this.post<{ today: number; per_day: number }>(`/v1/map/open/${kind}`, {}); }
   /** Named junctions, stations and stops, from OpenStreetMap. */

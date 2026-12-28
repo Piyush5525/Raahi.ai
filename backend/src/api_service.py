@@ -213,9 +213,14 @@ class Service:
                 if address:
                     self.wrong_from.setdefault(address, []).append(now)
                 raise Refused(401, "wrong name or password")
-            token = secrets.token_urlsafe(32)
-            self.store.save_token(hashlib.sha256(token.encode()).hexdigest(), username, now + SESSION_S)
-            return {"token": token, "role": user["role"], "username": username}
+            return self.session(user["role"], username)
+
+    def session(self, role, username):
+        """A new sign-in for somebody whose password, or pass, has been checked."""
+        token = secrets.token_urlsafe(32)
+        with self.lock:
+            self.store.save_token(hashlib.sha256(token.encode()).hexdigest(), username, self.clock().timestamp() + SESSION_S)
+        return {"token": token, "role": role, "username": username}
 
     def who(self, token):
         row = self.store.token(hashlib.sha256((token or "").encode()).hexdigest())

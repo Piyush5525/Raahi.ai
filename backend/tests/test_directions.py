@@ -97,3 +97,29 @@ def test_the_simulator_is_started_once_and_only_with_its_fixed_command(monkeypat
     monkeypatch.setattr(simulator.subprocess, "Popen", lambda command, **more: seen.append(command) or Bag(poll=lambda: None, terminate=lambda: None))
     assert door.start() is True and door.start() is False and len(seen) == 1
     assert seen[0][1].endswith("api_run.py") and seen[0][2:] == ["--simulator", "--port", "9"]
+
+
+def test_a_pass_opens_the_simulator_once_for_a_minute_and_for_nobody_else(monkeypatch, tmp_path):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setattr(simulator, "KEY", tmp_path / "simulator.key")
+    people = {"operator": {"role": "operator"}, "driver": {"role": "driver"}}
+    app = FastAPI()
+    simulator.add(app, None, Bag(store=Bag(user=people.get), session=lambda role, name: {"token": "t", "role": role, "username": name}))
+    with TestClient(app) as c:
+        def enter(ticket):
+            return c.post("/v1/simulator/enter", json={"ticket": ticket}).status_code
+        good = simulator.make_pass("operator", "operator")
+        text, sign = good.split(".")
+        assert enter(text + "." + "0" * 64) == enter("") == enter("é.x") == enter(text) == 401
+        assert enter(good) == 200 and enter(good) == 401
+        # a role that the simulator does not know, a person it does not know, and a role that is not that of the person
+        assert enter(simulator.make_pass("driver", "driver")) == enter(simulator.make_pass("nobody", "operator")) == enter(simulator.make_pass("driver", "operator")) == 401
+        late = simulator.make_pass("operator", "operator")
+        now = simulator.time.time()
+        monkeypatch.setattr(simulator.time, "time", lambda: now + simulator.PASS_S + 1)
+        assert enter(late) == 401
+        forged = simulator.make_pass("operator", "operator")
+        (tmp_path / "simulator.key").write_text("11" * 32, encoding="ascii")
+        assert enter(forged) == 401
