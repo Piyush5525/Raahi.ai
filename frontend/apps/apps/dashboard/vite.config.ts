@@ -15,5 +15,5 @@ function cesiumFiles(): Plugin {
     writeBundle: () => { for (const p of PARTS) cpSync(join(CESIUM, p), join(out, 'cesium', p), { recursive: true }); },
   };
 }
-// The one .env file lives in the project root. Only names starting with RAAHI_ reach the app.
-export default defineConfig({ plugins: [react(), cesiumFiles()], base: './', envDir: '../../', envPrefix: 'RAAHI_', server: { port: 5173 }, build: { cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5'], chunkSizeWarningLimit: 6000 } });
+// The one .env file lives in the project root. Only the server's address reaches the page; no key does.
+export default defineConfig({ plugins: [react(), cesiumFiles()], base: './', envDir: '../../', envPrefix: 'RAAHI_API_', server: { port: 5173 }, build: { cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5'], chunkSizeWarningLimit: 6000 } });

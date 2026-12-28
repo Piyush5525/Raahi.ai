@@ -205,9 +205,9 @@ built = pytest.mark.skipif(not (api_run.NEW_WEB and (api_run.NEW_WEB / "index.ht
 @built
 def test_the_pages(world):
     page = world.client.get("/")
-    rules = page.headers["content-security-policy"]
+    rules = page.headers["content-security-policy"]  # zero-cost mode: the browser may ask this server and nobody else
     assert page.status_code == 200 and 'id="root"' in page.text and page.headers["cache-control"] == "no-cache"
-    assert "https://api.mapbox.com" in rules and "'unsafe-eval'" not in rules and "script-src 'self' 'wasm-unsafe-eval'" in rules
+    assert "http" not in rules and "'unsafe-eval'" not in rules and "script-src 'self' 'wasm-unsafe-eval'" in rules
     script = re.search(r'src="\./(assets/[^"]+\.js)"', page.text).group(1)
     assert "immutable" in world.client.get(f"/{script}").headers["cache-control"]
     for old in ("/classic/", "/ops/", "/drive/", "/gurugram/"):

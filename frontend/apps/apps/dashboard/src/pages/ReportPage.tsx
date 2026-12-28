@@ -17,10 +17,10 @@ export function ReportPage({ role }: { role: string }) {
   const send = () => {
     const bad = !at ? 'Click the place on the map first.' : !kind ? 'Choose what happened.' : !pass ? 'Choose if vehicles can pass.' : !still ? 'Stop the ambulance first, or let your partner do this.' : '';
     if (bad) return setError(bad);
-    void run(async () => { const r = await server.report({ lat: at![1], lon: at![0], type: kind, passability: pass, direction: way, ...(road ? { road_id: road } : {}), ...(note.trim() ? { note: note.trim() } : {}), report_id: id.current, stopped_or_passenger: still }); id.current = crypto.randomUUID(); toast(r.duplicate ? 'This was already sent' : 'Report sent. An operator will check it.'); setAt(null); setKind(''); setPass(''); setNote(''); });
+    void run(async () => { const r = await server.report({ lat: at![1], lon: at![0], type: kind, passability: pass, direction: way, ...(road ? { road_id: road } : {}), ...(note.trim() ? { note: note.trim() } : {}), report_id: id.current, stopped_or_passenger: still }); id.current = crypto.randomUUID(); toast(r.status === 'duplicate' ? 'This was already sent' : 'Report sent. An operator will check it.'); setAt(null); setKind(''); setPass(''); setNote(''); });
   };
   const pick = (all: Record<string, string>, on: string, set: (v: string) => void) => <div className="pick">{Object.entries(all).map(([k, t]) => <button key={k} type="button" aria-pressed={on === k} onClick={() => { set(k); setError(''); }}>{t}</button>)}</div>;
-  return <Cols title="Report a problem"><Column side="right"><Card name="Report a problem" sub={at ? 'Place chosen' : 'Click the place on the map'} icon="road" fixed>
+  return <Cols title="Report incident"><Column side="right"><Card name="Report incident" sub={at ? 'Place chosen' : 'Click the place on the map'} icon="road" fixed>
     <button className="plain" onClick={here}>Use my position</button>
     <fieldset><legend>What happened?</legend>{pick(KIND, kind, setKind)}</fieldset><fieldset><legend>Can vehicles pass?</legend>{pick(PASS, pass, setPass)}</fieldset>
     <label>Direction of the blocked traffic<select value={way} onChange={e => setWay(e.target.value)}>{Object.entries(WAY).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>

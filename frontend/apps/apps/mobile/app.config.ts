@@ -4,7 +4,8 @@ import type { ExpoConfig } from 'expo/config';
 
 // The one .env file lives in the project root and is shared with the dashboard.
 loadEnv({ path: path.resolve(__dirname, '../../.env'), quiet: true });
-const e = process.env, token = e.RAAHI_MAPBOX_TOKEN ?? '', apiUrl = e.RAAHI_API_URL || 'http://localhost:8000';
+// Mapbox can send a bill. The app gets its token only when the owner turned zero-cost mode off AND named mapbox; without it the app draws our own roads.
+const e = process.env, mapbox = e.RAAHI_ZERO_COST === 'false' && (e.RAAHI_APPROVED_PROVIDERS ?? '').split(',').map((p: string) => p.trim()).includes('mapbox'), token = (mapbox && e.RAAHI_MAPBOX_TOKEN) || '', apiUrl = e.RAAHI_API_URL || 'http://localhost:8000';
 if (token.startsWith('sk.')) throw new Error('RAAHI_MAPBOX_TOKEN is a secret (sk.) token. Use a public token that starts with pk.');
 const plugins: NonNullable<ExpoConfig['plugins']> = [
   '@rnmapbox/maps', 'expo-secure-store', 'expo-font',

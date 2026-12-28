@@ -13,3 +13,4 @@ export * from './httpCare';
 export * from './backend';
 export type * as Raw from './backendTypes';
 export * from './words';
+export * from './journey';

@@ -21,16 +21,16 @@ export const Banner = ({ top, text }: { top: number; text: string }) => (text ? 
 export const Tick = ({ on, label, onPress }: { on: boolean; label: string; onPress(): void }) => <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={onPress}><Row style={{ minHeight: 48, gap: 12 }}><CheckBox on={on} /><T style={{ flex: 1 }}>{label}</T></Row></Pressable>;
 
 const SAY: Record<ShareState, [string, string]> = {
-  off: ['Off', 'Nobody sees where you are. The ambulance service cannot tell how far away you are.'], asking: ['Asking', 'Waiting for this phone to give its place.'],
-  on: ['On', 'The ambulance service, and the hospitals of your job, see where you are.'], denied: ['Not allowed', 'RAAHI may not use your place. Tap “Try again” and allow it.'],
-  blocked: ['Not allowed', 'RAAHI may not use your place. Allow “Location” for RAAHI in the phone settings.'], nowhere: ['No signal', 'This phone cannot tell where it is. Is location switched on? Your last place is shown to others as old.'],
-  failed: ['Not sent', 'The last place did not reach the server. The next one is tried by itself.'],
+  off: ['Off', 'Nobody sees where you are. The ambulance service cannot tell how far away you are.'], asking: ['Asking', 'Waiting for this phone to give its position.'],
+  on: ['On', 'The ambulance service, and the hospitals of your job, see where you are.'], denied: ['Not allowed', 'RAAHI may not use your location. Tap “Try again” and allow it.'],
+  blocked: ['Not allowed', 'RAAHI may not use your location. Allow “Location” for RAAHI in the phone settings.'], nowhere: ['No signal', 'This phone cannot tell where it is. Is location switched on? Your last position is shown to others as old.'],
+  failed: ['Not sent', 'The last position did not reach the server. The next one is tried by itself.'],
 };
 export function ShareCard() {
   const s = useShare(), t = useTheme(), on = s.state !== 'off', [head, text] = SAY[s.state], [, tick] = useState(0);
   useEffect(() => { if (!on) return; const h = setInterval(() => tick(n => n + 1), 5000); return () => clearInterval(h); }, [on]);
-  return <Card style={{ gap: 8 }}><Row style={{ justifyContent: 'space-between' }}><View style={{ flex: 1 }}><T kind="bold">Share my place</T><T kind="small" accessibilityLiveRegion="polite">{head}</T></View><Switch accessibilityLabel="Share my place" value={on} onValueChange={v => (v ? s.start() : void s.stop())} trackColor={{ true: SOLID, false: t.edge }} /></Row>
-    <T kind="small">{text}</T>{on && <><Fact label="Last sent" value={s.sentAt ? ago((Date.now() - s.sentAt) / 1000) : 'Nothing yet'} /><Fact label="Within" value={s.fix?.accuracy_m ? `${Math.round(s.fix.accuracy_m)} m` : 'Not known'} last /></>}
+  return <Card style={{ gap: 8 }}><Row style={{ justifyContent: 'space-between' }}><View style={{ flex: 1 }}><T kind="bold">GPS tracking</T><T kind="small" accessibilityLiveRegion="polite">{head}</T></View><Switch accessibilityLabel="GPS tracking" value={on} onValueChange={v => (v ? s.start() : void s.stop())} trackColor={{ true: SOLID, false: t.edge }} /></Row>
+    <T kind="small">{text}</T>{on && <><Fact label="Last sent" value={s.sentAt ? ago((Date.now() - s.sentAt) / 1000) : 'Nothing yet'} /><Fact label="Accuracy" value={s.fix?.accuracy_m ? `${Math.round(s.fix.accuracy_m)} m` : 'Not known'} last /></>}
     <ErrorText>{s.error}</ErrorText>{(s.state === 'denied' || s.state === 'blocked' || s.state === 'nowhere') && <Button kind="plain" label={s.state === 'blocked' ? 'Open the settings' : 'Try again'} onPress={s.start} />}
     {on && <T kind="small">Keep RAAHI open. Nothing is sent while the app is in the background or the phone is locked.</T>}</Card>;
 }

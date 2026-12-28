@@ -2,6 +2,22 @@
 
 No endpoint, event or field is renamed or removed without a line here. New ones are listed too.
 
+## 1.6.1 (28 December 2026)
+
+No endpoint, event or field was renamed or removed, and nothing under `/api` changed.
+
+**Zero-cost mode is on by default.** Google, Mapbox, Mappls and Cesium ion are not asked. If you use `/v1/map/config`: `cesium_token` and
+`google_maps_key` are null now. The new field `off` says why, for example `{"mapbox": "switched off: ..."}`, and `mapbox_token` is there only for an approved
+service. Do not build a token into a page, and start with your own map. Answers of providers can have the new `state` `switched_off`.
+
+**New under `/v1/`** (not in openapi.json)
+
+- `GET /v1/system`: the state of each part (`good`, `caution`, `bad`, `unknown`).
+- `GET` and `POST /v1/journeys`, `POST /v1/journeys/{id}/end`, `POST /v1/journeys/{id}/remove`: test journeys without a patient.
+- `overview`: each figure has a `group`; new figures `to_check` and `closures`.
+- `routes/plan`: `coverage` (`known_pct`, `unknown_pct`, or null when it cannot be measured), `time_kind`, `observed_at` (always null: no provider publishes it).
+- `routes/compare`: routes are sorted by time; `chosen` marks the one that the engine takes.
+
 ## 1.6.0 (28 December 2026)
 
 No endpoint, event or field was renamed or removed. The server now has two ways to run: **live** (the normal start: no invented beds,

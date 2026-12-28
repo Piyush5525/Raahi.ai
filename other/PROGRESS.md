@@ -311,6 +311,9 @@ Resume from here with "continue". Before: 1168 tests, slowest of 20 cases at onc
 | phone app, Windows app | phone app rewritten, not run on a phone; Windows app works, installer built |
 | government data | road map measured, import ready and off: `docs/ROAD_NETWORK_VALIDATION.md`, `docs/GOVERNMENT_DATA_REQUIREMENTS.md` |
 | tests of the last code | 1,760 of 1,760 pass; on PostgreSQL 666 of 666; browser steps in `docs/BROWSER_TEST_REPORT.md` |
+| phase 5: words, routes, all screen sizes, test journeys, phone app repairs | done: `docs/PHASE_5_REPORT.md` |
+| zero-cost mode: no service that can send a bill is asked | done, on by itself: `docs/ZERO_COST_AUDIT.md` |
+| tests of the code with phase 5 and zero-cost mode | 1,801 of 1,801; on PostgreSQL 666 of 666; shared 54; older browser tests 58 |
 | next | waits for the owner. Open: `docs/REMAINING_MANUAL_WORK.md`, `docs/MANUAL_REQUIREMENTS.md` |
 
 Not pushed to GitHub: the owner said so for V1.

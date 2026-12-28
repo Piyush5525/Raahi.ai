@@ -368,3 +368,17 @@ Live operation, maps and government data (28 December 2026, handoff 1.6.0):
 192. The road map was measured, not changed. 14,079 km counts both directions and reaches outside Gurugram.
 193. The hospital directory on AIKosh was not downloaded: its licence text could not be read, so a person should read it first.
 194. The npm warnings in the phone app's tools were left: the offered repair breaks the app, and nothing of it is in the web pages.
+
+Phase 5 and zero-cost mode (28 December 2026, handoff 1.6.1):
+
+195. Zero-cost mode is on when nothing is said. Two lines by hand are needed for any paid service: mode off, and the service named. A wrong word stops the start.
+196. The rule was put in before the browser tests of phase 5, so that the tests could not ask a paid service.
+197. The Mapbox token is no longer built into the web pages. The server hands it out only when Mapbox is approved.
+198. The first map for everybody is our own OpenStreetMap drawing. MapLibre was not added to the new screens: the drawing has all that is needed.
+199. The 3D map stays usable without Cesium ion: flat ground and our own roads. No buildings are made up.
+200. Tests cannot reach any address outside this computer.
+201. The difference between Google, Mapbox and RAAHI was explained from the code; no new questions were sent.
+202. Test journeys keep numbers only: no places, no hospital. Averages begin at 10 valid journeys. Times of Google and Mapbox are never stored.
+203. The phone app counts a journey in memory. If the app is closed, the journey can only be discarded.
+204. The seven security warnings of the phone app were closed by raising two helper packages only where the app uses them.
+205. The hospital names keep clear of buttons and cards; the two chosen hospitals always keep their names.

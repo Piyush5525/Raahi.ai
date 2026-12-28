@@ -19,15 +19,15 @@ function Waiting({ known, at }: { known: boolean; at: LngLat | null }) {
   return <Cols title={known ? 'No job right now' : 'My job'}><Column side="right"><Card name="My job" sub={known ? 'Nothing right now' : 'Loading'} icon="ambulance" fixed>{known && <p>You have no job. A new one appears here by itself.</p>}</Card><ShareCard /></Column><Zoom /></Cols>;
 }
 const SAY: Record<ShareState, [string, string]> = {
-  off: ['Off', 'Nobody sees where you are. The ambulance service cannot tell how far away you are.'], asking: ['Asking', 'Waiting for this device to give its place. Allow it if the browser asks.'], on: ['On', 'The ambulance service, and the hospitals of your job, see where you are.'],
+  off: ['Off', 'The ambulance service cannot see where you are.'], asking: ['Asking', 'Waiting for this device to give its place. Allow it if the browser asks.'], on: ['On', 'The ambulance service, and the hospitals of your job, see where you are.'],
   denied: ['Not allowed', 'This browser may not use your place. Allow “Location” for this page in the browser’s settings, then try again.'], nowhere: ['No signal', 'This device cannot tell where it is right now. Your last place is shown to others as old.'],
   unsafe: ['Not possible here', 'Browsers share a place only on a secure page (https), or on this computer itself. See LOCAL_SETUP.md for a phone.'], failed: ['Not sent', 'The last place did not reach the server. It is tried again.'],
 };
 /** On and off for sharing the place, and honestly what happens with it. */
 function ShareCard() {
   const s = useShare(), on = s.state !== 'off', [head, text] = SAY[s.state], late = s.sentAt > 0 && (Date.now() - s.sentAt) / 1000;
-  return <section className="card" aria-label="Share my place" data-share-state={s.state}><div className="cardhead"><span className="tile live" data-on={s.state === 'on'} /><div><h2>Share my place</h2><p role="status">{head}</p></div><button className="switch" role="switch" aria-checked={on} aria-label="Share my place" onClick={on ? s.stop : s.start}><i /></button></div>
-    <p className="small">{text}</p>{on && <Facts rows={[['Last sent', late === false ? 'Nothing yet' : ago(late)], ['Within', s.fix?.accuracy_m ? `${Math.round(s.fix.accuracy_m)} m` : null]]} />}{s.error && <p className="err" role="alert">{s.error}</p>}{(s.state === 'denied' || s.state === 'nowhere') && <button className="plain" onClick={s.start}>Try again</button>}
+  return <section className="card" aria-label="GPS tracking" data-share-state={s.state}><div className="cardhead"><span className="tile live" data-on={s.state === 'on'} /><div><h2>GPS tracking</h2><p role="status">{head}</p></div><button className="switch" role="switch" aria-checked={on} aria-label="GPS tracking" onClick={on ? s.stop : s.start}><i /></button></div>
+    <p className="small">{text}</p>{on && <Facts rows={[['Last sent', late === false ? 'Nothing yet' : ago(late)], ['Accuracy', s.fix?.accuracy_m ? `${Math.round(s.fix.accuracy_m)} m` : null]]} />}{s.error && <p className="err" role="alert">{s.error}</p>}{(s.state === 'denied' || s.state === 'nowhere') && <button className="plain" onClick={s.start}>Try again</button>}
     {on && <p className="soft small">Keep this page open. A browser stops sending when the phone is locked or the page is closed.</p>}</section>;
 }
 function Job({ c, onChange, toast }: { c: Case; onChange(c: Case): void; toast(t: string): void }) {
@@ -46,14 +46,14 @@ function Job({ c, onChange, toast }: { c: Case; onChange(c: Case): void; toast(t
     <Equipment c={c} busy={busy} onSave={items => act(() => server.equipmentCheck(c.id, items), 'Checked')} /></Column>
     <Column side="right"><section className="card review" aria-label="My job">
       <div className="eta"><div><strong>{c.eta ? `${Math.max(1, Math.round(c.eta.minutes))} min` : c.patient_code}</strong><span className="soft">{toPickup ? 'Pick up at' : 'Drive to'} {target.name}</span></div>{c.priority && <span className={`tag ${c.priority}`}>{PRIORITY[c.priority]}</span>}</div>
-      <Facts rows={[['Now', stage(c)[0]], ['Code', c.patient_code], ['Needs', (c.needs ?? []).map(n => (n === 'other' ? c.other_need || 'Other' : NEED[n])).join(', ')], ['Hospital said', { waiting: 'No answer yet', accepted: 'Accepted', accepted_with_limits: 'Accepted with limits', declined: 'Declined' }[c.hospital_answer.state]], ['Hospital entrance', c.readiness?.entry_gate], ['Your place', here ? `${here.stale ? 'Old, ' : ''}${ago(here.age_s)}` : driving ? 'Not shared' : null]]} />
+      <Facts rows={[['Now', stage(c)[0]], ['Code', c.patient_code], ['Needs', (c.needs ?? []).map(n => (n === 'other' ? c.other_need || 'Other' : NEED[n])).join(', ')], ['Hospital said', { waiting: 'No answer yet', accepted: 'Accepted', accepted_with_limits: 'Accepted with limits', declined: 'Declined' }[c.hospital_answer.state]], ['Hospital entrance', c.readiness?.entry_gate], ['Your position', here ? `${here.stale ? 'Old, ' : ''}${ago(here.age_s)}` : driving ? 'Not shared' : null]]} />
       {there && <p className="note" role="status"><b>Are you at the hospital?</b><br />Your phone is inside its grounds. Tap the button when you have arrived.</p>}
       {error && <p className="err" role="alert">{error}</p>}
       {next && <button className="main big" disabled={busy} onClick={() => act(() => server.step(c.id, next), STEP[next].done)}>{STEP[next].todo}</button>}
       {!next && c.status === 'waiting_for_confirmation' && <p className="note">Handed over. The hospital must confirm it.</p>}
       {at && driving && <button className="plain" aria-pressed={follow} onClick={() => setFollow(!follow)}>{follow ? 'Free the map' : 'Keep me in the middle'}</button>}
       {asking ? <fieldset><legend>What do you need?</legend><div className="pick">{Object.entries(HELP).map(([k, t]) => <button key={k} disabled={busy} onClick={() => { setAsking(false); act(() => server.askHelp(c.id, k as Raw.HelpIn['kind'] & string), 'The ambulance service was asked for help'); }}>{t}</button>)}<button onClick={() => setAsking(false)}>Back</button></div></fieldset> : c.status === 'open' && <button className="link" onClick={() => { setAsking(true); setError(''); }}>{c.help ? (c.help.seen_at ? 'Help is coming. Ask again' : 'Help was asked') : 'I need help'}</button>}
-      <p className="soft small">{line?.length ? 'The line is a preview with assumed speeds. It is not navigation and is not checked for ambulances.' : 'No line is shown: it needs your place.'} Road signs and your judgement come first.</p>
+      <p className="soft small">{line?.length ? 'Route preview with assumed speeds. Not navigation, not checked for ambulances.' : 'No route is shown: it needs your position.'} Road signs and your judgement come first.</p>
     </section><ShareCard /></Column><Zoom /></Cols>;
 }
 function Equipment({ c, busy, onSave }: { c: Case; busy: boolean; onSave(items: Raw.EquipmentIn['items']): void }) {

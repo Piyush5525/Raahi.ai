@@ -38,8 +38,9 @@ as `driver` switch on "Share my place"; then send a patient as `sender`. Use a d
 | `demo` | the same with made-up patients and ambulances, in a database of its own |
 | `frontend` | the screens while you change them, http://localhost:5173/ . Needs `RAAHI_FRONTEND_ORIGINS=http://localhost:5173` in `backend\.env` |
 | `health` | what is running |
-| `verify` | a few live requests to TomTom, Google and Cesium |
-| `peak` | what Google, Mapbox and Mappls answer now for all hospitals and main roads; about 55 requests, 3 minutes. Stores nothing |
+| `verify` | what works. Asks a paid service only if you approved it |
+| `peak` | what Google, Mapbox and Mappls answer now for all hospitals and main roads; about 55 requests, 3 minutes. Stores nothing. Asks nothing in zero-cost mode |
+| `phone` | connects an Android phone on the USB cable to this server (`PHONE_TESTING_GUIDE.md`) |
 | `report` | hospital data reports in `backend\results\v1` |
 | `test` | all tests |
 | `stop` | stops the Docker services; the data stays |
@@ -52,7 +53,7 @@ as `driver` switch on "Share my place"; then send a patient as `sender`. Use a d
 | `RAAHI_MAPBOX_TOKEN` (public, `pk.`) | `frontend\apps\.env` |
 | passwords, database | `backend\.env` |
 
-Never put these files in Git. Without a key the page works with the maps that are left.
+Never put these files in Git. **In zero-cost mode, which is on by itself, no key is used** (`ZERO_COST_AUDIT.md`).
 
 ## Back up the database
 

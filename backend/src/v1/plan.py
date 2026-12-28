@@ -128,9 +128,9 @@ class Plans:
         answer = self.once.do((provider, origin, destination, self.seen[0]), lambda: self._ask(provider, source, a, b, marks))
         out = {"provider": provider, "provider_name": name, "state": answer.state, "why": answer.why, "origin": origin, "destination": destination, "mark": self.seen[0],
                "calculated_at": answer.asked_at.astimezone(timezone.utc).isoformat(), "operational": False, "label": LABEL, "routes": [], "current": None, "advice": [], "obstructions": [],
-               "time_kind": "with live traffic, as the provider estimates it", "calm_kind": "without traffic" if provider == "google" else "usual for this hour, from the past"}
+               "time_kind": "traffic-aware estimate of the provider", "observed_at": None, "observed_why": f"{name} does not publish when it observed the traffic", "calm_kind": "without traffic" if provider == "google" else "usual for this hour, from the past"}
         if not answer.ok:
-            out["advice"] = [{"kind": "unavailable", "text": f"{name} gave no way: {answer.why or answer.state}."}]
+            out["advice"] = [{"kind": "unavailable", "text": f"{name} gave no route: {answer.why or answer.state}."}]
             return out
         out["routes"], out["current"], out["advice"] = advise([self._judge(r, marks) for r in answer.data], self.min_saving_s, name, list(current))
         out["obstructions"] = [m for m in marks if any(runs_along(r["path"], m["line"]) for r in out["routes"])]
@@ -153,7 +153,16 @@ class Plans:
         on = [m for m in marks if runs_along(r["path"], m["line"])]
         roads = lambda *kinds: list(dict.fromkeys(m["road"] for m in on if m["kind"] in kinds))
         delay = None if r["calm_seconds"] is None else r["seconds"] - r["calm_seconds"]
-        return {**r, "delay_s": delay, "blocked_by": roads("closed"), "blocked_sure": all(m["sure"] for m in on if m["kind"] == "closed"), "doubtful": roads("partial", "warning")}
+        return {**r, "delay_s": delay, "coverage": coverage(r), "blocked_by": roads("closed"), "blocked_sure": all(m["sure"] for m in on if m["kind"] == "closed"), "doubtful": roads("partial", "warning")}
+
+
+def coverage(r):
+    """How much of the way, by length, the provider gives congestion detail for. One rounding, and the rest is what is left of 100, so that the two always
+    add up. None: it cannot be measured. It says nothing about whether the travel time counts traffic."""
+    if r["unknown_share"] is None or not r.get("coverage_measured", True):
+        return None
+    known = math.floor(100 * (1 - r["unknown_share"]) + 0.5)
+    return {"known_pct": known, "unknown_pct": 100 - known, "of": "length of the route"}
 
 
 def minutes(seconds):
@@ -174,35 +183,37 @@ def advise(routes, min_saving_s, name, current=()):
     routes = [{"id": n, "shortest": r is shortest, **r} for n, r in enumerate(routes)]
     mine = next((r for r in routes if len(current) > 1 and same_way(current, r["path"])), None)
     if len(current) > 1 and not mine:
-        out.append({"kind": "changed", "text": f"{name} does not offer the way you had any more. The shortest in time is shown."})
+        out.append({"kind": "changed", "text": f"{name} no longer offers the route you had. The fastest estimated route is shown."})
     now_at, best = mine or routes[0], routes[0]
     blocked = next((r for r in ([mine] if mine else routes) if r["blocked_by"]), None)
     if blocked:
         may = "" if blocked["blocked_sure"] else " It may be the road beside, above or below: look at the map."
         roads = ", ".join(blocked["blocked_by"])
         if best["blocked_by"]:
-            out.append({"kind": "no_route", "text": f"{roads}: closed, as our operator verified. {name} gives no way around it.{may} Ask the operator."})
+            out.append({"kind": "no_route", "text": f"{roads}: closed, as our operator verified. {name} gives no route around it.{may} Ask the operator."})
         elif now_at is blocked:
             now_at = best
-            out.append({"kind": "blocked", "text": f"{roads}: closed, as our operator verified. {name} does not know this closure, so another of its ways is shown.{may}"})
+            out.append({"kind": "blocked", "text": f"{roads}: closed, as our operator verified. {name} does not know this closure, so another of its routes is shown.{may}"})
         else:
-            out.append({"kind": "blocked", "text": f"{roads}: closed, as our operator verified. The ways that use it are listed last.{may}"})
+            out.append({"kind": "blocked", "text": f"{roads}: closed, as our operator verified. The routes that use it are listed last.{may}"})
     saving = now_at["seconds"] - best["seconds"]
     if now_at is not best and not best["blocked_by"] and saving >= max(min_saving_s, RULE["min_share"] * now_at["seconds"]):
-        out.append({"kind": "faster", "route": best["id"], "text": f"{'Heavy traffic on this way. ' if congested(now_at) else ''}The way by {', '.join(best['by']) or 'other roads'} is about {minutes(saving)} min shorter in time. You choose."})
+        out.append({"kind": "faster", "route": best["id"], "text": f"{'Heavy traffic on this route. ' if congested(now_at) else ''}The route via {', '.join(best['by']) or 'other roads'} is about {minutes(saving)} min shorter in time. You choose."})
     elif congested(now_at) and not now_at["blocked_by"]:
-        out.append({"kind": "keep", "text": "Heavy traffic, but no other way is clearly faster. The way stays."})
+        out.append({"kind": "keep", "text": "Heavy traffic, but no other route is clearly faster. The route stays."})
     if now_at["doubtful"]:
-        out.append({"kind": "verify", "text": f"Unconfirmed or partly blocked: {', '.join(now_at['doubtful'])}. The way stays. An operator should check the report."})
+        out.append({"kind": "verify", "text": f"Unconfirmed or partly blocked: {', '.join(now_at['doubtful'])}. The route stays. An operator should check the report."})
     small, shut = [i for i in now_at["incidents"] if not i["closed"]], [i for i in now_at["incidents"] if i["closed"]]
     if shut:
-        out.append({"kind": "verify", "text": f"{name} reports a closed road on this way: {shut[0]['description'] or shut[0]['category']}. Nobody here has checked it."})
+        out.append({"kind": "verify", "text": f"{name} reports a closed road on this route: {shut[0]['description'] or shut[0]['category']}. Nobody here has checked it."})
     if small:
-        out.append({"kind": "warn", "text": f"{name} reports {len(small)} on this way, the road is open: {small[0]['description'] or small[0]['category']}. The way stays."})
-    unknown = now_at["unknown_share"]
-    if now_at["calm_seconds"] is None or unknown is not None and unknown > RULE["unknown_share"]:
-        share = "this way" if unknown is None else f"{unknown:.0%} of this way"
-        out.append({"kind": "no_traffic", "text": f"{name} has no traffic information for {share}. That does not mean that the road is clear."})
+        out.append({"kind": "warn", "text": f"{name} reports {len(small)} on this route, the road is open: {small[0]['description'] or small[0]['category']}. The route stays."})
+    unknown, part = now_at["unknown_share"], coverage(now_at)
+    if unknown is not None and unknown > RULE["unknown_share"]:
+        share = f"{part['unknown_pct']}% of this route" if part else "this route; coverage unknown"
+        out.append({"kind": "no_traffic", "text": f"{name} publishes no congestion detail for {share}. That does not mean that the road is clear, nor that the travel time ignores traffic."})
+    elif now_at["calm_seconds"] is None:
+        out.append({"kind": "no_traffic", "text": f"{name} gave no time to compare with, so the delay by traffic is not known. That does not mean that the road is clear."})
     return routes, now_at["id"], out
 
 

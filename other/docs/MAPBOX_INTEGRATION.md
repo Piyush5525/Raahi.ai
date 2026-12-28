@@ -1,5 +1,7 @@
 # Mapbox in RAAHI
 
+> Switched off by zero-cost mode since 28 December 2026: [ZERO_COST_AUDIT.md](ZERO_COST_AUDIT.md). The text below holds when you approve the service.
+
 28 December 2026. For the owner and developers. The first look at its traffic and its licence is in `MAPBOX_TRAFFIC_REPORT.md`.
 
 **Result:** the Mapbox map, traffic colours and traffic-aware ways work in Gurugram. Free use covers trying out only.

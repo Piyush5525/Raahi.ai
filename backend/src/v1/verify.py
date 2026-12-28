@@ -1,7 +1,7 @@
 """What works right now. Prints states and numbers, never a key.
 
     python backend/src/v1/verify.py --local     # database, cache, road router
-    python backend/src/v1/verify.py             # also about 12 small live requests: TomTom, Google, Cesium
+    python backend/src/v1/verify.py             # also TomTom, Google and Cesium, each only if it is approved; none in zero-cost mode
 """
 import sys
 from collections import Counter
@@ -37,6 +37,9 @@ def main():
     a = hub.google.routes([(28.4595, 77.0266), (28.4390, 77.0405)])
     print("Google Routes:", a.state, f"{a.data[0].distance_m} m, {a.data[0].duration_s:.0f} s with traffic" if a.ok else a.why)
     for name, asset in (("World Terrain", 1), ("OSM Buildings", 96188)):
+        if hub.off("cesium"):
+            print(f"Cesium {name}: {hub.off('cesium')}")
+            continue
         try:
             reply = httpx.get(f"https://api.cesium.com/v1/assets/{asset}/endpoint", headers={"Authorization": f"Bearer {secret(hub.config.cesium_token)}"}, timeout=15)
             print(f"Cesium {name}:", "ok" if reply.status_code == 200 else f"refused ({reply.status_code})")

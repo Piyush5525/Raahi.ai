@@ -24,6 +24,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 import bus_recorder
+import journeys
 import live_api
 import live_bus
 import same_wifi
@@ -200,7 +201,8 @@ def web_app(service, env, roads=None, workflow=None, origins=(), v1=None, live=F
         if workflow:
             ways_api.add(app, user, workflow, v1)
         if live:
-            live_api.add(app, user, workflow)
+            live_api.add(app, user, workflow, v1)
+            journeys.add(app, user, workflow, v1)
             live_api.refuse_demo(app)
 
         @app.get("/map/roads")
@@ -213,6 +215,7 @@ def web_app(service, env, roads=None, workflow=None, origins=(), v1=None, live=F
 
         folders = [folder for folder in (NEW_WEB, WEB) if folder and (folder / "index.html").exists()]
         app.state.mapbox_page = bool(folders) and folders[0] == NEW_WEB
+        app.state.outside = v1.browser_may() if v1 else frozenset()  # nothing, in zero-cost mode
         if live:
             folders = folders[:1]
         elif app.state.mapbox_page and len(folders) > 1:
@@ -278,7 +281,7 @@ def build(db=None, rules=None, city="delhi", live=False):
     hub = v1_api.Hub(mode="live" if live else "demo")
     if live:
         flow.edges = hub.edges
-    if hub.config.tomtom_polling:
+    if hub.config.tomtom_polling and not hub.off("tomtom"):
         threading.Thread(target=hub.feed.run, args=(v1_api.CFG["tomtom"]["poll_s"], threading.Event()), daemon=True).start()
     return web_app(service, env, workflow=flow, origins=frontend_origins(), v1=hub, live=live), service
 

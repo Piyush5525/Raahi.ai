@@ -37,7 +37,7 @@ Once, to prepare:
 
 - `dispatcher`: **Ambulances**, **Register an ambulance**: a number plate, the account `driver`, and what is on board.
 - `receiver`: **Capacity**: what Medanta can take now. It counts for 6 hours.
-- `driver`: **My job**, switch on **Share my place**, and allow the location.
+- `driver`: **My job**, switch on **GPS tracking**, and allow the location.
 
 Then the transfer:
 
@@ -47,7 +47,10 @@ Then the transfer:
 4. `driver`: **Accept the job**, **Start driving**, then one step after the other. The map shows where the device really is; at a desk it stands still.
 5. `receiver`: **Patient received**.
 
-To see traffic and ways, open **Routes** as any user except the driver, and choose the map at the top.
+To see routes, open **Routes** as any user except the driver.
+
+**Live traffic is unavailable**, because RAAHI runs in zero-cost mode: it asks no service that could charge you. How to switch one on: [ZERO_COST_AUDIT.md](other/docs/ZERO_COST_AUDIT.md).
+To try it with a phone: [PHONE_TESTING_GUIDE.md](other/docs/PHONE_TESTING_GUIDE.md).
 
 Only want to look, with made-up patients and a drive that moves by itself? Stop the server and start `dev.ps1 demo` instead of `backend`. It has its own database.
 

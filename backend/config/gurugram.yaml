@@ -44,3 +44,13 @@ advice:                      # ASSUMPTIONS for what is said about a way of Googl
   min_share: 0.05            # another way is named only if it saves this share of the time, and route.yaml's min_saving_s
   unknown_share: 0.3         # said when more of the way than this has no traffic information
   touch_m: 15                # a closed road is on the way if the way runs this near to it, in the same direction
+
+journeys:                    # test journeys without a patient (src/journeys.py)
+  may_store: [own]           # whose foretold time may be kept. Google and Mapbox: only with their written permission
+  min_valid: 10              # ASSUMPTION: an average means nothing with fewer valid journeys
+  gap_s: 20                  # a longer silence of the GPS than this counts as a gap
+  near_m: 400                # the destination is reached within this distance of the middle of the campus
+  shortest_s: 120
+  longest_h: 6
+  least_gps: 0.7             # GPS for less of the time than this: the journey is not compared
+  fix_age_s: 60

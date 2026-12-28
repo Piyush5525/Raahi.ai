@@ -3,6 +3,7 @@ import type { Feature, FeatureCollection } from 'geojson';
 import mapboxgl from 'mapbox-gl';
 import { iconPath } from '../components/icons';
 import { calm, covered, EMPTY, goalOf, FEATURE_NAME, HOME, LINE_COLOR, STATUS_COLOR, TRAFFIC_COLOR, type Camera, type Coverage, type MapEngine, type Move, type Scene } from './engine';
+import { spotHtml, untangle } from './labels';
 import { AMBULANCE, at, GOAL } from './marks';
 
 const CAMERA = { ...HOME, pitch: 52, bearing: -20 };
@@ -12,7 +13,7 @@ const pointOf = (at: LngLat, properties = {}): Feature => ({ type: 'Feature', pr
 const TRAFFIC = ['traffic', 'traffic-closed'];
 /** Mapbox Standard: real 3D buildings, day and night light, scroll to zoom, drag to move, right-drag to turn. */
 export class MapboxCity implements MapEngine {
-  private map: mapboxgl.Map; private pins = new Map<string, mapboxgl.Marker>(); private cars = new Map<string, mapboxgl.Marker>(); private one: Record<string, mapboxgl.Marker | null> = {};
+  private map: mapboxgl.Map; private pins = new Map<string, mapboxgl.Marker>(); private spots = new Map<string, mapboxgl.Marker>(); private cars = new Map<string, mapboxgl.Marker>(); private one: Record<string, mapboxgl.Marker | null> = {};
   private s: Scene = EMPTY; private ready = false; private view: '3d' | 'top' = '3d'; private night: boolean; private watch: ResizeObserver; private feed = ''; private followed = 0;
   constructor(el: HTMLElement, token: string, night: boolean, onFail: (why: string) => void, start: Camera = HOME) {
     if (!mapboxgl.supported()) throw new Error('This browser cannot draw the 3D map.');
@@ -26,7 +27,8 @@ export class MapboxCity implements MapEngine {
     this.map.on('webglcontextlost', () => onFail('The 3D map stopped working on this computer.'));
     this.map.on('style.load', () => { this.build(); this.ready = true; this.draw(EMPTY); });
     this.map.on('click', e => this.click(e));
-    this.map.on('idle', () => { if (this.s.traffic && this.feed !== 'failed') this.tell(this.map.queryRenderedFeatures({ layers: TRAFFIC } as never).length ? 'shown' : 'nothing'); });
+    this.map.on('moveend', () => this.names());
+    this.map.on('idle', () => { this.names(); if (this.s.traffic && this.feed !== 'failed') this.tell(this.map.queryRenderedFeatures({ layers: TRAFFIC } as never).length ? 'shown' : 'nothing'); });
     this.watch = new ResizeObserver(() => { this.map.resize(); this.pad(); }); this.watch.observe(el);
     this.pad();
   }
@@ -35,7 +37,6 @@ export class MapboxCity implements MapEngine {
     const m = this.map, round = { 'line-cap': 'round', 'line-join': 'round' } as const, lit = { 'line-emissive-strength': 1 };
     m.addSource('city', { type: 'geojson', data: lineOf([...CITY_BOUNDARY, CITY_BOUNDARY[0]]) });
     for (const id of ['areas', 'roads', 'lines', 'trips', 'gates']) m.addSource(id, { type: 'geojson', data: none });
-    m.addSource('hospitals', { type: 'geojson', data: none, cluster: true, clusterRadius: 42, clusterMaxZoom: 10 });
     m.addLayer({ id: 'areas', type: 'fill', source: 'areas', slot: 'bottom', minzoom: 13, paint: { 'fill-color': '#4f55e0', 'fill-opacity': 0.13, 'fill-emissive-strength': 1 } });
     m.addLayer({ id: 'areas-edge', type: 'line', source: 'areas', slot: 'middle', minzoom: 13, paint: { 'line-color': '#4f55e0', 'line-width': 2, 'line-dasharray': [2, 1.5], ...lit } });
     m.addLayer({ id: 'roads', type: 'line', source: 'roads', slot: 'middle', layout: round, paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 12], ...lit } });
@@ -44,22 +45,10 @@ export class MapboxCity implements MapEngine {
     m.addLayer({ id: 'lines-edge', type: 'line', source: 'lines', slot: 'middle', layout: round, paint: { 'line-color': '#ffffff', 'line-width': ['match', ['get', 'tone'], 'other', 7, 'seg', 0, 14], ...lit } });
     m.addLayer({ id: 'lines', type: 'line', source: 'lines', slot: 'middle', layout: round, paint: { 'line-color': ['get', 'color'], 'line-width': ['match', ['get', 'tone'], 'other', 4, 'seg', 5, 10], ...lit } });
     m.addLayer({ id: 'closed', type: 'line', source: 'lines', slot: 'middle', filter: ['==', ['get', 'tone'], 'closed'], paint: { 'line-color': '#ffffff', 'line-width': 3, 'line-dasharray': [1, 1.4], ...lit } });
-    m.addLayer({ id: 'clusters', type: 'circle', source: 'hospitals', slot: 'top', filter: ['has', 'point_count'], paint: { 'circle-radius': 20, 'circle-color': '#d93636', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3, 'circle-emissive-strength': 1 } });
-    m.addLayer({ id: 'cluster-count', type: 'symbol', source: 'hospitals', slot: 'top', filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 15, 'text-allow-overlap': true }, paint: { 'text-color': '#fff', 'text-emissive-strength': 1 } });
-    m.addLayer({ id: 'hospitals', type: 'circle', source: 'hospitals', slot: 'top', filter: ['!', ['has', 'point_count']], paint: { 'circle-radius': ['match', ['get', 'tone'], 'plain', 12, 17], 'circle-color': ['match', ['get', 'tone'], 'from', '#0b7a49', 'to', '#d93636', 'on', '#4f55e0', '#d93636'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 3, 'circle-emissive-strength': 1 } });
-    m.addLayer({ id: 'hospital-mark', type: 'symbol', source: 'hospitals', slot: 'top', filter: ['!', ['has', 'point_count']], layout: { 'text-field': ['match', ['get', 'tone'], 'from', 'A', 'to', 'B', 'H'], 'text-size': 14, 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#fff', 'text-emissive-strength': 1 } });
-    m.addLayer({ id: 'hospital-name', type: 'symbol', source: 'hospitals', slot: 'top', minzoom: 11.4, filter: ['!', ['has', 'point_count']], layout: { 'text-field': ['get', 'name'], 'text-size': 14, 'text-max-width': 9, 'text-variable-anchor': ['top', 'bottom', 'left', 'right'], 'text-radial-offset': 1.5, 'text-justify': 'auto', 'symbol-sort-key': ['match', ['get', 'tone'], 'plain', 1, 0] }, paint: { 'text-color': '#1d2147', 'text-halo-color': '#fff', 'text-halo-width': 2, 'text-emissive-strength': 1 } });
     m.addLayer({ id: 'gates', type: 'circle', source: 'gates', slot: 'top', minzoom: 15.5, paint: { 'circle-radius': 7, 'circle-color': '#fff', 'circle-stroke-color': ['case', ['get', 'foot'], '#5b6088', '#ee9b1d'], 'circle-stroke-width': 4, 'circle-emissive-strength': 1 } });
     m.addLayer({ id: 'gate-name', type: 'symbol', source: 'gates', slot: 'top', minzoom: 16.3, layout: { 'text-field': ['get', 'label'], 'text-size': 12, 'text-max-width': 10, 'text-variable-anchor': ['bottom', 'top', 'left', 'right'], 'text-radial-offset': 1 }, paint: { 'text-color': '#1d2147', 'text-halo-color': '#fff', 'text-halo-width': 2, 'text-emissive-strength': 1 } });
-    for (const id of ['hospitals', 'clusters']) { m.on('mouseenter', id, () => { m.getCanvas().style.cursor = 'pointer'; }); m.on('mouseleave', id, () => { m.getCanvas().style.cursor = ''; }); }
   }
-  private click(e: mapboxgl.MapMouseEvent) {
-    if (!this.ready) return;
-    const hit = this.map.queryRenderedFeatures(e.point, { layers: ['hospitals', 'clusters'] })[0], at = hit?.geometry.type === 'Point' ? (hit.geometry.coordinates as LngLat) : null;
-    if (at && hit.properties?.cluster_id !== undefined) (this.map.getSource('hospitals') as mapboxgl.GeoJSONSource).getClusterExpansionZoom(hit.properties.cluster_id as number, (bad, zoom) => { if (!bad && zoom) this.map.easeTo({ center: at, zoom: zoom + 0.6 }); });
-    else if (at) this.s.onPick('hospital', String(hit.properties?.id));
-    else this.s.onPlace([e.lngLat.lng, e.lngLat.lat]);
-  }
+  private click(e: mapboxgl.MapMouseEvent) { if (this.ready) this.s.onPlace([e.lngLat.lng, e.lngLat.lat]); }
   /** Keep the subject clear of the side cards. */
   private pad() { this.map.setPadding(covered()); }
   camera() { const c = this.map.getCenter(); return { center: [c.lng, c.lat] as LngLat, zoom: this.map.getZoom() }; }
@@ -73,7 +62,7 @@ export class MapboxCity implements MapEngine {
       this.put('areas', all.filter(f => !gate(f) && f.geometry.type !== 'LineString'));
       this.put('gates', all.filter(gate).map(f => ({ ...f, properties: { ...f.properties, foot: !!f.properties?.on_foot_only, label: `${FEATURE_NAME[String(f.properties?.kind)] ?? 'Gate'}, not verified` } })));
     }
-    if (first || s.hospitals !== old.hospitals) this.put('hospitals', s.hospitals.map(h => pointOf(h.at, { id: h.id, name: h.name, tone: h.tone })));
+    if (first || s.hospitals !== old.hospitals) this.drawHospitals();
     if (first || s.lines !== old.lines) this.put('lines', [...s.lines].sort((a, b) => ORDER.indexOf(a.tone) - ORDER.indexOf(b.tone)).filter(l => l.line.length > 1).map(l => lineOf(l.line, { tone: l.tone, color: l.color ?? LINE_COLOR[l.tone] })));
     if (first || s.incidents !== old.incidents || s.selected !== old.selected) this.drawIncidents();
     if (first || s.trips !== old.trips) this.drawTrips();
@@ -88,6 +77,17 @@ export class MapboxCity implements MapEngine {
     if (!m) { const d = document.createElement('div'); d.innerHTML = html; m = this.one[key] = new mapboxgl.Marker({ element: d, anchor }).setLngLat(at).addTo(this.map); }
     m.setLngLat(at); const el = m.getElement(); for (const c of [...el.classList]) if (!c.startsWith('mapboxgl')) el.classList.remove(c); el.classList.add(...name.split(' ').filter(Boolean));
   }
+  /** Marks of the page itself, so that a name can keep clear of the cards and buttons over the map. */
+  private drawHospitals() {
+    const keep = new Set(this.s.hospitals.map(h => h.id)); for (const [id, m] of this.spots) if (!keep.has(id)) { m.remove(); this.spots.delete(id); }
+    for (const h of this.s.hospitals) {
+      let m = this.spots.get(h.id);
+      if (!m) { const b = document.createElement('button'); b.className = 'spotbox'; b.addEventListener('click', e => { e.stopPropagation(); this.s.onPick('hospital', h.id); }); m = new mapboxgl.Marker({ element: b }).setLngLat(h.at).addTo(this.map); this.spots.set(h.id, m); }
+      m.setLngLat(h.at); const el = m.getElement(), html = `<div class="gm mid spot ${h.tone}">${spotHtml(h)}</div>`; if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } el.setAttribute('aria-label', h.name); el.style.zIndex = h.tone === 'plain' ? '1' : '2';
+    }
+    this.names();
+  }
+  private names() { this.map.getContainer().classList.toggle('far', this.map.getZoom() < 11); untangle(this.map.getContainer()); }
   private drawIncidents() {
     this.put('roads', this.s.incidents.map(i => lineOf(i.path, { color: STATUS_COLOR[i.status] })));
     const keep = new Set(this.s.incidents.map(i => i.id));

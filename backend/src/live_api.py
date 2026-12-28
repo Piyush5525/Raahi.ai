@@ -3,20 +3,28 @@
 Every figure comes from a record or is missing with a reason. Nothing here is estimated, simulated or filled in.
 """
 import re
+import time
 from datetime import datetime, timedelta
 
 from fastapi import Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func, select
 
 import arrival
 import workflow_text as words
 from api_service import Refused
+from v1 import sources
+from v1.models import HospitalAccess
 from workflow_api import AmbulanceType, Equipment, Need
 
 PLATE = re.compile(r"[A-Z]{2}\d{1,2}[A-Z]{0,3}\d{4}|\d{2}BH\d{4}[A-Z]{1,2}")  # Indian number plates, without spaces
 ENOUGH = 5  # finished transfers before an average means anything
 AVERAGE_OF = 50  # ... and of how many of the newest
-OPEN_REPORTS = ("unverified", "verified", "needs_review")
+SEEN_S = 3600  # what a provider said longer ago than this says nothing about now
+TO_CHECK = ("unverified", "needs_review")  # nobody has decided, or newer reports disagree with the decision
+GROUP = {"ambulances": "fleet", "available": "fleet", "assigned": "fleet", "pending": "transfers", "active": "transfers", "completed": "transfers", "average": "transfers",
+         "hospitals": "hospitals", "capacity_told": "hospitals", "access_verified": "hospitals", "to_check": "incidents", "incidents": "incidents", "closures": "incidents",
+         "connected": "gps", "sharing": "gps", "stale": "gps", "asked": "traffic"}
 ONLY_LIVE = {"simulation": ("/v1/simulation/", "/api/demo/"), "trips": ("/trips",)}
 
 
@@ -51,8 +59,8 @@ class DutyIn(In):
 
 
 class Live:
-    def __init__(self, flow):
-        self.flow, self.store, self.service = flow, flow.store, flow.service
+    def __init__(self, flow, hub=None):
+        self.flow, self.store, self.service, self.hub = flow, flow.store, flow.service, hub
 
     def _audit(self, who, action, target, reason=""):
         self.service.store.add_audit(self.flow.now().isoformat(), who[0], who[1], action, target, reason)
@@ -131,11 +139,15 @@ class Live:
 
     # ---- what a hospital can take ---------------------------------------------------
 
+    def capacity_state(self, org):
+        told = self.flow.capacity.get(org)
+        old = bool(told) and self.flow.now() - datetime.fromisoformat(told["at"]) > timedelta(hours=self.flow.cfg["capacity_stale_h"])
+        return told, "never told" if not told else "too old" if old else "current"
+
     def capacity(self, username):
         org = self.store.org(username)
-        told, hours = self.flow.capacity.get(org), self.flow.cfg["capacity_stale_h"]
-        old = bool(told) and self.flow.now() - datetime.fromisoformat(told["at"]) > timedelta(hours=hours)
-        return {"hospital": self.store.hospitals()[org]["name"], "told": told, "state": "never told" if not told else "too old" if old else "current", "valid_hours": hours,
+        told, state = self.capacity_state(org)
+        return {"hospital": self.store.hospitals()[org]["name"], "told": told, "state": state, "valid_hours": self.flow.cfg["capacity_stale_h"],
                 "needs": [{"id": n, "label": label} for n, label in words.NEEDS.items() if n != "other"]}
 
     def tell_capacity(self, who, can):
@@ -156,7 +168,7 @@ class Live:
         out = []
 
         def add(name, label, value, kind, source, why=None):
-            out.append({"id": name, "label": label, "value": value, "kind": kind, "source": source, "why": why, "as_of": now})
+            out.append({"id": name, "group": GROUP[name], "label": label, "value": value, "kind": kind, "source": source, "why": why, "as_of": now})
 
         everyone = role in ("operator", "authority", "ambulance_service")
         org = self.store.org(username)
@@ -167,26 +179,32 @@ class Live:
             done = [c for c in cases if c["status"] in ("closed", "closed_unconfirmed")]
             whose = "all hospitals" if everyone else "your part"
             add("hospitals", "Registered hospitals", len(self.store.hospitals()), "static", "hospital records")
-            add("pending", "Waiting for an answer or an ambulance", sum(c["answer"]["state"] != "accepted" and c["answer"]["state"] != "accepted_with_limits" or not c["ambulance"] for c in running),
+            add("pending", "Awaiting acceptance or ambulance", sum(c["answer"]["state"] != "accepted" and c["answer"]["state"] != "accepted_with_limits" or not c["ambulance"] for c in running),
                 "live", f"transfer records, {whose}")
             add("active", "Transfers in progress", len(running), "live", f"transfer records, {whose}")
             add("completed", "Completed transfers", len(done), "historical", f"transfer records, {whose}")
             minutes = [m["total"] for c in done[:AVERAGE_OF] if "total" in (m := flow._minutes(c, self.store.steps(c["id"])))]
             enough = len(minutes) >= ENOUGH
-            add("average", "Average time of a completed transfer (min)", round(sum(minutes) / len(minutes), 1) if enough else None, "historical", "step times of completed transfers",
+            add("average", "Average completed transfer (min)", round(sum(minutes) / len(minutes), 1) if enough else None, "historical", "step times of completed transfers",
                 None if enough else f"needs at least {ENOUGH} completed transfers; there are {len(minutes)}")
             if everyone:
                 fleet = flow.fleet()
                 add("ambulances", "Registered ambulances", len(fleet), "live", "ambulance records")
-                add("available", "Ambulances without a job", sum(a["free"] for a in fleet), "live", "ambulance and transfer records")
-                add("assigned", "Ambulances with a job", sum(not a["free"] for a in fleet), "live", "ambulance and transfer records")
+                add("available", "Unassigned ambulances", sum(a["free"] for a in fleet), "live", "ambulance and transfer records")
+                add("assigned", "Assigned ambulances", sum(not a["free"] for a in fleet), "live", "ambulance and transfer records")
                 people = self.drivers()
-                add("connected", "Drivers connected now", sum(d["tracking"]["connected"] for d in people), "live", "open connections of the driver screen")
-                add("sharing", "Drivers sharing their place now", sum(d["tracking"]["state"] == "live" for d in people), "live", "GPS of the drivers' devices")
+                add("connected", "Drivers connected", sum(d["tracking"]["connected"] for d in people), "live", "open connections of the driver screen")
+                add("sharing", "Active GPS tracking", sum(d["tracking"]["state"] == "live" for d in people), "live", "GPS of the drivers' devices")
+                add("stale", "GPS signal lost", sum(d["tracking"]["state"] == "stale" for d in people), "live", "drivers who share, without a new position")
         if role in ("operator", "authority"):
-            found = [i for i in self.service.list_incidents() if i["status"] in OPEN_REPORTS]
-            add("incidents", "Open road reports", len(found), "live", "reports made in RAAHI")
+            found = [i for i in self.service.list_incidents() if i["status"] in ("unverified", "verified", "needs_review", "closed")]
+            add("to_check", "Reports awaiting verification", sum(i["status"] in TO_CHECK for i in found), "live", "reports made in RAAHI")
+            add("incidents", "Active road reports", sum(i["status"] in TO_CHECK or i["road_state"] != "clear" for i in found), "live", "reports made in RAAHI")
             add("closures", "Verified road closures", sum(i["road_state"] == "closed" for i in found), "live", "operator decisions")
+        told = [self.capacity_state(h)[1] for h in self.store.hospitals()]
+        add("capacity_told", "Hospitals with current capacity", told.count("current"), "live", "what each hospital told")
+        ready = self.verified_access()
+        add("access_verified", "Hospitals with a verified ambulance entrance", ready, "static", "checks by an operator", None if ready is not None else "the hospital database did not answer")
         own = None if everyone else [c["id"] for c in cases]
         recent = self.store.recent_audit(12, own)
         codes = {c["id"]: c["patient_code"] for c in cases} if role not in ("operator", "authority") else {}
@@ -194,8 +212,59 @@ class Live:
                 "hidden": "Not shown, because nobody has measured it: lives saved, time saved, success rates, patient outcomes."}
 
 
-def add(app, user, flow):
-    live = Live(flow)
+    # ---- the state of the system --------------------------------------------------------
+
+    def verified_access(self):
+        """How many hospitals have an entrance that an operator verified; None if the database does not say."""
+        if not self.hub:
+            return None
+        try:
+            with self.hub.database() as s:
+                return s.scalar(select(func.count(func.distinct(HospitalAccess.hospital_id))).where(HospitalAccess.status == "verified", HospitalAccess.kind != "exit_gate"))
+        except Refused:
+            return None
+
+    def system(self, role):
+        """One line for each part, each with its own state and when that was seen. Nothing is asked from outside for this.
+        state: good, caution, bad, or unknown when nobody can say."""
+        now, out = self.flow.now(), []
+
+        def add(name, label, state, text, at=None):
+            out.append({"id": name, "label": label, "state": state, "text": text, "at": at})
+
+        started = time.perf_counter()
+        try:
+            with self.hub.database() as s:
+                s.execute(select(1))
+            add("database", "Database", "good", f"Answers in {max(1, round((time.perf_counter() - started) * 1000))} ms", now.isoformat())
+        except Refused:
+            add("database", "Database", "bad", "Does not answer", now.isoformat())
+        n = self.flow.screens
+        add("websocket", "Live connection (WebSocket)", "good" if n else "unknown", f"{n} screen{'' if n == 1 else 's'} connected" if n else "Ready; no screen is connected", now.isoformat())
+        rows = {p["id"]: p for p in sources.listing(self.hub)}
+        for name in ("google", "mapbox", "mappls"):
+            p = rows[name]
+            last, old = p["last"], p["last"] and (now - datetime.fromisoformat(p["last"]["at"])).total_seconds() > SEEN_S
+            state = "unknown" if self.hub.off(name) or not last or old else "good" if last["state"] == "working" else "bad"
+            words_ = "Switched off (zero-cost mode). Live traffic unavailable" if self.hub.off(name) else "No key is set" if not p["configured"] else "Not asked yet" if not last else ("Last answer worked" if last["state"] == "working" else f"Last answer: {last['why'] or last['state']}") + (", some time ago" if old else "")
+            add(f"traffic_{name}", f"Traffic: {p['name'].split(' (')[0]}", state, words_, last and last["at"])
+        add("incidents", "Incident data", "caution", "Reports made in RAAHI only. No city-wide provider of accidents or closures is connected.")
+        if role in ("operator", "authority", "ambulance_service"):
+            people = self.drivers()
+            live, lost = (sum(d["tracking"]["state"] == s for d in people) for s in ("live", "stale"))
+            add("gps", "GPS", "good" if live else "caution" if lost else "unknown", f"{live} active, {lost} lost" if live or lost else "No device is sharing its position", now.isoformat())
+        seen = [("the last road report", max((r.received_at for i in list(self.service.incidents) for r in i.reports), default=None)), ("the last recorded action", next((datetime.fromisoformat(r["at"]) for r in self.store.recent_audit(1)), None))]
+        newest = max(((at, what) for what, at in seen if at), default=None)
+        add("freshness", "Data freshness", "good" if newest else "unknown", f"Newest record: {newest[1]}" if newest else "No operational record yet", newest and newest[0].isoformat())
+        return {"parts": out, "as_of": now.isoformat()}
+
+
+def add(app, user, flow, hub=None):
+    live = Live(flow, hub)
+
+    @app.get("/v1/system")
+    def system(who=Depends(user)):
+        return live.system(who[1])
 
     def only(*roles):
         def check(who=Depends(user)):

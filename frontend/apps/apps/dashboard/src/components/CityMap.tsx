@@ -1,10 +1,10 @@
 import type { LngLat, MapConfig } from '@raahi/shared';
-import { createContext, forwardRef, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { MAPBOX_TOKEN, mapConfig, roads } from '../config';
+import { createContext, forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { mapConfig, roads } from '../config';
 import { EMPTY, HOME, MAP_NAME, shown, type Camera, type Coverage, type Layer, type Layers, type MapEngine, type MapKind, type Move, type Scene, type TrafficState } from '../model/engine';
 import { FlatCity } from '../model/flatCity';
 
-export interface MapHandle { focus(p: LngLat, zoom?: number): void; fit(points: LngLat[]): void; move(m: Move): void; coverage(lines: LngLat[][]): Coverage | null; /** Back to what was shown last. */ recenter(): void }
+export interface MapHandle { focus(p: LngLat, zoom?: number): void; fit(points: LngLat[]): void; move(m: Move): void; coverage(lines: LngLat[][]): Coverage | null; /** Back to what was shown last. */ recenter(): void; /** The cards over the map have changed: show the same subject in the free part, unless the person has moved the map. */ settle(): void }
 export interface MapState {
   setScene(s: Partial<Scene>): void; map: MapHandle;
   /** The map on the screen now, which is OpenStreetMap when the chosen one failed. */
@@ -13,7 +13,7 @@ export interface MapState {
   why: Partial<Record<MapKind, string>>; layers: Layers; setLayer(l: Layer, on: boolean): void; traffic: TrafficState; config: MapConfig | null; focused: boolean; setFocused(on: boolean): void;
 }
 export const LAYERS: Layers = { traffic: true, hospitals: true, ambulances: true, incidents: true, routes: true };
-const still: MapHandle = { focus: () => {}, fit: () => {}, move: () => {}, coverage: () => null, recenter: () => {} };
+const still: MapHandle = { focus: () => {}, fit: () => {}, move: () => {}, coverage: () => null, recenter: () => {}, settle: () => {} };
 /** One map for the whole app. Each page says what it wants to see on it with useScene. */
 export const MapContext = createContext<MapState>({ setScene: () => {}, map: still, kind: 'osm', choose: () => {}, failed: '', why: {}, layers: LAYERS, setLayer: () => {}, traffic: { state: 'nothing', at: 0 }, config: null, focused: false, setFocused: () => {} });
 export const useMap = () => useContext(MapContext);
@@ -29,8 +29,9 @@ export function useMapConfig(): [MapConfig | null, boolean] {
   useEffect(() => { let over = false; mapConfig().then(x => { if (!over) setC(x); }).catch(() => {}).finally(() => { if (!over) setDone(true); }); return () => { over = true; }; }, []);
   return [c, done];
 }
+export const SAVING = 'Switched off: zero-cost mode';
 export const missing = (c: MapConfig | null, done: boolean): Partial<Record<MapKind, string>> => ({
-  ...(MAPBOX_TOKEN ? {} : { mapbox: 'No Mapbox token is set in frontend/apps/.env.' }), ...(c?.google_maps_key ? {} : { google: done ? 'No browser key for Google Maps is set on the server.' : 'Asking the server for the key.' }),
+  ...(c?.mapbox_token ? {} : { mapbox: c?.off.mapbox ? SAVING : done ? 'No Mapbox token is set on the server.' : 'Asking the server.' }), ...(c?.google_maps_key ? {} : { google: c?.off.google ? SAVING : done ? 'No browser key for Google Maps is set on the server.' : 'Asking the server.' }),
 });
 
 interface Props { kind: MapKind; scene: Partial<Scene>; layers: Layers; view: '3d' | 'top'; night: boolean; config: MapConfig | null; onFail(why: string): void; onTraffic(t: TrafficState): void }
@@ -45,16 +46,20 @@ export const CityMap = forwardRef<MapHandle, Props>(function CityMap({ kind, sce
     let gone = false; const el = box.current!, start = camera.current; setLoading(true); setNote('');
     const fail = (e: unknown) => { if (!gone) onFail(typeof e === 'string' ? e : e instanceof Error && /^(This browser|Google)/.test(e.message) ? e.message : `${MAP_NAME[kind]} could not load.`); };
     const ready = (e: MapEngine) => { if (gone) return e.destroy(); engine.current = e; const l = latest.current; e.setNight(l.night); e.setView(l.view); e.setScene(l.whole); setLoading(false); if (early.current) { early.current = false; wish.current?.(); } };
-    if (kind === 'mapbox') import('../model/mapboxCity').then(m => { if (!gone) ready(new m.MapboxCity(el, MAPBOX_TOKEN, latest.current.night, fail, start)); }).catch(fail);
+    if (kind === 'mapbox') import('../model/mapboxCity').then(m => { if (!gone) ready(new m.MapboxCity(el, config?.mapbox_token ?? '', latest.current.night, fail, start)); }).catch(fail);
     else if (kind === 'google') import('../model/googleCity').then(m => m.GoogleCity.open(el, config?.google_maps_key ?? '', config?.google_map_id ?? 'DEMO_MAP_ID', latest.current.night, fail, start)).then(ready).catch(fail);
-    else if (kind === 'cesium') import('../model/cesiumCity').then(m => { if (!gone) ready(new m.CesiumCity(el, config?.cesium_token ?? null, roads(), t => { if (!gone) setNote(t); }, start)); }).catch(fail);
+    else if (kind === 'cesium') import('../model/cesiumCity').then(m => { if (!gone) ready(new m.CesiumCity(el, config?.cesium_token ?? null, roads(), t => { if (!gone) setNote(t); }, start, config?.off.cesium ? 'zero-cost mode' : '')); }).catch(fail);
     else { const kept = roads(); kept.catch(() => { if (!gone) setNote('The roads could not be loaded from the server.'); }); ready(new FlatCity(el, kept, start)); }
     return () => { gone = true; if (engine.current) { try { camera.current = engine.current.camera(); } catch { /* the map was lost: the last place stays */ } engine.current.destroy(); engine.current = null; } };
   }, [kind, again, config, onFail]);
   useEffect(() => engine.current?.setScene(whole), [whole]);
   useEffect(() => engine.current?.setNight(night), [night]);
   useEffect(() => engine.current?.setView(view), [view]);
-  const ask = (f: () => void) => { wish.current = f; if (engine.current) f(); else early.current = true; };
-  useImperativeHandle(ref, () => ({ focus: (p, z) => ask(() => engine.current?.focus(p, z)), fit: p => ask(() => engine.current?.fit(p)), move: m => engine.current?.move(m), coverage: l => engine.current?.coverage?.(l) ?? null, recenter: () => (wish.current ? wish.current() : engine.current?.move('home')) }), []);
+  const moved = useRef(false), timer = useRef(0);
+  const settle = useCallback((always = false) => { if (always) moved.current = false; clearTimeout(timer.current); timer.current = window.setTimeout(() => { if (!moved.current && !(innerWidth < 900 && /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? ''))) wish.current?.(); }, 340); }, []);
+  // the window, the sheet or the phone's keyboard changed the size of the map: both ends of the route stay in sight
+  useEffect(() => { const el = box.current!; let was = `${el.clientWidth}x${el.clientHeight}`; const see = new ResizeObserver(() => { const now = `${el.clientWidth}x${el.clientHeight}`; if (now !== was) { was = now; settle(true); } }), by = () => { moved.current = true; }; see.observe(el); el.addEventListener('pointerdown', by); el.addEventListener('wheel', by, { passive: true }); return () => { clearTimeout(timer.current); see.disconnect(); el.removeEventListener('pointerdown', by); el.removeEventListener('wheel', by); }; }, [settle]);
+  const ask = (f: () => void) => { moved.current = false; wish.current = f; if (engine.current) f(); else early.current = true; };
+  useImperativeHandle(ref, () => ({ focus: (p, z) => ask(() => engine.current?.focus(p, z)), fit: p => ask(() => engine.current?.fit(p)), move: m => { moved.current = true; engine.current?.move(m); }, coverage: l => engine.current?.coverage?.(l) ?? null, recenter: () => { moved.current = false; if (wish.current) wish.current(); else engine.current?.move('home'); }, settle: () => settle() }), [settle]);
   return <><div ref={box} className="stage" data-map={kind} role="region" aria-label={`Map of Gurugram, ${MAP_NAME[kind]}. What it shows is also written in the cards.`} />{(loading || note) && <p className="mapnote" role="status">{loading ? 'Loading the map' : note}</p>}</>;
 });

@@ -33,7 +33,8 @@ export function Column({ side, children }: { side: 'left' | 'right'; children: R
       c.style.setProperty('--sx', `${a * m - b * m}deg`); c.style.setProperty('--sc', String(1 - Math.max(a, b) * (h > 330 ? 0.02 : 0.1))); c.style.transformOrigin = a > b ? '50% 100%' : '50% 0';
     });
   };
-  const [open, setOpen] = useState(true), left = side === 'left';
+  const [open, setOpen] = useState(true), left = side === 'left', { map } = useMap();
+  useEffect(() => map.settle(), [open, map]);
   return <><div className={`col ${side}${open ? '' : ' shut'}`} onScroll={lean}>{children}</div><button className={`edge ${side}`} aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the ${side} cards`} onClick={() => setOpen(!open)}><Icon name="back" /></button></>;
 }
 type Sheet = 'low' | 'mid' | 'high';
@@ -42,16 +43,16 @@ const NEXT: Record<Sheet, Sheet> = { low: 'mid', mid: 'high', high: 'low' };
  * The cards beside the map. On a phone they are a sheet at the bottom with three heights: drag or tap its handle.
  * `title` is what the handle says there. `first`: the side that comes first on a phone.
  */
-export function Cols({ children, title, first = 'left', ...rest }: { children: ReactNode; title: string; first?: 'left' | 'right' } & Record<`data-${string}`, string | undefined>) {
+export function Cols({ children, title, first = 'left', lead, ...rest }: { children: ReactNode; title: string; first?: 'left' | 'right'; /** Always in sight: under the handle on a phone, at the top of the map elsewhere. */ lead?: ReactNode } & Record<`data-${string}`, string | undefined>) {
   const [at, setAt] = useState<Sheet>('mid'), [pull, setPull] = useState<number | null>(null), box = useRef<HTMLDivElement>(null), start = useRef<{ y: number; h: number; moved: boolean } | null>(null), { map } = useMap();
   const down = (e: PointerEvent) => { start.current = { y: e.clientY, h: box.current?.offsetHeight ?? 0, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); };
   const move = (e: PointerEvent) => { const s = start.current; if (!s) return; if (Math.abs(e.clientY - s.y) > 6) s.moved = true; if (s.moved) setPull(Math.min(innerHeight - 70, Math.max(56, s.h + s.y - e.clientY))); };
   const up = () => { const s = start.current; start.current = null; if (!s?.moved || pull === null) return setPull(null); const share = pull / innerHeight; setPull(null); setAt(share < 0.24 ? 'low' : share < 0.64 ? 'mid' : 'high'); };
   const tap = () => { if (!start.current?.moved) setAt(NEXT[at]); };
   // the free part of the map has changed: show the same subject in it
-  const was = useRef(at); useEffect(() => { if (was.current === at) return; was.current = at; if (innerWidth < 900 && at !== 'high') { const t = setTimeout(() => map.recenter(), 260); return () => clearTimeout(t); } }, [at, map]);
-  return <div className={`cols ${at} ${first}first`} ref={box} style={pull === null ? undefined : { height: pull, transition: 'none' }} {...rest}>
-    <button className="grab" aria-label={`${title}. ${at === 'high' ? 'Make this smaller' : 'Show more'}`} aria-expanded={at !== 'low'} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={tap}><i /><b>{title}</b></button><div className="sheet">{children}</div></div>;
+  useEffect(() => { if (at !== 'high') map.settle(); }, [at, map]);
+  return <div className={`cols ${at} ${first}first${lead ? ' led' : ''}`} ref={box} style={pull === null ? undefined : { height: pull, transition: 'none' }} {...rest}>
+    <button className="grab" aria-label={`${title}. ${at === 'high' ? 'Make this smaller' : 'Show more'}`} aria-expanded={at !== 'low'} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={tap}><i /><b>{title}</b></button>{lead}<div className="sheet">{children}</div></div>;
 }
 export function Card({ name, sub, icon, children, fixed }: { name: string; sub?: string; icon: IconName; children: ReactNode; fixed?: boolean }) {
   const [on, setOn] = useState(true);
@@ -63,6 +64,8 @@ export function Zoom() {
     <button aria-label="Back to the chosen place or route" title="Back to the chosen place or route" onClick={() => map.recenter()}><Icon name="aim" /></button>
     <button aria-label={focused ? 'Show the cards again' : 'Only the map'} aria-pressed={focused} title={focused ? 'Show the cards again' : 'Only the map'} onClick={() => setFocused(!focused)}><Icon name="wide" /></button></div>;
 }
+/** A short explanation behind a small button. Opens in place, so that it works with a finger, a keyboard and a screen reader. */
+export const Tip = ({ about, children }: { about: string; children: ReactNode }) => <details className="tip"><summary aria-label={`About: ${about}`} title={about}>i</summary><p>{children}</p></details>;
 export const Facts = ({ rows }: { rows: [string, ReactNode][] }) => <dl className="facts">{rows.filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== false).map(([k, v]) => <div key={k} style={{ display: 'contents' }}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 
 /** Runs a request with one busy flag and one error text for a form. */

@@ -9,12 +9,13 @@
 #   frontend   the screens while you change them: http://localhost:5173/   (needs backend too, and
 #              RAAHI_FRONTEND_ORIGINS=http://localhost:5173 in backend\.env)
 #   health     what is running
-#   verify     a few live requests to TomTom, Google and Cesium. Counts towards your free allowance
-#   peak       what Google, Mapbox and Mappls answer for the five hospitals and the main roads now (about 55 requests, 3 minutes)
+#   verify     what works. Asks a paid service only if you approved it (other\docs\ZERO_COST_AUDIT.md); in zero-cost mode it asks none
+#   peak       what Google, Mapbox and Mappls answer now (about 55 requests, 3 minutes). Does nothing in zero-cost mode
+#   phone      prepares an Android phone on the USB cable to use this server. Nothing is put on the internet
 #   report     hospital data quality and access reports
 #   test       all tests, also those that need PostgreSQL (in databases of their own)
 #   stop       stops the Docker services. The data stays
-param([Parameter(Position = 0)][ValidateSet("install", "services", "map", "build", "backend", "demo", "frontend", "health", "verify", "peak", "report", "test", "stop")][string]$Command = "health", [int]$Port = 8000)
+param([Parameter(Position = 0)][ValidateSet("install", "services", "map", "build", "backend", "demo", "frontend", "health", "verify", "peak", "phone", "report", "test", "stop")][string]$Command = "health", [int]$Port = 8000)
 
 $ErrorActionPreference = "Stop"
 $Root = (Resolve-Path "$PSScriptRoot\..\..").Path
@@ -66,6 +67,18 @@ switch ($Command) {
     }
     "verify" { & $Python backend\src\v1\verify.py }
     "peak" { & $Python backend\scripts\check_providers.py }
+    "phone" {
+        $adb = @((Get-Command adb -ErrorAction SilentlyContinue).Source, "E:\platform-tools\adb.exe", "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe") | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+        if (-not (Test-Port $Port)) { Write-Host "NOT READY: the server does not run. In another window: dev.ps1 backend" } else { Write-Host "ok: the server answers on port $Port" }
+        if (-not $adb) { Write-Host "NOT READY: adb is missing. Download 'SDK Platform-Tools for Windows' from Google (about 10 MB) and unpack it to E:\platform-tools"; return }
+        $phones = @(& $adb devices | Select-Object -Skip 1 | Where-Object { $_ -match "\S" })
+        if (-not $phones) { Write-Host "NOT READY: no phone. Switch on Developer options and USB debugging, and connect the cable"; return }
+        if ($phones -match "unauthorized") { Write-Host "NOT READY: allow USB debugging on the phone, then run this again"; return }
+        Invoke-Checked { & $adb reverse "tcp:$Port" "tcp:$Port" }
+        & $adb reverse tcp:8081 tcp:8081 | Out-Null   # for the phone app while it is being developed
+        Write-Host "ok: on the phone, http://localhost:$Port is this computer. Open it in Chrome and sign in as driver."
+        Write-Host "At the end: $adb reverse --remove-all, and switch USB debugging off."
+    }
     "report" { Invoke-Checked { & $Python backend\src\v1\quality.py } }
     "test" {
         Invoke-Checked { & $Python -m pytest -q }

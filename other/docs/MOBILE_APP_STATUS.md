@@ -9,6 +9,9 @@
 | Sign-in with user name and password | IMPLEMENTED BUT UNVERIFIED |
 | Driver: job, steps, handover, asking for help, reporting a road | IMPLEMENTED BUT UNVERIFIED |
 | Driver: sharing the real place, only while the app is open and switched on | IMPLEMENTED BUT UNVERIFIED |
+| Driver: test journeys without a patient | IMPLEMENTED BUT UNVERIFIED |
+| Map: RAAHI's own OpenStreetMap roads; Mapbox only when approved | IMPLEMENTED BUT UNVERIFIED |
+| Security warnings of the packages in the app: 0 (before: 7) | WORKING AND VERIFIED (`npm audit --omit=dev`) |
 | Hospital: transfers, answer, preparing, sending a patient | IMPLEMENTED BUT UNVERIFIED |
 | Type check, and the Android bundle (2.4 MB) | WORKING AND VERIFIED |
 | Turn-by-turn voice guidance | DISABLED FOR SAFETY |
@@ -19,15 +22,15 @@
 
 ## Try it on a phone
 
-The quickest real test is the web page over the USB cable: see `GPS_TRACKING_STATUS.md`.
+The quickest real test is the web page over the USB cable: see `PHONE_TESTING_GUIDE.md`.
 
 For the app itself you need the Android SDK (about 5 GB; put it on drive E:, not C:), a phone with USB debugging, and then:
 
 ```powershell
 cd frontend\apps
 npm run android          # builds the app and puts it on the phone
-E:\platform-tools\adb.exe reverse tcp:8000 tcp:8000
-E:\platform-tools\adb.exe reverse tcp:8081 tcp:8081
+cd ..\..
+powershell -ExecutionPolicy Bypass -File backend\scripts\dev.ps1 phone
 ```
 
 `RAAHI_API_URL` in `frontend/apps/.env` must be `http://localhost:8000`, and the server must run. An iPhone needs a Mac to build.

@@ -1,5 +1,7 @@
 # Google Maps in RAAHI
 
+> Switched off by zero-cost mode since 28 December 2026: [ZERO_COST_AUDIT.md](ZERO_COST_AUDIT.md). The text below holds when you approve the service.
+
 28 December 2026. For the owner and developers.
 
 **Result:** the Google map, its traffic layer and Google Routes work in Gurugram, for trying out only. Google's terms exclude use for emergency response, so this must not guide a real ambulance.

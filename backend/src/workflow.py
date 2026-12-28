@@ -99,6 +99,7 @@ class Workflow:
         self.real = bool(cfg.get("operational"))  # live operation: nothing simulated, nothing invented; what is not known is None
         self.capacity = {}  # hospital -> what its staff last said it can take
         self.edges = dict  # gives {hospital: outline} of the verified boundaries; none by default
+        self.screens = 0  # open live connections of all screens
         self.watching = {}  # driver -> open live connections of the driver's screen
         if self.real:
             store.set_up(demo)
@@ -428,6 +429,10 @@ class Workflow:
         """A driver's screen opened or closed its live connection."""
         with self.lock:
             self.watching[driver] = max(0, self.watching.get(driver, 0) + change)
+
+    def screen(self, change):
+        with self.lock:
+            self.screens = max(0, self.screens + change)
 
     def presence(self):
         """{ambulance: how its driver is connected}, for the ambulance service."""

@@ -2,6 +2,7 @@
 import type { LngLat } from '@raahi/shared';
 import { iconPath } from '../components/icons';
 import { calm, covered, EMPTY, FEATURE_NAME, goalOf, HOME, LINE_COLOR, STATUS_COLOR, type Camera, type MapEngine, type Move, type Scene } from './engine';
+import { spotHtml, untangle } from './labels';
 import { AMBULANCE, at, GOAL } from './marks';
 
 type Libs = [google.maps.MapsLibrary, google.maps.MarkerLibrary];
@@ -41,7 +42,7 @@ export class GoogleCity implements MapEngine {
   }
   private put(id: string, p: LngLat, cls: string, html: string, label: string, onClick?: () => void, bottom = false, z = 1) {
     let m = this.pins.get(id);
-    if (!m) { const d = document.createElement('div'); m = new this.marker.AdvancedMarkerElement({ map: this.map, position: point(p), content: d, gmpClickable: !!onClick }); if (onClick) m.addEventListener('gmp-click', onClick); this.pins.set(id, m); }
+    if (!m) { const d = document.createElement('div'); m = new this.marker.AdvancedMarkerElement({ map: this.map, position: point(p), content: d, gmpClickable: !!onClick, ...(id.startsWith('h:') ? { collisionBehavior: 'REQUIRED_AND_HIDES_OPTIONAL' as google.maps.CollisionBehavior } : {}) }); if (onClick) m.addEventListener('gmp-click', onClick); this.pins.set(id, m); }
     const d = m.querySelector<HTMLElement>('.gm') ?? m.content as HTMLElement;
     d.className = `gm ${cls}${bottom ? ' up' : ''}`; if (d.dataset.html !== html) { d.innerHTML = html; d.dataset.html = html; }
     m.position = point(p); m.title = label; m.zIndex = z;
@@ -49,7 +50,7 @@ export class GoogleCity implements MapEngine {
   setScene(s: Scene) {
     const old = this.s, first = old === EMPTY; this.s = s; const keep = new Set<string>();
     const pin = (id: string, ...a: Parameters<GoogleCity['put']> extends [string, ...infer R] ? R : never) => { keep.add(id); this.put(id, ...a); };
-    for (const h of s.hospitals) { const mark = document.createElement('span'); mark.textContent = h.name; pin(`h:${h.id}`, h.at, `spot ${h.tone}`, `<b>${h.tone === 'from' ? 'A' : h.tone === 'to' ? 'B' : 'H'}</b>${mark.outerHTML}`, h.name, () => this.s.onPick('hospital', h.id), false, h.tone === 'plain' ? 2 : 4); }
+    for (const h of s.hospitals) { pin(`h:${h.id}`, h.at, `spot ${h.tone}`, spotHtml(h), h.name, () => this.s.onPick('hospital', h.id), false, h.tone === 'plain' ? 2 : 4); }
     for (const i of s.incidents) pin(`i:${i.id}`, at(i), `pin ${i.status}${i.id === s.selected ? ' on' : ''}${i.needsReview ? ' needs' : ''}`, `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${iconPath(i.status)}"/></svg>`, `${i.road}, ${i.status}`, () => this.s.onPick('incident', i.id), true, 5);
     for (const t of s.trips) if (t.at) pin(`t:${t.id}`, t.at, `car${t.on ? ' on' : ''}${t.urgent ? ' urgent' : ''}`, AMBULANCE, t.label, () => this.s.onPick('trip', t.id), false, 6);
     if (s.car) pin('car', s.car.at, `car on${s.car.lost ? ' lost' : ''}`, AMBULANCE, 'Ambulance', undefined, false, 7);
@@ -71,15 +72,7 @@ export class GoogleCity implements MapEngine {
     for (const l of this.s.lines) { const z = 3 + 2 * order.indexOf(l.tone); if (l.tone !== 'seg') add(l.line, '#ffffff', l.tone === 'other' ? 7 : 13, z); add(l.line, l.color ?? LINE_COLOR[l.tone], l.tone === 'other' ? 4 : l.tone === 'seg' ? 5 : 9, z + 1); }
     for (const i of this.s.incidents) add(i.path, STATUS_COLOR[i.status], 6, 20);
   }
-  /** Names that would lie over another name or mark are tried on the other sides, then left out. The mark itself always stays. */
-  private untangle() {
-    const all = [...this.box.querySelectorAll<HTMLElement>('.gm')], taken = all.map(e => (e.querySelector('b') ?? e).getBoundingClientRect()), hits = (r: DOMRect, own: DOMRect) => taken.some(t => t !== own && r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top);
-    for (const e of [...this.box.querySelectorAll<HTMLElement>('.gm.spot')].sort((a, b) => Number(a.classList.contains('plain')) - Number(b.classList.contains('plain')))) {
-      const name = e.querySelector('span')!, own = taken[all.indexOf(e)]; let ok = false;
-      for (const side of ['', 'above', 'right', 'left']) { name.className = side; const r = name.getBoundingClientRect(); if (!hits(r, own)) { taken.push(r); ok = true; break; } }
-      if (!ok) name.className = 'gone';
-    }
-  }
+  private untangle() { untangle(this.box); }
   setNight() { /* the colours of Google's map are fixed when it is made: CityMap makes a new one */ }
   setView(v: '3d' | 'top') { this.view = v; this.map.setTilt(v === 'top' ? 0 : 45); if (v === 'top') this.map.setHeading(0); }
   focus(p: LngLat, zoom = 15.6) { const c = covered(); this.map.setZoom(Math.round(zoom)); this.map.setCenter(point(p)); this.map.panBy((c.right - c.left) / 2, (c.bottom - c.top) / 2); }

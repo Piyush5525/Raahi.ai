@@ -17,6 +17,7 @@ import { AlertsPage } from './pages/AlertsPage';
 import { CapacityPage } from './pages/CapacityPage';
 import { DriverPage } from './pages/DriverPage';
 import { FleetPage } from './pages/FleetPage';
+import { JourneysPage } from './pages/JourneysPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { ReportPage } from './pages/ReportPage';
 import { SourcesPage } from './pages/SourcesPage';
@@ -33,13 +34,14 @@ const PAGE: Record<string, Page> = {
   drive: { id: 'job', name: 'My job', short: 'My job', icon: 'ambulance', show: () => <DriverPage /> },
   alerts: { id: 'alerts', name: 'Emergencies', short: 'Emergencies', icon: 'bell', show: () => <AlertsPage /> },
   roads: { id: 'roads', name: 'Road reports', short: 'Reports', icon: 'road', show: () => <Dashboard /> },
-  report: { id: 'report', name: 'Report a problem', short: 'Report', icon: 'plus', show: r => <ReportPage role={r} /> },
-  log: { id: 'log', name: 'Activity log', short: 'Log', icon: 'log', show: () => <ActivityLog /> },
+  report: { id: 'report', name: 'Report incident', short: 'Report incident', icon: 'plus', show: r => <ReportPage role={r} /> },
+  log: { id: 'log', name: 'Activity log', short: 'Activity log', icon: 'log', show: () => <ActivityLog /> },
   overview: { id: 'overview', name: 'Overview', short: 'Overview', icon: 'chart', show: r => <OverviewPage role={r} /> },
   fleet: { id: 'ambulances', name: 'Ambulances', short: 'Ambulances', icon: 'ambulance', show: () => <FleetPage /> },
-  beds: { id: 'capacity', name: 'What we can take', short: 'Capacity', icon: 'bed', show: () => <CapacityPage /> },
+  beds: { id: 'capacity', name: 'Hospital capacity', short: 'Capacity', icon: 'bed', show: () => <CapacityPage /> },
   account: { id: 'account', name: 'My account', short: 'Account', icon: 'person', show: (r, name) => <AccountPage role={r} name={name} /> },
-  sources: { id: 'sources', name: 'Where the data comes from', short: 'Sources', icon: 'feed', show: r => <SourcesPage role={r} /> },
+  sources: { id: 'sources', name: 'Data sources', short: 'Sources', icon: 'feed', show: r => <SourcesPage role={r} /> },
+  journeys: { id: 'journeys', name: 'Test journeys', short: 'Journeys', icon: 'route', show: () => <JourneysPage /> },
   sim: { id: 'simulation', name: 'Simulation', short: 'Simulation', icon: 'route', show: () => <SimulationPage /> },
   map: { id: 'map', name: 'Routes and traffic', short: 'Routes', icon: 'route', show: r => <MapPage role={r} /> },
 };
@@ -67,11 +69,11 @@ export function App() {
   return <Signed key={session.token} session={session} onSignOut={() => leave()} />;
 }
 
-/** The map that this kind of user chose last on this device. A driver starts with the plain one: it needs no map service and little battery. */
-const kept = (role: string): MapKind => { try { const k = localStorage.getItem(`raahi.map.${role === 'driver' ? 'driver' : 'desk'}`); if (k === 'google' || k === 'mapbox' || k === 'osm' || k === 'cesium') return k; } catch { /* private window */ } return role === 'driver' ? 'osm' : 'mapbox'; };
+/** The map that this kind of user chose last on this device. The first is our own one: it needs no map service, costs nothing and spares the battery. */
+const kept = (role: string): MapKind => { try { const k = localStorage.getItem(`raahi.map.${role === 'driver' ? 'driver' : 'desk'}`); if (k === 'google' || k === 'mapbox' || k === 'osm' || k === 'cesium') return k; } catch { /* private window */ } return 'osm'; };
 const place = () => location.hash.replace(/^#\/?/, '').split('/')[0];
 function Signed({ session, onSignOut }: { session: Session; onSignOut(): void }) {
-  const [config, asked] = useMapConfig(), role = session.account!, pages = PAGES[role], [at, setAt] = useState(place), page = pages.find(p => p.id === at) ?? (at === PAGE.sources.id ? PAGE.sources : at === PAGE.sim.id && config?.mode === 'demo' ? PAGE.sim : pages[0]);
+  const [config, asked] = useMapConfig(), role = session.account!, pages = PAGES[role], [at, setAt] = useState(place), page = pages.find(p => p.id === at) ?? (at === PAGE.sources.id ? PAGE.sources : at === PAGE.journeys.id && ['driver', 'operator', 'ambulance_service'].includes(role) ? PAGE.journeys : at === PAGE.sim.id && config?.mode === 'demo' ? PAGE.sim : pages[0]);
   const [view, setView] = useState<'3d' | 'top'>('3d'), [scene, setScene] = useState<Partial<Scene>>(EMPTY), [toast, setToast] = useState(''), [, tick] = useState(0);
   const [night, setNight] = useState(() => { try { const s = localStorage.getItem('raahi.night'); if (s) return s === '1'; } catch { /* ignore */ } return matchMedia('(prefers-color-scheme: dark)').matches; });
   const [online, setOnline] = useState(navigator.onLine), handle = useRef<MapHandle>(null), root = useRef<HTMLDivElement>(null);
@@ -81,10 +83,11 @@ function Signed({ session, onSignOut }: { session: Session; onSignOut(): void })
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 5000); return () => clearTimeout(t); }, [toast]);
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 15000), f = () => setOnline(navigator.onLine); addEventListener('online', f); addEventListener('offline', f); return () => { clearInterval(t); removeEventListener('online', f); removeEventListener('offline', f); }; }, []);
   const why = useMemo(() => missing(config, asked), [config, asked]), [wanted, setWanted] = useState<MapKind>(() => kept(role)), [failed, setFailed] = useState(''), [layers, setLayers] = useState<Layers>(LAYERS), [traffic, setTraffic] = useState<TrafficState>({ state: 'loading', at: 0 }), [focused, setFocused] = useState(false);
-  // Google's key comes from the server a moment later: until then nothing is drawn in its place
-  const waiting = wanted === 'google' && !asked, kind: MapKind = failed || (why[wanted] && !waiting) ? 'osm' : wanted;
+  // whether a map service may be used comes from the server a moment later: until then nothing is drawn in its place
+  const waiting = wanted !== 'osm' && !asked, kind: MapKind = failed || (why[wanted] && !waiting) ? 'osm' : wanted;
   const choose = useCallback((k: MapKind) => { setFailed(''); setTraffic({ state: 'loading', at: 0 }); setWanted(k); try { localStorage.setItem(`raahi.map.${role === 'driver' ? 'driver' : 'desk'}`, k); } catch { /* private window */ } }, [role]);
-  const steer = useMemo<MapHandle>(() => ({ focus: (p, z) => handle.current?.focus(p, z), fit: p => handle.current?.fit(p), move: m => handle.current?.move(m), coverage: l => handle.current?.coverage(l) ?? null, recenter: () => handle.current?.recenter() }), []);
+  const steer = useMemo<MapHandle>(() => ({ focus: (p, z) => handle.current?.focus(p, z), fit: p => handle.current?.fit(p), move: m => handle.current?.move(m), coverage: l => handle.current?.coverage(l) ?? null, recenter: () => handle.current?.recenter(), settle: () => handle.current?.settle() }), []);
+  useEffect(() => steer.settle(), [focused, steer]);
   const map = useMemo<MapState>(() => ({ setScene, map: steer, kind, choose, failed, why, layers, setLayer: (l: Layer, on: boolean) => setLayers(o => ({ ...o, [l]: on })), traffic, config, focused, setFocused }), [steer, kind, choose, failed, why, layers, traffic, config, focused]);
   useEffect(() => { setFocused(false); }, [page.id]);
 

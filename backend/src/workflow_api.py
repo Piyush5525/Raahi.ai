@@ -782,6 +782,7 @@ def add(app, flow, user):
     async def live(socket: WebSocket):
         await socket.accept()
         watched = None  # the driver whose screen this is
+        counted = False
         clock = asyncio.get_running_loop().time
         try:
             # the token comes in the first message, not in the address, so it is not written to access logs
@@ -796,6 +797,8 @@ def add(app, flow, user):
             seen = newest if seen is None else min(max(int(seen), 0), newest)  # higher than any here: the database was made new
             await socket.send_json({"type": "hello", "last_id": newest})
             sent, beat, looked, version = {}, clock(), 0.0, None
+            flow.screen(1)
+            counted = True
             if who[1] == "driver":
                 watched = who[0]
                 flow.arrive(watched, 1)
@@ -839,5 +842,7 @@ def add(app, flow, user):
             with contextlib.suppress(Exception):  # said clearly, so that the screen connects again
                 await socket.close(code=1011)
         finally:
+            if counted:
+                flow.screen(-1)
             if watched:
                 flow.arrive(watched, -1)

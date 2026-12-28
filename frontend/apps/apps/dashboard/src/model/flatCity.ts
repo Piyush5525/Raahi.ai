@@ -1,5 +1,6 @@
 import { lineLength, pointAt, type Geo, type LngLat } from '@raahi/shared';
 import { covered, EMPTY, HOME, LINE_COLOR, STATUS_COLOR, type Camera, type MapEngine, type Move, type Scene } from './engine';
+import { obstacles } from './labels';
 
 const SIZE: Record<string, [number, number]> = { motorway: [5, 0], trunk: [5, 0], primary: [4, 0], secondary: [3, 0], tertiary: [2, 0], unclassified: [1.2, 13], residential: [1, 13.5], living_street: [1, 14], service: [0.8, 15], road: [1, 14] };
 interface Road { line: Float64Array; box: [number, number, number, number]; kind: string; name: string }
@@ -57,14 +58,14 @@ export class FlatCity implements MapEngine {
     for (const tone of ['other', 'main', 'slow', 'mark', 'seg', 'closed'] as const) for (const l of this.s.lines) if (l.tone === tone) { if (tone !== 'seg') stroke(l.line, '#fff', tone === 'other' ? 7 : 12); stroke(l.line, l.color ?? LINE_COLOR[tone], tone === 'other' ? 4 : tone === 'seg' ? 4 : 8); if (tone === 'closed') stroke(l.line, '#fff', 3, [4, 6]); }
     for (const i of this.s.incidents) stroke(i.path, STATUS_COLOR[i.status], 6);
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    const taken: [number, number, number, number][] = [], free = (x: number, y: number, a: number, b: number) => { if (taken.some(t => x < t[2] && a > t[0] && y < t[3] && b > t[1])) return false; taken.push([x, y, a, b]); return true; };
-    const words = (text: string, x: number, y: number, size: number): boolean => { g.font = `600 ${size}px "Figtree Variable", "Segoe UI", sans-serif`; const half = g.measureText(text).width / 2 + 3; if (!free(x - half, y - size, x + half, y + size)) return false; g.lineWidth = 4; g.strokeStyle = this.night ? '#14173a' : '#fff'; g.strokeText(text, x, y); g.fillStyle = this.night ? '#eef0ff' : '#1d2147'; g.fillText(text, x, y); return true; };
-    const dot = (p: LngLat, size: number, colour: string, sign: string) => { const q = this.px(p); g.beginPath(); g.arc(q.x, q.y, size, 0, 7); g.fillStyle = colour; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = `700 ${size}px "Figtree Variable", sans-serif`; g.fillText(sign, q.x, q.y + 1); free(q.x - size, q.y - size, q.x + size, q.y + size); return q; };
+    const from = this.el.getBoundingClientRect(), taken: [number, number, number, number][] = obstacles().map(o => [o.left - from.left, o.top - from.top, o.right - from.left, o.bottom - from.top]), free = (x: number, y: number, a: number, b: number) => { if (taken.some(t => x < t[2] && a > t[0] && y < t[3] && b > t[1])) return false; taken.push([x, y, a, b]); return true; };
+    const words = (text: string, x: number, y: number, size: number, must = false): boolean => { g.font = `600 ${size}px "Figtree Variable", "Segoe UI", sans-serif`; const half = g.measureText(text).width / 2 + 3; if (x - half < 2 || x + half > w - 2) { if (!must) return false; x = Math.min(w - half - 4, Math.max(half + 4, x)); } if (!free(x - half, y - size, x + half, y + size) && !must) return false; g.lineWidth = 4; g.strokeStyle = this.night ? '#14173a' : '#fff'; g.strokeText(text, x, y); g.fillStyle = this.night ? '#eef0ff' : '#1d2147'; g.fillText(text, x, y); return true; };
+    const dot = (p: LngLat, size: number, colour: string, sign: string) => { const q = this.px(p); g.beginPath(); g.arc(q.x, q.y, size, 0, 7); g.fillStyle = colour; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); if (colour === '#4f55e0') { g.beginPath(); g.arc(q.x, q.y, size + 5, 0, 7); g.strokeStyle = colour; g.stroke(); } g.fillStyle = '#fff'; g.font = `700 ${size}px "Figtree Variable", sans-serif`; g.fillText(sign, q.x, q.y + 1); free(q.x - size, q.y - size, q.x + size, q.y + size); return q; };
     for (const v of this.s.incidents) dot(lineLength(v.path) > 0 ? pointAt(v.path, lineLength(v.path) * 0.4) : v.path[0], v.id === this.s.selected ? 15 : 11, STATUS_COLOR[v.status], '!');
     const tone = { plain: ['#d93636', 'H'], on: ['#4f55e0', 'H'], from: ['#0b7a49', 'A'], to: ['#d93636', 'B'] } as const;
-    const marks = this.s.hospitals.map(v => ({ v, q: dot(v.at, v.tone === 'plain' ? 12 : 16, tone[v.tone][0], tone[v.tone][1]) }));
+    const marks = [...this.s.hospitals].sort((a, b) => Number(a.tone !== 'plain') - Number(b.tone !== 'plain')).map(v => ({ v, q: dot(v.at, v.tone === 'plain' ? 12 : 16, tone[v.tone][0], tone[v.tone][1]) }));
     g.font = '600 13px "Figtree Variable", "Segoe UI", sans-serif';
-    for (const { v, q } of [...marks].sort((a, b) => Number(a.v.tone === 'plain') - Number(b.v.tone === 'plain'))) { const side = g.measureText(v.name).width / 2 + 24; [[0, 28], [0, -28], [side, 0], [-side, 0]].some(([x, y]) => words(v.name, q.x + x, q.y + y, 13)); }
+    for (const { v, q } of [...marks].sort((a, b) => Number(a.v.tone === 'plain') - Number(b.v.tone === 'plain'))) { const side = g.measureText(v.name).width / 2 + 24; if (![[0, 28], [0, -28], [side, 0], [-side, 0]].some(([x, y]) => words(v.name, q.x + x, q.y + y, 13)) && v.tone !== 'plain') words(v.name, q.x, q.y + 28, 13, true); }
     if (this.s.pin) dot(this.s.pin, 10, '#d93636', '+');
     for (const t of this.s.trips) if (t.at) this.car(g, t.at, t.on ? 18 : 14, t.urgent ? '#b82626' : '#4a50d9', 1);
     if (this.s.car) this.car(g, this.s.car.at, 19, '#4a50d9', this.s.car.lost ? 0.45 : 1);

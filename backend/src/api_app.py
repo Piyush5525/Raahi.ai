@@ -87,6 +87,24 @@ class Detour(Body):
     accept: bool
 
 
+# What each map service may load into a page. Whatever is not listed for an approved service, the browser itself refuses to ask.
+MAP_ADDRESSES = {
+    "mapbox": {"img-src": "https://*.mapbox.com", "connect-src": "https://api.mapbox.com https://events.mapbox.com https://*.tiles.mapbox.com"},
+    "google_maps": {"script-src": "https://maps.googleapis.com https://maps.gstatic.com", "style-src": "https://fonts.googleapis.com", "font-src": "https://fonts.gstatic.com",
+                    "img-src": "https://*.googleapis.com https://*.gstatic.com https://*.google.com", "connect-src": "https://*.googleapis.com https://*.gstatic.com"},
+    "cesium": {"img-src": "https://*.cesium.com", "connect-src": "https://*.cesium.com"}}
+
+
+def page_rules(outside):
+    """The page rules (CSP) of the screens with a map: our own server, and the approved services. No inline script, no eval."""
+    rules = {"default-src": "'self'", "script-src": "'self' 'wasm-unsafe-eval'", "style-src": "'self' 'unsafe-inline'", "worker-src": "'self' blob:", "child-src": "blob:", "img-src": "'self' data: blob:",
+             "font-src": "'self' data:", "frame-ancestors": "'none'", "base-uri": "'self'", "form-action": "'self'", "connect-src": "'self' data: blob: ws://127.0.0.1:* ws://localhost:*"}
+    for name in sorted(outside):
+        for rule, addresses in MAP_ADDRESSES[name].items():
+            rules[rule] += " " + addresses
+    return "; ".join(f"{k} {v}" for k, v in rules.items())
+
+
 def create_app(service, extra=None):
     async def ticker():
         while True:  # unverified reports expire with time, without anyone asking
@@ -121,19 +139,13 @@ def create_app(service, extra=None):
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; "
             "connect-src 'self' ws://127.0.0.1:* ws://localhost:*")
-        if request.url.path in ("/", "/index.html") and getattr(app.state, "mapbox_page", False):  # the main screens: Mapbox's map, tiles and workers
-            response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"  # Mapbox checks a key that is limited to addresses by it
-            google = "https://maps.googleapis.com https://maps.gstatic.com"
-            response.headers["Content-Security-Policy"] = (  # Mapbox, Google Maps and Cesium: only the addresses their maps load from; no inline script, no eval
-                f"default-src 'self'; script-src 'self' 'wasm-unsafe-eval' {google}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; worker-src 'self' blob:; child-src blob:; "
-                "img-src 'self' data: blob: https://*.mapbox.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.cesium.com; "
-                "font-src 'self' data: https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; "
-                "connect-src 'self' data: blob: ws://127.0.0.1:* ws://localhost:* https://api.mapbox.com https://events.mapbox.com https://*.tiles.mapbox.com "
-                "https://*.googleapis.com https://*.gstatic.com https://*.cesium.com")
-        if request.url.path.startswith(("/gurugram/", "/cesium/")):  # the 3D map: its own workers, and terrain and buildings from Cesium ion
-            response.headers["Content-Security-Policy"] = (
-                "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; "
-                "img-src 'self' data: blob: https://*.cesium.com; connect-src 'self' data: blob: https://*.cesium.com")
+        outside = getattr(app.state, "outside", frozenset())  # the map services that the owner approved; none in zero-cost mode
+        if request.url.path in ("/", "/index.html") and getattr(app.state, "mapbox_page", False):
+            response.headers["Content-Security-Policy"] = page_rules(outside)
+            if "mapbox" in outside or "google_maps" in outside:
+                response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"  # they check a key that is limited to addresses by it
+        if request.url.path.startswith(("/gurugram/", "/cesium/")):  # the older 3D map
+            response.headers["Content-Security-Policy"] = page_rules(outside & {"cesium"})
         return response
 
     @app.exception_handler(Refused)

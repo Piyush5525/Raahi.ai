@@ -1,5 +1,7 @@
 # What the outside services may cost
 
+> **Since zero-cost mode (28 December 2026) none of these services is asked at all.** See [ZERO_COST_AUDIT.md](ZERO_COST_AUDIT.md). This page is for the day you approve one.
+
 28 December 2026. For the owner. Nothing was bought and no paid plan was switched on.
 
 **Result:** with our own limits, the counted requests stay inside the free amounts. Google is the one to watch, because it charges by itself when the free amount is used up.

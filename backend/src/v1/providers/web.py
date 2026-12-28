@@ -47,10 +47,10 @@ def may_keep_s(headers):
 
 
 class Web:
-    def __init__(self, name, key, limit, cache=None, transport=None, keep_at_most_s=60, told=None):
-        """told: called with each Answer that came from outside, to keep a record of what works."""
+    def __init__(self, name, key, limit, cache=None, transport=None, keep_at_most_s=60, told=None, off=""):
+        """off: why this provider may not be asked at all; then no request ever leaves. told: called with each Answer that came from outside, to keep a record of what works."""
         self.name, self.key, self.limit, self.cache, self.keep_at_most_s = name, key, limit, cache, keep_at_most_s
-        self.told = told
+        self.told, self.off = told, off
         self.client = httpx.Client(timeout=httpx.Timeout(8, connect=4), transport=transport)
 
     def ask(self, method, url, keep_as=None, **more):
@@ -61,6 +61,8 @@ class Web:
 
     def _ask(self, method, url, keep_as=None, **more):
         """An Answer whose data is the reply's JSON."""
+        if self.off:
+            return Answer(self.name, "switched_off", why=self.off)
         if not self.key:
             return Answer(self.name, "unconfigured", why="no key is set")
         kept = self.cache.get(keep_as) if self.cache and keep_as else None

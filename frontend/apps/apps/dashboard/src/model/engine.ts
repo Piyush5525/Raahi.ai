@@ -25,13 +25,16 @@ export function shown(s: Scene, l: Layers): Scene {
   return { ...s, traffic: l.traffic, hospitals: l.hospitals ? s.hospitals : s.hospitals.filter(h => h.tone === 'from' || h.tone === 'to'), features: l.hospitals ? s.features : null, incidents: l.incidents ? s.incidents : [],
     lines: l.routes ? s.lines : s.lines.filter(x => x.tone === 'closed' && l.incidents), trips: l.ambulances ? (l.routes ? s.trips : s.trips.map(t => ({ ...t, line: [] }))) : [], car: l.ambulances ? s.car : null };
 }
-/** How many pixels of the map are covered at each side, measured on the screen: cards, the sheet of a phone, the head and the dock. */
+/** How many pixels of the map are covered at each side, measured on the screen, with room for the name of a hospital at the edge. */
 export function covered(): { left: number; right: number; top: number; bottom: number } {
-  const box = (q: string) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? r : null; }, out = { left: 24, right: 24, top: (box('.head')?.bottom ?? 0) + 24, bottom: 40 };
-  if (innerWidth >= 900) { const l = box('.col.left > .card'), r = box('.col.right > .card'); if (l) out.left = l.right + 40; if (r) out.right = innerWidth - r.left + 90; out.bottom = 110; }
-  else { const s = box('.cols') ?? box('.dock'), m = box('.stagebox'); if (s && m && s.left < m.right - 4 && s.right > m.left + 4) out.bottom = Math.max(0, m.bottom - s.top) + 24; out.right = 64; }
+  const box = (q: string) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? r : null; }, m = box('.stagebox') ?? { left: 0, right: innerWidth, top: 0, bottom: innerHeight, width: innerWidth, height: innerHeight };
+  const out = { left: 40, right: 40, top: Math.max(box('.head')?.bottom ?? 0, 0) + 34, bottom: 56 }, zoom = box('.zoom'), dock = box('.dock');
+  if (innerWidth >= 900) {
+    const l = box('.col.left > .card'), r = box('.col.right > .card'), note = box('.access'); if (l) out.left = l.right + 60; if (r) out.right = innerWidth - r.left + 60;
+    if (zoom) out.right = Math.max(out.right, innerWidth - zoom.left + 48); if (note) out.top = note.bottom + 40; if (dock) out.bottom = innerHeight - dock.top + 50;
+  } else { const s = box('.cols') ?? dock; if (s && s.left < m.right - 4 && s.right > m.left + 4) out.bottom = Math.max(0, m.bottom - s.top) + 48; if (zoom) out.right = Math.max(40, m.right - zoom.left + 22); }
   // a sheet that is pulled up leaves almost nothing: the map keeps at least a third for its subject
-  const m = box('.stagebox'), h = m?.height ?? innerHeight, w = m?.width ?? innerWidth; if (out.top + out.bottom > h * 0.72) out.bottom = Math.max(40, h * 0.72 - out.top); if (out.left + out.right > w * 0.8) { out.left = 24; out.right = 64; }
+  if (out.top + out.bottom > m.height * 0.72) { out.top = Math.min(out.top, m.height * 0.36); out.bottom = Math.max(30, m.height * 0.72 - out.top); } if (out.left + out.right > m.width * 0.8) { out.left = 24; out.right = Math.min(out.right, 64); }
   return out;
 }
 /** Everything one page wants to see on the map. */

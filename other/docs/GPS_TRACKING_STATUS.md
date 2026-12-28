@@ -17,21 +17,8 @@
 
 No code moves an ambulance along a way or invents a place. The track of a transfer is deleted when it ends.
 
-## Test with a real Android phone, on this computer only
+## Test with a real Android phone
 
-Nothing is put on the internet and the firewall is not changed. The phone uses the USB cable.
-
-1. Download "SDK Platform-Tools for Windows" from Google (about 10 MB) and unpack it on drive E:, for example `E:\platform-tools`.
-2. On the phone switch on Developer options, then USB debugging. Connect the cable and accept the question on the phone.
-3. In PowerShell:
-   ```powershell
-   E:\platform-tools\adb.exe devices
-   E:\platform-tools\adb.exe reverse tcp:8000 tcp:8000
-   ```
-4. Open `http://localhost:8000` in Chrome on the phone, sign in as `driver`, open "My job" and switch on "Share my place". Allow the location.
-5. On the computer sign in as `dispatcher` in another browser. The phone should appear at your real place. Walk outside as far as the cable and computer can go with you, or drive as a passenger with a laptop.
-6. At the end: `adb reverse --remove-all`, and switch USB debugging off.
-
-This works because a phone gives its place only to secure pages, and `localhost` counts as one. An address such as `http://192.168.x.x` does not, and the server does not listen there on purpose. An iPhone has no such way over the cable: it needs the app, or a secure address on the internet, which needs your permission first.
+Step by step in [PHONE_TESTING_GUIDE.md](PHONE_TESTING_GUIDE.md).
 
 Never let the driver hold the phone while driving.

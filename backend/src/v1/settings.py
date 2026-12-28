@@ -11,6 +11,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND = Path(__file__).resolve().parents[2]
 ENV_FILES = (BACKEND.parent / ".env", BACKEND / ".env")
+OUTSIDE = ("google_maps", "google", "mapbox", "mappls", "cesium", "tomtom", "here")  # each may send a bill
+OFF = "switched off: RAAHI runs in zero-cost mode (other/docs/ZERO_COST_AUDIT.md)"
 
 
 def named(*names):
@@ -19,6 +21,10 @@ def named(*names):
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILES, env_file_encoding="utf-8-sig", extra="ignore", env_ignore_empty=True)
+
+    # Nothing that could cost money is asked unless the owner turned this off AND named the provider, both by hand in .env
+    zero_cost: bool = Field(True, validation_alias=AliasChoices("RAAHI_ZERO_COST"))
+    approved_providers: str = Field("", validation_alias=AliasChoices("RAAHI_APPROVED_PROVIDERS"))  # for example: mapbox,cesium
 
     google_key: SecretStr | None = named("GOOGLE_MAPS_API_KEY", "Google_Routes_API")
     # made for browsers and limited to our addresses at Google; never the key of Google Routes above
@@ -44,6 +50,10 @@ class Settings(BaseSettings):
     osrm_base_url: str = "http://127.0.0.1:5000"
     app_env: str = "development"
     log_level: str = "INFO"
+
+    def permits(self, provider):
+        """May this outside provider be asked at all?"""
+        return not self.zero_cost and provider in OUTSIDE and provider in {p.strip().lower() for p in self.approved_providers.split(",")}
 
     def database(self):
         """The address of the database, or None if it was never set up."""

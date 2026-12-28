@@ -299,7 +299,7 @@ def test_tomtom_is_not_shown_until_it_is_permitted():
 
 
 def test_status_and_map_give_no_private_key():
-    c = client(hub())
+    c = client(hub(RAAHI_ZERO_COST=False, RAAHI_APPROVED_PROVIDERS="cesium"))
     assert KEY not in c.get("/v1/status").text + c.get("/v1/map/config").text and c.get("/v1/map/config").json()["cesium_token"] == "public-token"
 
 

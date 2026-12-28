@@ -1,5 +1,7 @@
 # Mappls (MapmyIndia) in RAAHI
 
+> Switched off by zero-cost mode since 28 December 2026: [ZERO_COST_AUDIT.md](ZERO_COST_AUDIT.md). The text below holds when you approve the service.
+
 28 December 2026. For the owner and developers. Real requests; the key was never printed.
 
 **Result:** Mappls gives a useful second opinion on the delay between two hospitals. It does not choose a way by traffic, and it sometimes refuses this computer.

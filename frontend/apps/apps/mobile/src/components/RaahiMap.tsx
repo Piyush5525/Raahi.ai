@@ -1,9 +1,9 @@
-import { CITY_BOUNDARY, CITY_CENTER, edgeLine, EDGES, JUNCTIONS, type AlertCard, type LngLat, type Route } from '@raahi/shared';
+import { CITY_BOUNDARY, CITY_CENTER, JUNCTIONS, type AlertCard, type Geo, type LngLat, type Route } from '@raahi/shared';
 import Mapbox, { Camera, LineLayer, MapView, MarkerView, ShapeSource, StyleImport } from '@rnmapbox/maps';
-import { useMemo, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Path, Polygon, Polyline, Text as SvgText } from 'react-native-svg';
-import { MAPBOX_TOKEN } from '../config';
+import { useEffect, useMemo, useState } from 'react';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, G, Path, Polygon, Polyline, Text as SvgText } from 'react-native-svg';
+import { MAPBOX_TOKEN, roads } from '../config';
 import { FONT, STATUS_COLOR, useTheme } from '../theme';
 
 if (MAPBOX_TOKEN) void Mapbox.setAccessToken(MAPBOX_TOKEN);
@@ -36,21 +36,30 @@ function MapboxView({ mode, route, hideRoute, others = [], position, heading, de
   </MapView>;
 }
 
-/** Used until a Mapbox token is added: a simple drawing of the roads. */
+const KX = 0.879, FINE = 1e4;
+/** The roads as three drawings, big to small, in one fixed scale: moving the map only changes the frame around them. */
+let drawn: Promise<string[]> | null = null;
+const draw = (g: Geo) => [['motorway', 'trunk'], ['primary', 'secondary'], ['tertiary']].map(kinds => g.features.filter(f => kinds.includes(String(f.properties.kind))).flatMap(f => (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : []) as LngLat[][]).map(l => `M${l.map(p => `${((p[0] - 77) * KX * FINE).toFixed(1)} ${((28.4 - p[1]) * FINE).toFixed(1)}`).join('L')}`).join(''));
+function useRoads() {
+  const [d, setD] = useState<string[] | null>(null), [bad, setBad] = useState(false);
+  useEffect(() => { let over = false; (drawn ??= roads().then(draw).catch(e => { drawn = null; throw e; })).then(x => { if (!over) setD(x); }).catch(() => { if (!over) setBad(true); }); return () => { over = true; }; }, []);
+  return { d, bad };
+}
+/** The map of zero-cost mode: the real roads of OpenStreetMap from our own server. No map service is asked. */
 function PlainMap({ mode, route, hideRoute, others = [], position, destination, pin, alert, vehicle, top = 60, bottom = 320, onPress }: MapProps) {
-  const t = useTheme(), [size, setSize] = useState({ w: 0, h: 0 });
+  const { d, bad } = useRoads(), t = useTheme(), [size, setSize] = useState({ w: 0, h: 0 });
   const pts = mode === 'route' && route ? [route, ...others].flatMap(r => r.geometry) : mode === 'drive' && position ? ([[-0.012, -0.007], [0.012, 0.016]] as LngLat[]).map(d => [position[0] + d[0], position[1] + d[1]] as LngLat) : pin ? ([[-0.02, -0.015], [0.02, 0.015]] as LngLat[]).map(d => [pin[0] + d[0], pin[1] + d[1]] as LngLat) : CITY_BOUNDARY;
-  const { sw, ne } = fit(pts), kx = 0.879, vh = Math.max(80, size.h - top - bottom - 80), k = Math.min((size.w - 90) / Math.max(0.01, (ne[0] - sw[0]) * kx), vh / Math.max(0.01, ne[1] - sw[1])), mx = (sw[0] + ne[0]) / 2, my = (sw[1] + ne[1]) / 2, cy = top + 40 + vh / 2;
+  const { sw, ne } = fit(pts), kx = KX, vh = Math.max(80, size.h - top - bottom - 80), k = Math.min((size.w - 90) / Math.max(0.01, (ne[0] - sw[0]) * kx), vh / Math.max(0.01, ne[1] - sw[1])), mx = (sw[0] + ne[0]) / 2, my = (sw[1] + ne[1]) / 2, cy = top + 40 + vh / 2;
   const P = (p: LngLat) => [size.w / 2 + (p[0] - mx) * kx * k, cy - (p[1] - my) * k], S = (l: LngLat[]) => l.map(p => P(p).join()).join(' ');
   return <Pressable accessibilityLabel="Map of Gurugram" style={[StyleSheet.absoluteFill, { backgroundColor: t.line }]} onLayout={e => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} onPress={e => onPress?.([mx + (e.nativeEvent.locationX - size.w / 2) / k / kx, my - (e.nativeEvent.locationY - cy) / k])}>
     {size.w > 0 && <View pointerEvents="none" style={StyleSheet.absoluteFill}><Svg width={size.w} height={size.h}>
       <Polygon points={S(CITY_BOUNDARY)} fill={t.land} stroke="#3d7cc4" strokeWidth={2} strokeDasharray="8 6" />
-      {EDGES.filter((_, i) => i % 2 === 0).map(e => <Polyline key={e.id} points={S(edgeLine(e.id))} fill="none" stroke={t.road} strokeWidth={mode === 'drive' ? 16 : 7} strokeLinecap="round" />)}
+      {d && <G transform={`translate(${size.w / 2 - (mx - 77) * kx * k} ${cy + (my - 28.4) * k}) scale(${k / FINE})`}>{[2, 1, 0].filter(i => i < 2 || k > 9000).map(i => <Path key={i} d={d[i]} fill="none" stroke={i === 0 ? '#e9b44c' : t.road} strokeWidth={([3.5, 2.5, 1.5][i] * (mode === 'drive' ? 2 : 1) * FINE) / k} strokeLinecap="round" strokeLinejoin="round" />)}</G>}
       {others.map(r => <Polyline key={r.id} points={S(r.geometry)} fill="none" stroke="#8e95bd" strokeWidth={6} strokeLinejoin="round" />)}
       {route && !hideRoute && !alert?.noRoute && <Polyline points={S(route.geometry)} fill="none" stroke={t.path} strokeWidth={8} strokeLinejoin="round" strokeLinecap="round" />}
       {alert?.segment && <Polyline points={S(alert.segment)} fill="none" stroke={STATUS_COLOR[alert.status]} strokeWidth={6} strokeLinecap="round" />}
       {JUNCTIONS.filter(j => mode !== 'city' || pin || ['CYB', 'IFF', 'RAJ', 'VAT', 'S56'].includes(j.id)).map(j => { const [x, y] = P(j.position); return x > 0 && x < size.w && <SvgText key={j.id} x={x} y={y - 9} fontSize={14} fontFamily={FONT.bold} fill={t.ink} textAnchor="middle">{j.name}</SvgText>; })}
       {[destination && [destination, '#ee4748'] as const, pin && [pin, '#3d7cc4'] as const].map(m => { if (!m) return null; const [x, y] = P(m[0]); return <Circle key={m[1]} cx={x} cy={y} r={11} fill={m[1]} stroke="#fff" strokeWidth={3} />; })}
-    </Svg>{position && <Image source={vehicle ? CAR : PIN} style={{ position: 'absolute', width: 56, height: 56, left: P(position)[0] - 28, top: P(position)[1] - (vehicle ? 28 : 52) }} />}</View>}
+    </Svg>{position && <Image source={vehicle ? CAR : PIN} style={{ position: 'absolute', width: 56, height: 56, left: P(position)[0] - 28, top: P(position)[1] - (vehicle ? 28 : 52) }} />}<Text style={{ position: 'absolute', right: 8, top: Math.max(0, size.h - bottom - 20), fontSize: 11, color: t.ink }}>{bad ? 'The roads could not be loaded' : '© OpenStreetMap contributors'}</Text></View>}
   </Pressable>;
 }

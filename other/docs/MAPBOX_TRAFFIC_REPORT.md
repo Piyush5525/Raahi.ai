@@ -1,5 +1,7 @@
 # Mapbox live traffic in Gurugram
 
+> Switched off by zero-cost mode since 28 December 2026: [ZERO_COST_AUDIT.md](ZERO_COST_AUDIT.md). The text below holds when you approve the service.
+
 Checked on 28 December 2026, a Monday, from 12:38 to 12:41. For the owner of the project.
 
 **Result:** the key works and Mapbox has real traffic for all nine places. It may be used now only for our own trying-out on this computer. Before anybody uses it for work, a contract with Mapbox is needed.

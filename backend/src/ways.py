@@ -89,13 +89,14 @@ class Ways:
                 instead = free and on_path(engine.router.net, state, free[1], 0.0, (CLOSED,))
             advice = []
             if instead and plan.ok:
-                advice.append({"kind": "closure_avoided", "text": f"Verified closure on {', '.join(instead)}: these ways go around it."})
+                advice.append({"kind": "closure_avoided", "text": f"Verified closure on {', '.join(instead)}: these routes go around it."})
             if not plan.ok:
                 advice.append({"kind": "no_route", "text": plan.message[:1].upper() + plan.message[1:] + "."})
             unsure = on_path(engine.router.net, state, plan.path, 0.0, (WARNING, PARTIAL)) if plan.ok else []
             if unsure:
-                advice.append({"kind": "verify", "text": f"Unconfirmed or partly blocked: {', '.join(unsure)}. The way is kept. An operator should check the report."})
-            routes = [self._route(engine, n, p) for n, p in enumerate([plan, *plan.alternatives])] if plan.ok and plan.path else []
+                advice.append({"kind": "verify", "text": f"Unconfirmed or partly blocked: {', '.join(unsure)}. The route is kept. An operator should check the report."})
+            found = sorted([plan, *plan.alternatives], key=lambda p: (round(p.eta_s), p.metres)) if plan.ok and plan.path else []  # by time, like the ways of the providers
+            routes = [{**self._route(engine, n, p), "chosen": p is plan} for n, p in enumerate(found)]
         return {"mode": "route_preview", "operational": False, "origin": origin, "destination": destination, "routes": routes, "advice": advice,
                 "closed": [self.points([i]) for i in closed], "speeds": SPEEDS, "label": ETA_LABEL, "traffic_included": False}
 

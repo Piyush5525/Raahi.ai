@@ -41,12 +41,14 @@ export interface PlanWay {
   traffic: { from: number; to: number; level: TrafficWord }[]; unknown_share: number | null; jam_share: number | null; limits_known_share?: number | null;
   incidents: { id: string; source: string; category: string; severity: string | null; closed: boolean; description: string; geometry: LatLon[]; created_at: string | null; verified_by_us: false }[];
   blocked_by: string[]; blocked_sure: boolean; doubtful: string[];
+  /** Congestion detail by length of the route. The two numbers add up to 100. Null: it cannot be measured. It says nothing about the travel time. */
+  coverage: { known_pct: number; unknown_pct: number; of: string } | null;
 }
 export type TrafficWord = 'low' | 'moderate' | 'heavy' | 'severe' | 'closed' | 'unknown';
 export interface PlanAdvice { kind: 'unavailable' | 'changed' | 'blocked' | 'no_route' | 'faster' | 'keep' | 'verify' | 'warn' | 'no_traffic'; text: string; route?: number }
 export interface Plan {
   provider: 'google' | 'mapbox'; provider_name: string; state: string; why: string; origin: string; destination: string; mark: string; calculated_at: string; operational: false; label: string;
-  routes: PlanWay[]; current: number | null; advice: PlanAdvice[]; obstructions: Obstruction[]; time_kind: string; calm_kind: string;
+  routes: PlanWay[]; current: number | null; advice: PlanAdvice[]; obstructions: Obstruction[]; time_kind: string; calm_kind: string; observed_at: null; observed_why: string;
 }
 export interface Obstruction { kind: 'closed' | 'partial' | 'warning'; road: string; line: LatLon[]; why: string; sure: boolean }
 export interface StatusReport { id: string; type: string; status: string; road_state: string; lat: number; lon: number; road: string; direction: string; age_s: number; decided_by: 'operator' | 'authority' | null }
@@ -56,9 +58,21 @@ export interface MapplsTimes {
   calm: { metres: number; seconds: number } | null; calm_state: string; calm_why: string; traffic: { metres: number; seconds: number } | null; traffic_state: string; traffic_why: string;
   comparable: boolean; delay_s: number | null; asked_at: string; note: string | null;
 }
-export interface MapConfig { centre: { lat: number; lon: number }; cesium_token: string | null; google_maps_key: string | null; google_map_id: string | null; mode: 'live' | 'demo' }
-export interface Figure { id: string; label: string; value: number | null; kind: 'live' | 'historical' | 'static'; source: string; why: string | null; as_of: string }
+export interface MapConfig { centre: { lat: number; lon: number }; cesium_token: string | null; google_maps_key: string | null; google_map_id: string | null; /** Only when the owner approved Mapbox. */ mapbox_token: string | null; /** Services that may not be used now, each with the reason. */ off: Partial<Record<'google' | 'mapbox' | 'cesium' | 'mappls', string>>; mode: 'live' | 'demo' }
+export type FigureGroup = 'fleet' | 'transfers' | 'hospitals' | 'traffic' | 'incidents' | 'gps';
+export interface Figure { id: string; group: FigureGroup; label: string; value: number | null; kind: 'live' | 'historical' | 'static'; source: string; why: string | null; as_of: string }
 export interface Overview { figures: Figure[]; recent: { at: string; by: string; action: string; case: string | null }[]; hidden: string }
+export interface SystemPart { id: string; label: string; state: 'good' | 'caution' | 'bad' | 'unknown'; text: string; at: string | null }
+export interface JourneyRow {
+  id: string; state: 'started' | 'finished' | 'abandoned'; started_at: string; ended_at: string | null; elapsed_s: number | null; etas: Partial<Record<string, number>>; abs_error_s: number | null; error_pct: number | null; fixes: number | null;
+  accuracy_mean_m: number | null; accuracy_worst_m: number | null; gaps: number | null; gap_longest_s: number | null; gps_share: number | null; deviation_max_m: number | null; reached: boolean; valid: boolean; why_not: string | null;
+}
+export interface JourneyStart { journey: JourneyRow; path: LatLon[]; goal: LatLon; near_m: number; gap_s: number; other: { provider: string; name: string; seconds: number | null; why: string; stored: false } | null }
+export interface JourneyEnd { finished: boolean; reached: boolean; elapsed_s: number; fixes: number; accuracy_mean_m: number | null; accuracy_worst_m: number | null; gaps: number; gap_longest_s: number; gap_total_s: number; deviation_max_m: number | null }
+export interface JourneyReport {
+  mine: JourneyRow[]; running: string | null; all: number; needed: number; closest: string | null; why: string | null;
+  providers: { provider: string; name: string; valid: number; enough: boolean; mean_abs_s: number | null; median_abs_s: number | null; mean_pct: number | null; why: string | null }[];
+}
 export interface Provider {
   id: string; name: string; use: string; traffic: string; limits: string; attribution: string; configured: boolean; state: string; last: { state: string; why: string; at: string } | null; used_today: number | null; per_day: number | null; can_check: boolean;
 }
@@ -75,7 +89,7 @@ export interface Access { status: 'unverified' | 'verified' | 'rejected'; lat: n
 export interface AccessIn { status: Access['status']; restrictions?: string; emergency_access?: boolean; lat?: number; lon?: number; label?: string; source?: string; verified_on?: string; notes?: string; from_feature?: number; version: number }
 export interface Geo { type: 'FeatureCollection'; features: { type: 'Feature'; properties: Record<string, unknown>; geometry: { type: string; coordinates: unknown } }[] }
 
-export interface RouteWay { id: number; coords: LatLon[]; metres: number; eta_s: number; eta_low_s: number; eta_high_s: number; by: string[]; gates: number; warnings: string[] }
+export interface RouteWay { id: number; coords: LatLon[]; metres: number; eta_s: number; eta_low_s: number; eta_high_s: number; by: string[]; gates: number; warnings: string[]; /** The one the engine recommends. The list is in order of time. */ chosen?: boolean }
 export interface Advice { kind: 'closure_avoided' | 'no_route' | 'verify' | 'warn' | 'reroute' | 'faster' | 'keep'; text: string; confirm?: boolean; saving_s?: number }
 export interface Comparison { mode: 'route_preview'; origin: string; destination: string; routes: RouteWay[]; advice: Advice[]; closed: LatLon[][]; speeds: string; label: string; traffic_included: false }
 export type SimKind = 'accident' | 'unverified' | 'congestion' | 'works' | 'closed';
@@ -157,7 +171,7 @@ export class Backend {
   /* roads */
   incidents() { return this.get<{ incidents: RoadIncident[] }>('/incidents?full=true').then(r => r.incidents); }
   decide(id: string, d: RoadDecision) { return this.post<RoadIncident>(`/incidents/${enc(id)}/status`, d); }
-  report(r: NewReport) { return this.post<{ status: string; incident_id?: string; report_id?: string; duplicate?: boolean }>('/reports', r); }
+  report(r: NewReport) { return this.post<{ status: string; incident_id?: string; report_id?: string }>('/reports', r); }
   roadsAt(lat: number, lon: number, direction = 'unknown') { return this.get<{ roads: string[] }>(`/reports/roads_at?lat=${lat}&lon=${lon}&direction=${direction}`).then(r => r.roads); }
 
   /* a guided trip of a driver */
@@ -187,6 +201,13 @@ export class Backend {
   checkProvider(id: string) { return this.post<Provider>(`/v1/providers/${enc(id)}/check`); }
 
   /* live operation */
+  /** Each part of the system with its own state. */
+  system() { return this.get<{ parts: SystemPart[]; as_of: string }>('/v1/system'); }
+  /** Test journeys without a patient. */
+  journeys() { return this.get<JourneyReport>('/v1/journeys'); }
+  startJourney(destination: string, at: { lat: number; lon: number; age_s: number }, also?: 'google' | 'mapbox') { return this.post<JourneyStart>('/v1/journeys', { consent: true, no_patient: true, destination, ...at, ...(also ? { also } : {}) }); }
+  endJourney(id: string, r: JourneyEnd) { return this.post<JourneyRow>(`/v1/journeys/${enc(id)}/end`, r); }
+  removeJourney(id: string) { return this.post<{ id: string }>(`/v1/journeys/${enc(id)}/remove`); }
   overview() { return this.get<Overview>('/v1/overview'); }
   drivers() { return this.get<{ drivers: DriverRow[] }>('/v1/drivers').then(r => r.drivers); }
   addAmbulance(a: AmbulanceIn) { return this.post<Raw.FleetAmbulance>('/v1/ambulances', a); }

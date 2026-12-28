@@ -130,6 +130,30 @@ class ProviderHealth(Base):
     why: Mapped[str | None]
 
 
+class Journey(Base):
+    """A test drive without a patient, recorded with consent: times and how good the GPS was. No place, no hospital, and no time of a provider whose
+    terms do not allow it (see config/gurugram.yaml, journeys)."""
+    __tablename__ = "journeys"
+    __table_args__ = (one_of("state", ("started", "finished", "abandoned"), "state"), Index(None, "username", "started_at"),
+                      CheckConstraint("NOT (jsonb_exists(etas, 'google') OR jsonb_exists(etas, 'mapbox'))", name="allowed"))
+    id: Mapped[str] = mapped_column(primary_key=True)
+    username: Mapped[str]
+    consented_at: Mapped[datetime]
+    started_at: Mapped[datetime]
+    ended_at: Mapped[datetime | None]
+    state: Mapped[str]
+    etas: Mapped[dict]
+    elapsed_s: Mapped[int | None]
+    reached: Mapped[bool] = No()
+    fixes: Mapped[int | None]
+    accuracy_mean_m: Mapped[float | None]
+    accuracy_worst_m: Mapped[float | None]
+    gaps: Mapped[int | None]
+    gap_longest_s: Mapped[int | None]
+    gap_total_s: Mapped[int | None]
+    deviation_max_m: Mapped[float | None]
+
+
 class GovDataset(Base):
     """One file or layer of a public body, with its licence or permission, its age, and whether it is in use. Kept apart from our own records."""
     __tablename__ = "gov_datasets"

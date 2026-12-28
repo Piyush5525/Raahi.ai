@@ -23,7 +23,7 @@ from v1.providers.osrm import Osrm
 from v1.providers.tomtom import Feed, TomTomFlow, TomTomIncidents
 from v1.providers.web import Limit, Web
 from v1.roads import CFG, DATA
-from v1.settings import settings
+from v1.settings import OFF, settings
 from v1.tracking import Tracker
 
 PERMISSION = "TomTom's terms need a written agreement for ambulance use, so its data is not shown (other/docs/tomtom_terms.md)"
@@ -39,7 +39,11 @@ class Hub:
         self.known_edges, self.edges_at = {}, float("-inf")
 
     def _web(self, name, key):
-        return Web(name, secret(key), Limit(name, **CFG["limits"][name], cache=self.cache), told=self.health.told)
+        return Web(name, secret(key), Limit(name, **CFG["limits"][name], cache=self.cache), told=self.health.told, off=self.off(name))
+
+    def off(self, name):
+        """Why this provider may not be asked, or nothing."""
+        return "" if self.config.permits(name) else OFF
 
     @cached_property
     def health(self):
@@ -52,7 +56,7 @@ class Hub:
     @cached_property
     def tomtom(self):
         rule = CFG["tomtom"]
-        return Web("tomtom", secret(self.config.tomtom_key), Limit("tomtom", rule["per_minute"], rule["per_day"], self.cache), self.cache)
+        return Web("tomtom", secret(self.config.tomtom_key), Limit("tomtom", rule["per_minute"], rule["per_day"], self.cache), self.cache, off=self.off("tomtom"))
 
     @cached_property
     def traffic(self):
@@ -99,7 +103,16 @@ class Hub:
         browser, routes = secret(self.config.google_browser_key), secret(self.config.google_key)
         if browser and browser == routes:  # the key of a paid service must never reach a screen
             browser = None
-        return Maps(CFG, secret(self.config.cesium_token), browser, self.config.google_map_id, self.mode)
+        mapbox = secret(self.config.mapbox_token)
+        if mapbox and not mapbox.startswith("pk."):  # only a public token is made for browsers
+            mapbox = None
+        off = {kind: OFF for kind, name in (("google", "google_maps"), ("mapbox", "mapbox"), ("cesium", "cesium"), ("mappls", "mappls")) if not self.config.permits(name)}
+        return Maps(CFG, None if "cesium" in off else secret(self.config.cesium_token), None if "google" in off else browser, self.config.google_map_id, self.mode,
+                    None if "mapbox" in off else mapbox, off)
+
+    def browser_may(self):
+        """The outside map services that a page may load from; the server's page rules (CSP) stop everything else in the browser itself."""
+        return frozenset(n for n in ("google_maps", "mapbox", "cesium") if self.config.permits(n))
 
     @cached_property
     def tracker(self):
@@ -135,12 +148,12 @@ class Hub:
         except Refused as error:
             database = {"state": "not running", "why": error.detail}
         first = CFG["centre"]
-        key = lambda k, more="": ("configured" + more) if k else "not configured"
+        key = lambda k, name: "switched off" if not self.config.permits(name) else "configured" if k else "not configured"
         return {"database": database, "cache": {"state": "working" if self.cache.alive() else "not running"},
                 "routing": {"state": "working" if self.router.nearest(first["lat"], first["lon"]).ok else "not running", "source": "OpenStreetMap, without traffic"},
-                "tomtom": {"state": key(self.config.tomtom_key), "shown": self.config.tomtom_display_approved, "why": None if self.config.tomtom_display_approved else PERMISSION},
-                "google": {"state": key(self.config.google_key), "shown": False, "why": "Google's content may not be used with another map"},
-                "cesium": {"state": key(self.config.cesium_token)}, "here": {"state": "optional, not used"}}
+                "tomtom": {"state": key(self.config.tomtom_key, "tomtom"), "shown": self.config.tomtom_display_approved, "why": None if self.config.tomtom_display_approved else PERMISSION},
+                "google": {"state": key(self.config.google_key, "google"), "shown": False, "why": "Google's content may not be used with another map"},
+                "cesium": {"state": key(self.config.cesium_token, "cesium")}, "here": {"state": "optional, not used"}}
 
 
 class Access(BaseModel):
@@ -225,6 +238,8 @@ def add(app, user, hub):
             raise Refused(403, "only an operator or authority may ask a provider for a check")
         if name not in sources.CHECKS:
             raise Refused(404, "this provider cannot be checked from the server")
+        if hub.off(name):
+            raise Refused(409, f"{sources.ABOUT[name]['name']} is {OFF}")
         if not hub.health.may_check(name):
             raise Refused(429, "checked a moment ago; each check is a counted request, so wait 5 minutes")
         sources.CHECKS[name](hub)

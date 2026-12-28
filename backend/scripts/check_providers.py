@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from v1.api import Hub
 from v1.hospitals import read_hospitals
 from v1.roads import CFG
+from v1.settings import OFF
 
 ROADS = {"NH 48, Kherki Daula to Sirhaul": ((28.3960, 76.9830), (28.5030, 77.0890)), "NH 48, Rajiv Chowk to IFFCO Chowk": ((28.4460, 77.0330), (28.4722, 77.0720)),
          "Golf Course Road": ((28.4210, 77.1050), (28.4780, 77.0930)), "Sohna Road": ((28.4440, 77.0360), (28.3890, 77.0430)),
@@ -61,6 +62,8 @@ def main():
     asked.add_argument("--corridors", action="store_true", help="only the main roads")
     only = asked.parse_args().corridors
     hub = Hub()
+    if not any(hub.config.permits(p) for p in ("google", "mapbox", "mappls")):
+        raise SystemExit(f"Nothing was asked. Google, Mapbox and Mappls are {OFF}.")
     print(f"{datetime.now():%A %d %B %Y, %H:%M}. Ordinary cars, not ambulances.")
     ways = [(f"{name}, {word}", *ends) for name, (a, b) in ROADS.items() for word, ends in (("out", (a, b)), ("back", (b, a)))]
     if not only:

@@ -11,7 +11,7 @@ One address, one sign-in: **http://127.0.0.1:8000/**. The server gives out the p
 | `sender`, `sender2` (sending hospital) | Live map, Transfers, Send a patient, Routes and traffic, Overview, Account |
 | `receiver` to `receiver5` (receiving hospital) | Live map with accept, decline and preparing; Transfers; What we can take; Routes and traffic; Overview; Account |
 | `dispatcher` (ambulance service) | Live map with free ambulances; Transfers; Ambulances; Routes and traffic; Overview; Account |
-| `driver` to `driver4` | My job with "Share my place", Report a problem, Account |
+| `driver` to `driver4` | My job with "GPS tracking", Report incident, Account, Test journeys |
 | `operator`, `operator2` | Road reports, Report a problem, Routes and traffic with the entrance checks, Activity log, Overview, Account |
 | `authority` | Emergencies, Road reports, Report a problem, Routes and traffic, Overview, Account |
 
@@ -37,7 +37,7 @@ browser  --  /            new screens   frontend/apps/apps/dashboard/dist
 ```
 
 - `packages/shared/src/backend.ts` is the only file with server addresses. See `API_COMPATIBILITY.md`.
-- The map: Google, Mapbox, Cesium 3D or our own OpenStreetMap roads, chosen in one menu and remembered. If one cannot be used, the page says why and shows our own map. Each provider's ways and traffic stay on its own map.
+- The map: our own OpenStreetMap roads first. Google and Mapbox only when the owner approved them (`ZERO_COST_AUDIT.md`), and a 3D view; chosen in one menu and remembered. If one cannot be used, the page says why and shows our own map. Each provider's ways and traffic stay on its own map.
 - The driver always gets the flat map. Mapbox needs an extra licence for use in vehicles (`MAPBOX_TRAFFIC_REPORT.md`).
 - One sign-in also opens `/gurugram/` and `/classic/` in the same tab; `/ops/` and `/drive/` ask once more. It ends when the tab is closed, when the token is 12 hours old or no longer accepted, or with "Sign out".
 

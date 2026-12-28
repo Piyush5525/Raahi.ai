@@ -21,11 +21,11 @@ export function ReportScreen({ at, onDone, onCancel }: { at: LngLat | null; onDo
   const send = () => {
     const bad = !pin ? 'Tap the place on the map first.' : !kind ? 'Choose what happened.' : !pass ? 'Choose if vehicles can pass.' : !still ? 'Stop the ambulance first, or let your partner do this.' : '';
     if (bad) return setError(bad);
-    void run(async () => { const r = await server.report({ lat: pin![1], lon: pin![0], type: kind!, passability: pass!, direction: way, ...(road ? { road_id: road } : {}), ...(note.trim() ? { note: note.trim() } : {}), report_id: id.current, stopped_or_passenger: still }); onDone(r.duplicate ? 'This was already sent.' : 'Report sent. An operator will check it.'); });
+    void run(async () => { const r = await server.report({ lat: pin![1], lon: pin![0], type: kind!, passability: pass!, direction: way, ...(road ? { road_id: road } : {}), ...(note.trim() ? { note: note.trim() } : {}), report_id: id.current, stopped_or_passenger: still }); onDone(r.status === 'duplicate' ? 'This was already sent.' : 'Report sent. An operator will check it.'); });
   };
   return <View style={{ flex: 1 }}><RaahiMap mode="city" pin={pin ?? undefined} top={inset.top} bottom={420} onPress={p => { setPin(p); setError(''); }} />
     <Sheet style={{ marginTop: 'auto', maxHeight: '62%', paddingBottom: 4 }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14, paddingBottom: 10 }}>
-      <T kind="title">Report a problem</T><T>{pin ? 'Tap the map to move the pin.' : 'Tap the place on the map.'}</T><Button kind="plain" label="Use my position" onPress={() => void here()} />
+      <T kind="title">Report incident</T><T>{pin ? 'Tap the map to move the pin.' : 'Tap the place on the map.'}</T><Button kind="plain" label="Use my position" onPress={() => void here()} />
       <T kind="bold">What happened?</T><Choices items={KIND} value={kind} onChange={setKind} /><T kind="bold">Can vehicles pass?</T><Choices items={PASS} value={pass} onChange={setPass} />
       <T kind="bold">Direction of the blocked traffic</T><Choices items={WAY} value={way} onChange={setWay} />
       {roads.length > 1 ? <><T kind="bold">Which road?</T><Choices items={roads.map(r => [r, r] as [string, string])} value={road} onChange={setRoad} /></> : roads.length === 1 && <T kind="small">On {roads[0]}</T>}

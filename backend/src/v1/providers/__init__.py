@@ -12,7 +12,7 @@ EMPTY_NOTE = "Nothing reported is not proof that the roads are clear."
 
 @dataclass(frozen=True)
 class Answer:
-    """state: ok, unconfigured, not_permitted, busy (our own limit), unavailable (no answer), refused (wrong key or rights), nothing."""
+    """state: ok, switched_off (zero-cost mode), unconfigured, not_permitted, busy (our own limit), unavailable (no answer), refused (wrong key or rights), nothing."""
     provider: str
     state: str
     data: object = None

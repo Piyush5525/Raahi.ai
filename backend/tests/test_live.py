@@ -285,6 +285,9 @@ def test_a_provider_is_checked_rarely_and_its_change_is_kept(live, monkeypatch):
     asked = []
     monkeypatch.setitem(sources.CHECKS, "mappls", lambda hub: (asked.append(1), hub.health.told(Answer("mappls", "refused", why="made up for this test"))))
     assert live("sender", "POST", "/v1/providers/mappls/check").status_code == 403
+    live("operator", "GET", "/v1/providers", 200)
+    assert live("operator", "POST", "/v1/providers/mappls/check").status_code == 409 and asked == []  # zero-cost mode
+    monkeypatch.setattr(v1_api.Hub, "off", lambda self, name: "")  # as if the owner had approved it
     if v1_settings.settings().mappls_key:
         assert live("operator", "POST", "/v1/providers/mappls/check", 200)["state"] == "refused"
         assert live("operator", "POST", "/v1/providers/mappls/check").status_code == 429 and len(asked) == 1
