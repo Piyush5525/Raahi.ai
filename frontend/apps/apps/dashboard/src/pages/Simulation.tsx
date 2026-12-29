@@ -6,6 +6,8 @@ import { Icon } from '../components/icons';
 import { MapKey } from '../components/MapMenu';
 import { Card, Cols, Column, km, minutes, usePoll, Zoom } from '../components/ui';
 import { server } from '../config';
+import type { AheadLevel, AheadPart } from '../model/ahead';
+import { TrafficKey } from '../components/TrafficKey';
 import { TRAFFIC_COLOR, type Line, type Mark, type Spot } from '../model/engine';
 
 /** Only on the simulator, a server of its own that keeps no records and cannot write to the records of RAAHI. */
@@ -18,6 +20,8 @@ export function SimulationPage() {
 const LEVEL: Record<SimLevel, string> = { free: 'Free flow', moderate: 'Moderate', heavy: 'Heavy', severe: 'Severe' }, COLOUR: Record<SimLevel, string> = { free: TRAFFIC_COLOR.low, moderate: TRAFFIC_COLOR.moderate, heavy: TRAFFIC_COLOR.heavy, severe: TRAFFIC_COLOR.severe };
 const KIND: Record<SimKind, string> = { congestion: 'Traffic', unverified: 'Unverified report', accident: 'Accident, road open', accident_closed: 'Accident, road closed', partial: 'Partly blocked', works: 'Construction', closed: 'Road closed' };
 const SHUT = new Set<SimKind>(['closed', 'accident_closed']), FAST = [1, 2, 5, 10], LASTS: [string, number][] = [['Until I end it', 0], ['2 min', 120], ['5 min', 300], ['15 min', 900]], REACH: [string, number][] = [['Short, 150 m', 150], ['400 m', 400], ['1 km', 1000], ['2 km', 2000]];
+/** The colour of the way ahead: green, yellow and red as in the key. */
+const AHEAD: Record<SimLevel, AheadLevel> = { free: 'clear', moderate: 'slow', heavy: 'heavy', severe: 'heavy' };
 const LOOK: Record<SimKind, Mark['status']> = { congestion: 'partial', works: 'partial', accident: 'partial', partial: 'partial', unverified: 'uncertain', closed: 'closed', accident_closed: 'closed' };
 const WAY: Record<string, string> = { N: 'North', NE: 'North-east', E: 'East', SE: 'South-east', S: 'South', SW: 'South-west', W: 'West', NW: 'North-west' }, toward = (d: string) => WAY[d] ?? d, roadName = (r: string) => r.replace(/^./, c => c.toUpperCase());
 const nameOf = (e: { kind: SimKind; level?: SimLevel | null }) => (e.kind === 'congestion' ? `${LEVEL[e.level ?? 'heavy']}${e.level === 'free' ? '' : ' traffic'}` : KIND[e.kind]);
@@ -46,6 +50,8 @@ function Simulation({ from, to, pick, list }: { from: string; to: string; pick(a
   const [legs, setLegs] = useState<SimLeg[]>([]), [t, setT] = useState(0), [clock, setClock] = useState(0), [stopAt, setStopAt] = useState(Infinity), [started, setStarted] = useState(false), [running, setRunning] = useState(false), [speed, setSpeed] = useState(5), behind = useRef<number[]>([]), [trail, setTrail] = useState<LngLat[]>([]), born = useRef(Date.now()), changed = useRef<number | null>(null);
   const [plan, setPlan] = useState<SimPlan | null>(null), [chosen, setChosen] = useState(0), [events, setEvents] = useState<Live[]>([]), [busy, setBusy] = useState(false), [error, setError] = useState(''), [kept, setKept] = useState(false), [notes, setNotes] = useState<Note[]>([]);
   const [segments, setSegments] = useState<SimSegment[]>([]), [segment, setSegment] = useState(0), [both, setBoth] = useState(false), [reach, setReach] = useState(400), [lasts, setLasts] = useState(0), [lostAt, setLostAt] = useState<LngLat | null>(null), [feedDown, setFeedDown] = useState(false), [follow, setFollow] = useState(false);
+  const [peek, setPeek] = useState(false);
+  useEffect(() => { if (!peek) return; const timer = setTimeout(() => setPeek(false), 6000); return () => clearTimeout(timer); }, [peek]);
   const next = useRef(1), round = useRef(0), asked = useRef(0), now = useRef({ legs, t, clock, started, events, feedDown }); now.current = { ...now.current, legs, t, clock, started, events, feedDown };
   const say = useCallback((text: string, tone: Note['tone'] = '') => setNotes(l => (l[0]?.text === text ? l : [{ n: (l[0]?.n ?? 0) + 1, at: now.current.clock, text, tone }, ...l].slice(0, 30))), []);
 
@@ -63,6 +69,8 @@ function Simulation({ from, to, pick, list }: { from: string; to: string; pick(a
       if (take) changed.current = time;
       setPlan(take && moving ? { ...r, present: null, decision: null, advice: r.advice.filter(a => !a.confirm) } : r); setChosen(best); setLegs(go); setT(0); setStopAt(wall < 0 ? Infinity : total(go.slice(0, wall))); setKept(k => quiet && k);
       if (!quiet) { if (r.decision && !take) say(r.decision.text, r.decision.choice === 'must' || r.decision.choice === 'none' ? 'bad' : r.decision.choice === 'offer' ? 'warn' : ''); else if (!take) for (const a of r.advice.slice().reverse()) say(a.text, 'warn'); }
+      // after a change: the vehicle, what has happened and the ways for a moment, then behind the vehicle again
+      if (moving && !quiet && !take && r.events.length && old.length) { const all = [spotOf(old, at), ...r.events.flatMap(e => toLine(e.lines[0] ?? [])), ...(r.decision?.choice === 'offer' || r.decision?.choice === 'must' ? toLine(r.routes[0]?.coords ?? []) : [])]; setPeek(true); setTimeout(() => { if (mine === round.current) map.fit(all); }, 60); /* the bar with the next turn is gone by then */ } else if (take) setPeek(false);
       if (!moving && go.length) map.fit([...list.filter(h => h.hospital_id === from || h.hospital_id === to).map(h => [h.campus.lon, h.campus.lat] as LngLat), ...r.routes.flatMap(w => toLine(w.coords))]);
     } catch (e) { if (mine === round.current) setError(errorText(e)); }
     finally { if (mine === round.current) setBusy(false); }
@@ -85,10 +93,18 @@ function Simulation({ from, to, pick, list }: { from: string; to: string; pick(a
   // on a phone the decision can be above or below what is on the screen
   const told = useRef<HTMLDivElement>(null); useEffect(() => { if (innerWidth < 900 && events.length && decision) told.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [decision, events.length]);
   const marks = useMemo<Spot[]>(() => list.map(h => ({ id: h.hospital_id, name: h.name, at: [h.campus.lon, h.campus.lat], tone: h.hospital_id === from ? 'from' : h.hospital_id === to ? 'to' : 'plain' })), [list, from, to]);
-  const pins = useMemo<Mark[]>(() => (plan?.events ?? []).filter(e => e.kind !== 'congestion').map(e => ({ id: `sim-${e.id}`, path: toLine(e.lines[0]), status: LOOK[e.kind], road: e.road, needsReview: false })), [plan]);
+  const pins = useMemo<Mark[]>(() => (plan?.events ?? []).filter(e => e.kind !== 'congestion').map(e => ({ id: `sim-${e.id}`, path: toLine(e.lines[0]), status: LOOK[e.kind], road: e.road, needsReview: false, text: KIND[e.kind], crash: e.kind === 'accident' || e.kind === 'accident_closed' })), [plan]);
   const others = useMemo(() => (plan?.routes ?? []).map((r, n) => ({ r, n })).filter(({ n }) => (started ? plan?.present || n !== chosen : n !== chosen)), [plan, started, chosen]);
-  const lines = useMemo<Line[]>(() => [...others.map(({ r, n }) => ({ id: `way${n}`, line: toLine(r.coords), tone: 'other' as const, ...(r === offered ? { color: '#0fa968' } : {}) })), { id: 'now', line: joined(legs), tone: 'main' as const },
-    ...(plan?.events ?? []).flatMap(e => e.lines.map((l, n) => ({ id: `ev${e.id}-${n}`, line: toLine(l), ...(e.kind === 'congestion' ? { tone: 'road' as const, color: COLOUR[e.level ?? 'heavy'] } : { tone: SHUT.has(e.kind) ? 'closed' as const : 'slow' as const, ...(e.kind === 'unverified' ? { color: '#2f6bb0' } : {}) }) }))).filter(l => l.tone !== 'slow' || l.line.length > 1), ...(road ? segments.filter((_, n) => both || n === segment).map((s, n) => ({ id: `picked${n}`, line: toLine(s.coords), tone: 'mark' as const, color: '#7a2fc4' })) : [])], [others, offered, legs, plan, road, segments, segment, both]);
+  // simulated traffic on each piece of the way. When the feed is lost, nothing is known, and nothing is shown as clear
+  const parts = useMemo<AheadPart[]>(() => {
+    if (feedDown) return [];
+    const level = new Map<number, AheadLevel>();
+    for (const e of plan?.events ?? []) if (e.kind !== 'unverified') for (const edge of e.edges) if (level.get(edge) !== 'heavy') level.set(edge, e.kind === 'congestion' ? AHEAD[e.level ?? 'heavy'] : SHUT.has(e.kind) ? 'heavy' : 'slow');
+    let km = 0;
+    return legs.map(l => { const from = km; km += lineLength(toLine(l.coords)); return { fromKm: from, toKm: km, level: level.get(l.edge) ?? 'clear' }; });
+  }, [legs, plan, feedDown]);
+  const lines = useMemo<Line[]>(() => [...others.map(({ r, n }) => ({ id: `way${n}`, line: toLine(r.coords), tone: 'other' as const, tag: `${r === offered ? 'New way, ' : ''}${minutes(r.eta_s)}`, ...(r === offered ? { color: '#0a8fd6' } : {}) })), { id: 'now', line: joined(legs), tone: 'main' as const, traffic: parts },
+    ...(plan?.events ?? []).flatMap(e => e.lines.map((l, n) => ({ id: `ev${e.id}-${n}`, line: toLine(l), ...(e.kind === 'congestion' ? { tone: 'road' as const, color: COLOUR[e.level ?? 'heavy'], jam: ({ free: undefined, moderate: 'moderate', heavy: 'heavy', severe: 'severe' } as const)[e.level ?? 'heavy'] } : { tone: SHUT.has(e.kind) ? 'closed' as const : 'slow' as const, ...(e.kind === 'unverified' ? { color: '#2f6bb0' } : {}) }) }))).filter(l => l.tone !== 'slow' || l.line.length > 1), ...(road ? segments.filter((_, n) => both || n === segment).map((s, n) => ({ id: `picked${n}`, line: toLine(s.coords), tone: 'mark' as const, color: '#7a2fc4' })) : [])], [others, offered, legs, parts, plan, road, segments, segment, both]);
   const place = useCallback((p: LngLat) => { server.simRoad(p[1], p[0]).then(s => { setSegments(s); setSegment(Math.max(0, s.findIndex(x => now.current.legs.some(l => l.edge === x.edge)))); setError(''); }).catch(e => { setSegments([]); setError(errorText(e)); }); }, []);
   const change = useCallback((n: number) => {
     const way = plan?.routes[n]; if (!way || busy) return;
@@ -99,7 +115,7 @@ function Simulation({ from, to, pick, list }: { from: string; to: string; pick(a
   // over the next seconds of the drive, so that the map turns gently
   const soon = legs.length ? spotOf(legs, Math.min(all, t + 2)) : null, ahead = car && soon && lineLength([car, soon]) > 0.002 ? bearing(car, soon) : undefined, lastHeading = useRef<number | undefined>(undefined); if (ahead !== undefined) lastHeading.current = ahead; const heading = lastHeading.current;
   const past = useMemo(() => (started && !lostAt ? [...trail, ...driven(legs, t)] : started ? trail : null), [started, trail, legs, Math.round(t * 4), lostAt]);
-  useScene(useMemo(() => ({ hospitals: marks, lines, incidents: pins, behind: past, car: car && started ? { at: lostAt ?? car, lost: !!lostAt, heading } : null, follow: follow && started, onPlace: place, ...(started ? {} : { onLine }) }), [marks, lines, pins, past, car?.[0], car?.[1], heading, started, lostAt, follow, place, onLine]));
+  useScene(useMemo(() => ({ hospitals: marks, lines, incidents: pins, behind: past, car: car && started ? { at: lostAt ?? car, lost: !!lostAt, heading, big: lostAt ? 'GPS lost' : minutes(left.s), small: lostAt ? 'Last known place' : `SIMULATED, ${km(left.m)}` } : null, follow: follow && started && !peek, onPlace: place, ...(started ? {} : { onLine }) }), [marks, lines, pins, past, car?.[0], car?.[1], heading, started, lostAt, follow, peek, place, onLine, minutes(left.s), km(left.m)]));
 
   /** The road piece for a new event: the one picked on the map, else one about 40% of the way ahead. */
   const target = () => { if (road) return road.edge; const goal = t + (all - t) * 0.4; let s = 0, best = -1; for (let n = 0; n < legs.length; n++) { s += legs[n].seconds; if (n > here.n && (s >= goal || best < 0)) { best = n; if (s >= goal && legs[n].road && legs[n].metres > 40) break; } } return best < 0 ? undefined : legs[best].edge; };
@@ -113,13 +129,14 @@ function Simulation({ from, to, pick, list }: { from: string; to: string; pick(a
   const reset = () => { setRunning(false); setStarted(false); behind.current = []; changed.current = null; now.current = { ...now.current, legs: [], t: 0, clock: 0, started: false }; setLegs([]); setT(0); setClock(0); setTrail([]); setEvents([]); setSegments([]); setLostAt(null); setFeedDown(false); setFollow(false); setNotes([]); setPlan(null); void ask([], false); };
   const gps = () => { if (lostAt) { setLostAt(null); say('GPS is back.', 'good'); } else { setLostAt(car); say('GPS lost. The last known place is shown.', 'bad'); } };
   const feed = () => { const down = !feedDown; setFeedDown(down); say(down ? 'Traffic feed lost. Slow roads are unknown now.' : 'The traffic feed is back.', down ? 'bad' : 'good'); void ask(events, down); };
+  const shutHere = started && plan?.present?.passable === false;
   const shutNow = events.some(e => SHUT.has(e.kind)), status = !legs.length ? (busy ? 'Planning' : 'No way') : arrived ? 'Arrived' : held ? 'Stopped' : lostAt ? 'GPS lost' : running ? 'Driving' : started ? 'Paused' : 'Ready', at = (s: number) => new Date(born.current + s * 1000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false }), stamp = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const legend = { other: others.length > 0, doubt: false, blocked: false, closed: shutNow, partial: events.some(e => e.kind === 'works' || e.kind === 'partial' || e.kind === 'accident'), report: events.some(e => e.kind === 'unverified') }, whole = clock + left.s || 1;
   const field = (label: string, v: string, set: (id: string) => void) => <label>{label}<select value={v} disabled={started} onChange={x => set(x.target.value)}>{list.map(h => <option key={h.hospital_id} value={h.hospital_id}>{h.name}</option>)}</select></label>, off = busy || arrived || !legs.length;
   const SCENE: [string, () => void, boolean][] = [['1. Minor accident', () => add('accident'), off], ['2. Road closure', () => add('closed'), off], ['3. Heavy congestion', () => add('congestion', 'severe'), off], ['4. Road reopens', () => change2(events.filter(e => !SHUT.has(e.kind)), 'The road is open again.'), busy || !shutNow], ['5. Unverified report', () => add('unverified'), off]];
 
   const steps = path && 'steps' in path ? path.steps ?? [] : [], length = legs.length ? legs.reduce((s, l) => s + l.metres, 0) - legs[0].from : 0;
-  return <><MapKey has={legend} sim={!feedDown} />{started && !arrived && !lostAt && legs.length > 0 && <TurnBanner simulated steps={steps} driven={length - left.m} whole={length} />}<Cols title={legs.length ? (arrived ? 'Arrived' : `${lostAt ? 'GPS lost' : `${minutes(left.s)} · ${km(left.m)}`}`) : status} first="right" data-mode="simulation" data-status={status} data-clock={clock.toFixed(1)} data-left={left.s.toFixed(1)}>
+  return <><MapKey has={legend} sim={!feedDown} />{legs.length > 0 && <TrafficKey traffic={parts} simulated />}{started && !arrived && !lostAt && !peek && legs.length > 0 && <TurnBanner simulated steps={steps} driven={length - left.m} whole={length} />}<Cols title={legs.length ? (arrived ? 'Arrived' : `${lostAt ? 'GPS lost' : `${minutes(left.s)} · ${km(left.m)}`}`) : status} first="right" data-mode="simulation" data-status={status} data-clock={clock.toFixed(1)} data-left={left.s.toFixed(1)}>
     <Column side="left">
       <Card name="Simulated drive" sub={started ? 'Reset to change the hospitals' : 'Between two hospitals'} icon="flask" fixed><div className="ends">{field('From (A)', from, id => pick(id, to))}{field('To (B)', to, id => pick(from, id))}<button className="plain" disabled={started} onClick={() => pick(to, from)}>Swap hospitals</button></div></Card>
       <Card name="Scenarios" sub={road ? `On ${road.road === 'unnamed road' ? 'the chosen road' : road.road}` : 'On the road ahead'} icon="play"><div className="pick stack">{SCENE.map(([name, f, no]) => <button key={name} disabled={no} onClick={f}>{name}</button>)}</div></Card>
@@ -134,7 +151,7 @@ function Simulation({ from, to, pick, list }: { from: string; to: string; pick(a
     </Column>
     <Column side="right"><section className="card review" aria-label="Simulated drive">
       <div className="eta"><div><strong>{lostAt || !legs.length ? '--' : arrived ? 'Here' : minutes(left.s)}</strong><span className="soft">{lostAt ? 'Not known until GPS is back' : arrived ? `After ${minutes(clock)}` : legs.length ? `${km(left.m)} left${legs[here.n].road ? `, on ${legs[here.n].road}` : ''}` : status}</span></div><span className="tag sim" role="status">{status}</span></div>
-      {legs.length > 0 && !lostAt && !arrived && <dl className="facts"><dt>Arrives about</dt><dd>{at(clock + left.s)}</dd><dt>Traffic delay</dt><dd className={delay > 30 ? 'due' : ''}>{feedDown ? 'Not known' : delay > 30 ? `+${minutes(delay)}` : 'None simulated'}</dd></dl>}
+      {legs.length > 0 && !lostAt && !arrived && <dl className="facts"><dt>Arrives about</dt><dd>{at(clock + left.s)}</dd><dt>Traffic delay</dt><dd className={delay > 30 || shutHere ? 'due' : ''}>{feedDown ? 'Not known' : shutHere ? 'Not known: road closed' : delay > 30 ? `+${minutes(delay)}` : 'None simulated'}</dd></dl>}
       {error && <p className="err" role="alert">{error}</p>}{!legs.length && !busy && <button className="plain" onClick={reset}>Try again</button>}
       {busy && <div className="working" role="status"><i />Comparing the ways</div>}
       {decision && !busy && !(kept && decision.choice === 'offer') && <div className={`note why ${decision.choice}`} ref={told} role="status" data-choice={decision.choice}><b>{{ must: 'The way must change', none: 'No way is left', offer: 'A better way', keep: 'Keep this way' }[decision.choice]}</b><p>{decision.text}</p>{offered && <div className="two">{decision.choice === 'offer' ? <button className="plain" onClick={() => { setKept(true); say('The driver kept the present way.'); }}>Keep</button> : <span />}<button className="main" disabled={busy} onClick={() => change(0)}>Take the new way</button></div>}</div>}

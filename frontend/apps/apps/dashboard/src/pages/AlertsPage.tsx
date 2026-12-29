@@ -1,17 +1,18 @@
 import type { Raw } from '@raahi/shared';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMap, useScene } from '../components/CityMap';
 import { Card, Cols, Column, Facts, km, time, usePoll, useRun, useToast, Zoom } from '../components/ui';
 import { server } from '../config';
+import { useLive } from '../live';
 
 const STATE = { informed: ['New', 'critical'], acknowledged: ['Seen by you', 'urgent'], clearing: ['Clearing the way', 'good'] } as const;
 /** Emergencies on the road, for the traffic authority. Nothing here is about the patient. */
 export function AlertsPage() {
-  const toast = useToast(), { map } = useMap(), { data, setData, error, again } = usePoll(() => server.alerts(), 10000, []), [chosen, setChosen] = useState(''), [live, setLive] = useState(true), { busy, error: bad, run } = useRun();
-  useEffect(() => server.live(m => {
+  const toast = useToast(), { map } = useMap(), { data, setData, error, again } = usePoll(() => server.alerts(), 10000, []), [chosen, setChosen] = useState(''), { busy, error: bad, run } = useRun();
+  const live = useLive(m => {
     if (m.type === 'position') { if (m.alert_id) setData(l => l && l.map(a => (a.id === m.alert_id ? { ...a, position: m.position, eta: m.eta ?? a.eta } : a))); return; }
-    if ('text' in m) { if (!m.missed) toast(m.text.en); void again(); }
-  }, setLive), [again, setData, toast]);
+    if ('text' in m) void again();
+  });
   const list = data ?? [], current = list.find(a => a.id === chosen) ?? list[0];
   useScene(useMemo(() => ({ trips: list.filter(a => a.position).map(a => ({ id: a.id, line: [], at: [a.position!.lon, a.position!.lat] as [number, number], to: [a.position!.lon, a.position!.lat] as [number, number], label: a.ambulance, on: a.id === current?.id, urgent: a.state === 'informed' })), onPick: (_: string, id: string) => setChosen(id) }), [data, current?.id]));
   const act = (a: Raw.AlertOut, action: Raw.AlertIn['action'], done: string) => void run(async () => { const n = await server.alertAction(a.id, action); setData(l => l && l.map(x => (x.id === n.id ? n : x))); toast(done); });

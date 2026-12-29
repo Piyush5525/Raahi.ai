@@ -1,8 +1,9 @@
 import { clock, type Capacity, type Figure, type Overview, type Provider, type SystemPart } from '@raahi/shared';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '../components/icons';
 import { ago, time, Tip, usePoll } from '../components/ui';
 import { server } from '../config';
+import { useLive } from '../live';
 
 const DID: Record<string, string> = { create: 'Transfer requested', ambulance_registered: 'Ambulance registered', ambulance_changed: 'Ambulance changed', ambulance_retired: 'Ambulance taken out of service', location_sharing_on: 'GPS tracking started', location_sharing_off: 'GPS tracking stopped', capacity_told: 'Hospital capacity updated', assign: 'Ambulance assigned', answer: 'Hospital answered', close: 'Road closure published', reopen: 'Road reopened' };
 const words = (s: string) => DID[s] ?? s.replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
@@ -44,8 +45,8 @@ export function tilesOf(role: string, data: Overview, own: Capacity | null, ownE
 
 /** The state of the work first; how the system itself is doing is folded away below, and opens by itself when something important fails. */
 export function OverviewPage({ role }: { role: string }) {
-  const tech = role === 'operator' || role === 'authority', wide = tech || role === 'ambulance_service', { data, error, again } = usePoll(() => server.overview(), 10000, []), system = usePoll(() => server.system(), 15000, []), providers = usePoll(() => (tech ? server.providers() : Promise.resolve(null)), 60000, [tech]), own = usePoll(() => (role === 'receiving_hospital' ? server.capacity() : Promise.resolve(null)), 30000, [role]), [line, setLine] = useState<boolean | null>(null);
-  useEffect(() => (role === 'operator' ? undefined : server.live(() => {}, setLine)), [role]);
+  const tech = role === 'operator' || role === 'authority', wide = tech || role === 'ambulance_service', { data, error, again } = usePoll(() => server.overview(), 10000, []), system = usePoll(() => server.system(), 15000, []), providers = usePoll(() => (tech ? server.providers() : Promise.resolve(null)), 60000, [tech]), own = usePoll(() => (role === 'receiving_hospital' ? server.capacity() : Promise.resolve(null)), 30000, [role]);
+  const up = useLive(), line = role === 'operator' ? null : up;
   const old = !!system.error && !!system.data, stamp = data && time(data.figures[0]?.as_of), done = data?.figures.find(f => f.id === 'completed')?.value ?? 0, mean = data?.figures.find(f => f.id === 'average');
   const parts: SystemPart[] = [{ id: 'backend', label: 'Server', state: system.error ? 'bad' : system.data ? 'good' : 'unknown', text: system.error || (system.data ? 'This screen reaches the server' : 'Asking'), at: null }, ...(system.data?.parts ?? []).filter(p => tech || !(p.id.startsWith('traffic') || p.id === 'database')).map(p => (p.id !== 'websocket' || line === null ? p : { ...p, state: line ? 'good' as const : 'bad' as const, text: line ? 'This screen gets changes at once' : 'This screen is connecting again' }))];
   const asked = (providers.data?.providers ?? []).filter((p: Provider) => p.used_today !== null), bad = parts.filter(p => p.state === 'bad' && (p.id === 'backend' || !old)), all = data && tilesOf(role, data, own.data, own.error), [open, setOpen] = useState<boolean | null>(null);

@@ -1,0 +1,24 @@
+/* warnings of a driver: large, with a sign and words, never colour alone */
+.warnbox{margin:0;padding:12px 14px;border-radius:14px;background:var(--partial-b);color:var(--partial);font-size:16px;line-height:1.3}
+p.warnbox,.warnbox summary,.warnbox.news>p:first-child{display:flex;align-items:center;gap:10px}
+.warnbox .ic{width:26px;height:26px}
+.warnbox.bad{background:var(--closed-b);color:var(--closed);font-size:18px}
+.warnbox summary{cursor:pointer;min-height:44px;list-style:none}
+.warnbox ul{margin:6px 0 0;padding-left:20px;font-size:15px}
+.warnbox li{margin-bottom:4px;overflow-wrap:anywhere}
+.warnbox.news{background:var(--uncertain-b);color:var(--uncertain);display:grid;gap:8px}
+.warnbox.news .two:has(>:only-child){grid-template-columns:1fr}
+/* language and voice */
+.language{display:grid;gap:12px;max-width:420px}
+.language .soft{margin:0}
+/* the practice drive */
+.practice .figures3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.practice .figures3 div{padding:10px 4px;border-radius:14px;background:var(--fill)}
+.practice .figures3 b{display:block;font:700 24px/1.1 var(--head);font-variant-numeric:tabular-nums;white-space:nowrap}
+.practice .figures3 span{font-size:14px;color:var(--soft)}
+.practice .quietbox{margin:0;font-size:14px;color:var(--soft)}
+/* filling a report from words */
+.reader{display:grid;gap:10px;padding:12px;border-radius:16px;background:var(--fill)}
+.reader textarea{width:100%;min-height:88px;padding:12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:inherit;font:inherit;resize:vertical}
+.reader summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer;color:var(--link)}
+.byai{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:8px;background:var(--uncertain-b);color:var(--uncertain);font-size:13px;font-weight:700;white-space:nowrap}
