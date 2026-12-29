@@ -27,6 +27,8 @@ export function usePractice() {
   const [jams, setJams] = useState<Record<string, 'slow' | 'heavy'>>({});
   const now = useRef<TripView | null>(null), along = useRef(0), lastLine = useRef<LngLat[]>([]), heading = useRef<number | undefined>(undefined), shown = useRef<LngLat | null>(null), seq = useRef(Date.now()), set = useRef({ running, speed, gpsLost, backwards });
   set.current = { running, speed, gpsLost, backwards };
+  /** The place that is on its way to the server, and whether this screen ends or has ended the drive: after that no place is sent, until the next drive. */
+  const onItsWay = useRef<Promise<void> | null>(null), ending = useRef(false);
 
   /** Takes what the server says, unless something newer is on the screen already. */
   const take = useCallback((next: TripView) => {
@@ -43,7 +45,7 @@ export function usePractice() {
     setTrip(next);
   }, []);
   const start = useCallback((made: TripView, a: Place, b: Place, at: LngLat, go: Phase) => {
-    now.current = made; lastLine.current = made.route ? toLine(made.route.coords) : []; along.current = lastLine.current.length ? locateOnLine(lastLine.current, at).km * 1000 : 0; heading.current = undefined; shown.current = at;
+    ending.current = false; now.current = made; lastLine.current = made.route ? toLine(made.route.coords) : []; along.current = lastLine.current.length ? locateOnLine(lastLine.current, at).km * 1000 : 0; heading.current = undefined; shown.current = at;
     setTrip(made); setFrom(a); setGoal(b); setCar({ at }); setDriven(along.current); setOld(null); setGpsLost(false); setBackwards(false); setRunning(false); setPhase(go); setError(''); setJams({});
   }, []);
   const forget = useCallback(() => { write(KEY, null); write(PLACE, null); now.current = null; setTrip(null); setCar(null); setRunning(false); setOld(null); }, []);
@@ -66,6 +68,11 @@ export function usePractice() {
   useEffect(() => (id ? server.tripEvents(id, take, up => setOffline(!up)) : undefined), [id, take]);
   /** The server does not know this drive any more: its way must not stay on the screen as if it were current. */
   const gone = useCallback(() => { forget(); setPhase('choose'); setError(t.away); }, [forget, t]);
+  // the news that a drive is over may come before a place is refused; when this screen ends the drive itself, it goes on by itself
+  useEffect(() => { 
+    if (!trip || trip.status === 'active' || ending.current) return;
+    if (trip.arrived) { forget(); setPhase('ended'); } else gone();
+  }, [trip, gone, forget]);
 
   useEffect(() => {
     if (!id || phase !== 'drive') return;
@@ -88,10 +95,10 @@ export function usePractice() {
           write(PLACE, at);
         }
       }
-      if (sending || performance.now() - sent < SEND_MS) return;
+      if (sending || ending.current || performance.now() - sent < SEND_MS) return;
       sending = true; sent = performance.now(); seq.current += 1;
       const p = shown.current;
-      server.tripLocation(state.id, s.gpsLost || !p ? { seq: seq.current, gps_lost: true } : { seq: seq.current, lat: p[1], lon: p[0], ...(heading.current === undefined ? {} : { heading: heading.current }) })
+      onItsWay.current = server.tripLocation(state.id, s.gpsLost || !p ? { seq: seq.current, gps_lost: true } : { seq: seq.current, lat: p[1], lon: p[0], ...(heading.current === undefined ? {} : { heading: heading.current }) })
         .then(x => { if (!over) { take(x); setOffline(false); } })
         .catch(e => { if (over) return; const code = e instanceof ApiError ? e.status : 0; if (code === 404 || code === 409) gone(); else if (code !== 401) setOffline(true); })
         .finally(() => { sending = false; });
@@ -103,7 +110,8 @@ export function usePractice() {
   const run = async (f: () => Promise<void>) => { setBusy(true); setError(''); try { await f(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); } };
   const end = (arrived = false) => run(async () => {
     const mine = now.current;
-    if (mine) await server.endTrip(mine.id);
+    ending.current = true;
+    try { await Promise.race([onItsWay.current, new Promise(done => setTimeout(done, 3000))]); if (mine) await server.endTrip(mine.id); } catch (e) { ending.current = false; throw e; }
     forget();
     setPhase(arrived || phase === 'drive' ? 'ended' : 'choose');
   });

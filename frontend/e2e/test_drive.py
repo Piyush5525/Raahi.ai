@@ -4,11 +4,15 @@ The practice drive is moved by the screen and decided by the server, as a real o
 what the backend said.
 """
 import time
+from pathlib import Path
 
 import pytest
 from playwright.sync_api import expect
 
 from world import COMPASS, DESK, PHONE, SMALL, choose_ends, phase, said, shot, spoken, start_drive, version, warning
+
+
+READABLE = (Path(__file__).parent / "readable.js").read_text(encoding="utf-8")
 
 
 def figure(page, name):
@@ -31,6 +35,10 @@ def test_a_whole_drive_from_the_preview_to_the_arrival(demo, size):
     first = demo.trip()["position"]
     expect(page.locator(".turnbar")).to_be_visible()
     shot(page, f"drive_on_the_way_{size[0]}")
+    under = lambda: [f for f in page.evaluate(READABLE)[1] if f.startswith(("sign under", "overlap"))]
+    if under():
+        page.wait_for_timeout(1200)
+    assert not under()
     page.wait_for_timeout(3000)
     assert demo.trip()["position"] != first, "the ambulance does not move"
     phase(page, "ended", timeout=240_000)
@@ -314,6 +322,16 @@ def test_a_drive_that_the_server_no_longer_knows_shows_no_way(demo):
     expect(page.locator("[data-figure]")).to_have_count(0)
 
 
+def test_the_news_of_the_end_alone_is_enough(demo):
+    """No place is refused here, because none gets through: only the live line says that the drive is over."""
+    page = demo.practice()
+    page.route("**/trips/*/location", lambda route: None)
+    page.wait_for_timeout(1500)
+    demo.ask("driver", "POST", f"/trips/{demo.trip()['id']}/end")
+    phase(page, "choose")
+    expect(page.locator("[data-figure]")).to_have_count(0)
+
+
 def test_old_news_that_comes_late_changes_nothing(demo):
     page = demo.practice()
     old = demo.trip()
@@ -357,6 +375,22 @@ def test_nothing_is_kept_or_said_after_the_end_of_a_drive(demo):
     phase(page, "ended")
     assert page.evaluate("window.__spoken.length") == before
     assert demo.service.store.track_size(next(iter(demo.service.trips))) == 0, "the track of an ended drive is kept"
+
+
+def test_ending_waits_for_the_place_that_is_on_its_way(demo):
+    """A place that arrives after the end would be refused, and the driver would read about a fault that is none."""
+    page = demo.practice()
+    asked = []
+    page.on("request", lambda r: asked.append(r.url.rsplit("/", 1)[1]) if r.method == "POST" and "/trips/" in r.url else None)
+    page.route("**/trips/*/location", lambda route: (time.sleep(0.8), route.continue_()))
+    page.route("**/trips/*/end", lambda route: (time.sleep(1.5), route.continue_()))
+    page.wait_for_timeout(1500)
+    page.get_by_role("button", name="End the drive", exact=True).click()
+    page.get_by_role("button", name="Yes, end it").click()
+    phase(page, "ended")
+    page.wait_for_timeout(1500)
+    assert asked.count("end") == 1 and asked[-1] == "end", asked
+    expect(page.locator(".err")).to_have_count(0)
 
 
 # ---- a wrong direction, and gates --------------------------------------------------------------------------------------

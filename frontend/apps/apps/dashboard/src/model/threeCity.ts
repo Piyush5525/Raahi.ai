@@ -417,11 +417,11 @@ export class ThreeCity {
       const l = must && inside ? Math.max(left, Math.min(right - W, x + dx * W)) : x + dx * W;
       let t = y + dy * H;
       // a sign that must be seen moves out from under a bar that would hide it, and stays above the sheet of a phone
-      if (must && inside) for (const p of this.panels) if (l < p.r && l + W > p.l && t < p.b && t + H > p.t) {
+      // (twice: out from under one bar may be under the next)
+      if (must && inside) for (const p of [...this.panels, ...this.panels]) if (l < p.r && l + W > p.l && t < p.b && t + H > p.t) {
         const to = p.t > h / 2 ? p.t - 5 - H : p.b + 5;
         if (Math.abs(to - t) < H + 60) t = to;
       }
-      if (must && inside && w < 900 && y < h + 20) t = Math.min(t, this.end - H - 6);
       // two reports at one place stand one above the other
       if (must) for (let n = 0; n < 4 && firm.some(b => l < b[2] && l + W > b[0] && t < b[3] && t + H > b[1]); n++) t += y < h * 0.45 ? H + 4 : -H - 4;
       const box: [number, number, number, number] = [l - 3, t - 3, l + W + 3, t + H + 3];
