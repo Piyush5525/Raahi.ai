@@ -58,3 +58,12 @@
   .ui .topbar:has(.next) .search{width:236px;flex:0 1 236px}
   .ui .counts button{gap:5px;padding:0 8px;font-size:14px}.counts b{font-size:21px}
 }
+
+/* ambulances on the road, for the people who watch the roads */
+.onroad{display:grid;gap:8px}
+.onroad h2{display:flex;align-items:center;gap:8px}
+.vehicle{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:#4348d2;color:#fff;flex:none}
+.why2 h2{display:flex;align-items:center;gap:10px}
+.why2 ul{margin:0;padding-left:20px;display:grid;gap:4px;font-size:15px}
+.gatesign{width:44px;height:44px;padding:0;border-radius:14px;justify-content:center;flex:none}
+.gatesign .ic{width:24px;height:24px}

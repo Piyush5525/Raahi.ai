@@ -1,4 +1,5 @@
 import { CATEGORY_LABEL, STATUS_LABEL, timeAgo, type Incident, type RoadStatus } from '@raahi/shared';
+import type { ReactNode } from 'react';
 import { StageChip } from '../components/icons';
 import { groupOf, newest } from './facts';
 import { StatusMark } from './StatusMark';
@@ -16,9 +17,11 @@ interface Props {
   /** Null while the first answer is on its way. */
   all: Incident[] | null; queue: Incident[]; waiting: number; current?: string; error: string; filter: Filter;
   onFilter(f: Filter): void; onPick(i: Incident): void; onNext(): void; onRetry(): void;
+  /** The ambulances on the road, below the reports. */
+  cars?: ReactNode;
 }
 /** Left panel: how many wait, how many of each state, and the reports themselves. */
-export function QueuePanel({ all, queue, waiting, current, error, filter, onFilter, onPick, onNext, onRetry }: Props) {
+export function QueuePanel({ all, queue, waiting, current, error, filter, onFilter, onPick, onNext, onRetry, cars }: Props) {
   const list = all ?? [];
   return (
     <aside className="side left glass-panel in-l" aria-label="Road reports">
@@ -38,6 +41,7 @@ export function QueuePanel({ all, queue, waiting, current, error, filter, onFilt
           <button className="plain" onClick={() => { location.hash = '/report'; }}>Report an incident</button>
         </>
       ))}
+      {cars}
       {list.length > 0 && <Latest list={list} />}
     </aside>
   );

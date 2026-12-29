@@ -6,10 +6,10 @@ import { groupOf, heard, MEANS, placeOf } from './facts';
 import { StatusMark } from './StatusMark';
 
 const HOUR = 3600000;
-interface Props { incident: Incident; onBack(): void; onDecide(): void; onSaved(i: Incident, message: string): void }
+interface Props { incident: Incident; /** Ambulances whose way passes here. Null when it is not known. */ onWay: string[] | null; onBack(): void; onDecide(): void; onSaved(i: Incident, message: string): void }
 
 /** Right panel: what was seen, what was decided, and what the drivers hear because of it. */
-export function EvidencePanel({ incident: i, onBack, onDecide, onSaved }: Props) {
+export function EvidencePanel({ incident: i, onWay, onBack, onDecide, onSaved }: Props) {
   const [error, setError] = useState('');
   const ask = async () => { try { onSaved(await api.requestEvidence(i.id), 'Evidence requested'); } catch (e) { setError(errorText(e)); } };
   const overdue = i.status === 'closed' && i.decisions[0] && Date.now() - Date.parse(i.decisions[0].at) > HOUR;
@@ -25,6 +25,7 @@ export function EvidencePanel({ incident: i, onBack, onDecide, onSaved }: Props)
       {overdue && <p className="note"><b>Closed for over an hour. Check it again.</b></p>}
       {i.conflict && <p className="note">New reports do not agree with the decision.</p>}
       <dl className="facts"><dt>Type</dt><dd>{CATEGORY_LABEL[i.category]}</dd><dt>Reports</dt><dd>{i.evidence.length}</dd></dl>
+      {i.priority && i.stage !== 'over' && <Why priority={i.priority} onWay={onWay} />}
       <section className="part">
         <h2>Evidence</h2>
         <ul className="line">{[...i.evidence].sort((a, b) => b.at.localeCompare(a.at)).map((e, n) => <li key={n}><time dateTime={e.at}>{clock(e.at)}</time><span><b>{e.source}</b>, {timeAgo(e.at)}<small>{e.text}</small></span></li>)}</ul>
@@ -44,3 +45,19 @@ export function EvidencePanel({ incident: i, onBack, onDecide, onSaved }: Props)
     </>
   );
 }
+
+const LEVEL: Record<string, [string, string]> = { critical: ['Look at it first', 'critical'], high: ['High', 'critical'], medium: ['Medium', 'urgent'], low: ['Low', 'stable'] };
+/** Why this report stands where it stands. The reasons come from fixed rules on the server, not from an AI. */
+function Why({ priority, onWay }: { priority: NonNullable<Incident['priority']>; onWay: string[] | null }) {
+  const [word, look] = LEVEL[priority.level] ?? [priority.level.replaceAll('_', ' '), 'urgent'];
+  return (
+    <section className="part why2" aria-label="Priority">
+      <h2>Priority <span className={`tag ${look}`}>{word}</span></h2>
+      <ul>
+        {priority.reasons.map(r => <li key={r}>{sentence(r)}</li>)}
+        {onWay && <li>{onWay.length ? `On the way of ${onWay.join(', ')}` : 'On the way of no ambulance now'}</li>}
+      </ul>
+    </section>
+  );
+}
+const sentence = (r: string) => r.replace(/(\d+) independent source\(s\)/, (_, n: string) => `${n} independent source${n === '1' ? '' : 's'}`).replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
