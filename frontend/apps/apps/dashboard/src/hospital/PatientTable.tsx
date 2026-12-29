@@ -39,5 +39,5 @@ function Arrives({ c }: { c: Case }) {
   const at = arrivesAt(c);
   if (at) return <><strong>{time(at)}</strong><small>estimate</small></>;
   if (c.closed_at) return <><strong>{time(c.closed_at)}</strong><small>ended</small></>;
-  return <strong className="unset">{c.driver_step === 'reached_hospital' || c.status === 'waiting_for_confirmation' ? 'Arrived' : 'Not set'}</strong>;
+  return <strong className="unset">{c.driver_step === 'reached_hospital' || c.status === 'waiting_for_confirmation' ? 'Arrived' : 'No time yet'}</strong>;
 }

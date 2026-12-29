@@ -14,7 +14,8 @@ export const VEHICLE_LABEL: Record<VehicleClass, string> = { all: 'All vehicles'
 /** Where a road report stands: what was only reported, what somebody checked, and what was decided. A report alone is never "open", "partly blocked" or "closed". */
 export type ReportStage = 'unverified' | 'disagree' | 'uncertain' | 'open' | 'partial' | 'closed' | 'reopened' | 'over';
 export const STAGE_LABEL: Record<ReportStage, string> = { unverified: 'Unverified report', disagree: 'Reports disagree', uncertain: 'Checked: still uncertain', open: 'Verified: road open', partial: 'Verified: partly blocked', closed: 'Verified: closed', reopened: 'Reopened', over: 'No longer active' };
-export interface Evidence { at: string; source: string; text: string }
+/** `typed`: what the person wrote, when AI filled in the report from it. */
+export interface Evidence { at: string; source: string; text: string; typed?: string }
 export interface Decision { at: string; reviewer: string; text: string }
 
 export interface Incident {

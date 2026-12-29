@@ -26,6 +26,12 @@ describe('road reports', () => {
     expect(toIncident(incident({ road_state: 'clear', decision: 'open', conflict: true }))).toMatchObject({ stage: 'disagree', status: 'uncertain', needsReview: true });
   });
   it.each([['closed', 'closed', true, 'closed'], ['verified', 'partial', true, 'partial'], ['verified', 'clear', true, 'open'], ['verified', 'warning', true, 'uncertain'], ['reopened', 'clear', true, 'reopened'], ['expired', 'clear', false, 'over'], ['withdrawn', 'clear', false, 'over'], ['needs_review', 'partial', true, 'partial'], ['needs_review', 'warning', true, 'disagree'], ['needs_review', 'closed', true, 'closed']])('tells the stage of %s / %s', (status, road_state, decided, stage) => expect(reportStage({ status, road_state, decided })).toBe(stage));
+  it('tells the operator the words of the driver when AI filled in the report', () => {
+    const report = { report_id: 'r', source_type: 'app_user', source_id: 's', observed_at: '2026-12-29T05:00:00Z', passability: 'closed', direction: 'unknown', note: null, age_s: 5 };
+    const [read, plain] = toIncident(incident({ reports: [{ ...report, ai_text: 'road band hai' }, report] } as Partial<RoadIncident>)).evidence;
+    expect(read.typed).toBe('road band hai');
+    expect(plain).not.toHaveProperty('typed');
+  });
   it('shows the road that was decided', () => expect(toIncident(incident({ road_state: 'closed', decision: 'close', chosen: { road: 'Vikas Marg', direction: 'NE' } }))).toMatchObject({ status: 'closed', needsReview: false, direction: 'North-eastbound', chosen: { road: 'Vikas Marg', way: 'NE' } }));
   it('closes one direction, and reopens only a closed road', () => {
     const d = { vehicleClass: 'all' as const, blockedLanes: [], reason: 'seen', expectedVersion: 3, road: 'Vikas Marg', way: 'NE' };

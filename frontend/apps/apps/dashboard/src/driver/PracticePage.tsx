@@ -15,9 +15,14 @@ import { useSpokenTurns, useSpokenWarning } from './guide';
 import { usePractice, type Place, type Practice } from './usePractice';
 import './driver.css';
 
+// what was spoken in this window, so that a reload does not say it again
+const HEARD = 'raahi.practice.heard';
+const heard = () => { try { return new Set(JSON.parse(sessionStorage.getItem(HEARD) ?? '[]') as string[]); } catch { return new Set<string>(); } };
+const keep = (all: Set<string>) => { try { sessionStorage.setItem(HEARD, JSON.stringify([...all].slice(-60))); } catch { /* private window */ } };
+
 /** The most urgent first. */
 const URGENCY: Record<string, number> = { no_route: 0, route_changed: 1, warning: 2, partial: 2, fastest: 3, gate: 4 };
-const SPEEDS = [1, 5, 10];
+const SPEEDS = [1, 5, 10], LOOK_MS = 8000;
 const clockIn = (s: number) => new Date(Date.now() + s * 1000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
 
 /** Practising with a SIMULATED ambulance: every warning and every change of the way that a driver can meet. Only on the demonstration server. */
@@ -27,12 +32,15 @@ export function PracticePage() {
   // metres from the start of the line, so that a turn keeps its place while the vehicle moves
   const steps = useMemo<TurnStep[]>(() => (route?.turns ?? []).map(x => ({ m: p.driven + x.in_m, turn: x.action, road: x.road })), [route]);
   const driving = phase === 'drive';
+  // a new offer is shown on the whole way first: the other way is mostly out of sight behind the ambulance
+  const [look, setLook] = useState(false);
+  useEffect(() => { if (!driving || !offer) return setLook(false); setLook(true); const timer = setTimeout(() => setLook(false), LOOK_MS); return () => clearTimeout(timer); }, [driving, offer?.id]);
   useSpokenTurns(steps, p.driven, `${trip?.id}:${route?.version}`, driving && !!route);
   useSpokenWarning(t.gpsLost, driving && p.gpsLost);
   useSpokenWarning(t.offline, driving && p.offline);
 
   // each warning is spoken once
-  const told = useRef(new Set<string>());
+  const told = useRef(heard());
   const words = (a: TripAlert) => alertWords(t, lang, a, offer?.saving_s);
   useEffect(() => {
     if (!driving || !trip) return;
@@ -40,6 +48,7 @@ export function PracticePage() {
       const key = `${trip.id}:${a.id}`;
       if (told.current.has(key)) continue;
       told.current.add(key);
+      keep(told.current);
       say(words(a), a.kind === 'no_route');
     }
   }, [driving, trip?.alerts.map(a => a.id).join()]);
@@ -58,10 +67,10 @@ export function PracticePage() {
   useScene(useMemo(() => ({
     hospitals: [p.from && { id: 'from', name: p.from.name, at: p.from.at, tone: 'from' as const }, p.goal && { id: 'to', name: p.goal.name, at: p.goal.at, tone: 'to' as const }].filter(h => !!h), lines,
     incidents: gates.map(g => ({ id: g.id, path: [[g.lon, g.lat], [g.lon, g.lat]] as LngLat[], status: 'partial' as const, road: gateWords(g.label, lang), needsReview: false })),
-    car: p.car ? { at: p.car.at, lost: p.gpsLost, heading: p.car.heading, ...(route ? { big: minuteWords(t, route.eta_s), small: `SIMULATED, ${km(route.metres)}` } : {}) } : null, follow: driving && ride && !p.old,
-  }), [p.from, p.goal, lines, gates.map(g => g.id).join(), p.car, p.gpsLost, driving, ride, p.old, lang, route && minuteWords(t, route.eta_s), route && km(route.metres)]));
+    car: p.car ? { at: p.car.at, lost: p.gpsLost, heading: p.car.heading, ...(route ? { big: minuteWords(t, route.eta_s), small: `SIMULATED, ${km(route.metres)}` } : {}) } : null, follow: driving && ride && !p.old && !look,
+  }), [p.from, p.goal, lines, gates.map(g => g.id).join(), p.car, p.gpsLost, driving, ride, p.old, look, lang, route && minuteWords(t, route.eta_s), route && km(route.metres)]));
   // the whole way before the start, and both ways for a moment when the way changes
-  useEffect(() => { const all = [...line, ...(p.old ?? []), ...(offer ? toLine(offer.coords) : [])]; if (all.length && (!driving || p.old || !ride)) map.fit(all); }, [line, !!p.old, driving, ride, offer?.id, map]);
+  useEffect(() => { const all = [...line, ...(p.old ?? []), ...(offer ? toLine(offer.coords) : [])]; if (all.length && (!driving || p.old || !ride || look)) map.fit(all); }, [line, !!p.old, driving, ride, look, offer?.id, map]);
 
   const alerts = [...(trip?.alerts ?? [])].filter(a => a.kind !== 'offer').sort((a, b) => (URGENCY[a.kind] ?? 9) - (URGENCY[b.kind] ?? 9));
   const title = driving && route ? `${minuteWords(t, route.eta_s)} · ${km(route.metres)}` : t.practice;

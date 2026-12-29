@@ -17,7 +17,7 @@ export const toLine = (points: LatLon[]): [number, number][] => points.map(([lat
 export interface Section { from: string | null; to: string | null; length_m: number; two_way: boolean; trips: number }
 export interface Way extends Section { key: string; towards: string | null; segments: Segment[] }
 export interface Segment { road: string; level: string; heading: string; coords: LatLon[] }
-export interface RoadReport { report_id: string; source_type: string; source_id: string; observed_at: string; passability: string; direction: string; note: string | null; age_s: number }
+export interface RoadReport { report_id: string; source_type: string; source_id: string; observed_at: string; passability: string; direction: string; note: string | null; ai_text?: string | null; age_s: number }
 export interface RoadIncident {
   id: string; version: number; status: string; road_state: 'closed' | 'partial' | 'warning' | 'clear'; type: string; priority: string; priority_reasons: string[]; sources: number;
   direction: string; lat: number; lon: number; road: string; chosen: { road: string; direction: string } | null; conflict: boolean; age_s: number; evidence_requested: boolean; decision: string | null;

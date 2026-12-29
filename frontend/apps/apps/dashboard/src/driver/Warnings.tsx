@@ -30,7 +30,7 @@ export function RouteNews({ change, kept, onKeep, onNew }: { change: RouteChange
     <div className="warnbox news" role="status" data-warning="route-changed">
       <p><Icon name="route" /><b>{kept ? t.keptOld : t.routeNew}</b></p>
       {change?.oldMin && change.newMin ? <p>{fill(t.bothTimes, { a: minuteWords(t, change.oldMin * 60), b: minuteWords(t, change.newMin * 60) })} ({t.estimate})</p> : null}
-      {change && !change.canKeep && <p>{t.oldShut}</p>}
+      {change?.why && <p>{change.why === 'closed' ? t.oldShut : t.oldLeft}</p>}
       <div className="two">
         {change?.canKeep && !kept && <button className="plain" onClick={onKeep}>{t.keepOld}</button>}
         <button className="main" onClick={onNew}>{t.takeNew}</button>

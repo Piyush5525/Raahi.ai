@@ -1,4 +1,4 @@
-:root{color-scheme:light;--blue:light-dark(#4f55e0,#6f75f5);/* for words and small signs, and for a chosen button with white words */--link:light-dark(#4f55e0,#a3a8ff);--chosen:light-dark(#4f55e0,#5a60e6);--fill:light-dark(#f0f1fe,#272b56);--line:light-dark(#dfe2fa,#363b70);--bg:light-dark(#fff,#1b1e3f);--ink:light-dark(#1d2147,#eef0ff);--soft:light-dark(#5b6088,#a9aed8);
+:root{color-scheme:light;--blue:light-dark(#4f55e0,#6f75f5);/* for words and small signs, and for a chosen button with white words */--link:light-dark(#4f55e0,#b6baff);--chosen:light-dark(#4f55e0,#5a60e6);--fill:light-dark(#f0f1fe,#272b56);--line:light-dark(#dfe2fa,#363b70);--bg:light-dark(#fff,#1b1e3f);--ink:light-dark(#1d2147,#eef0ff);--soft:light-dark(#5b6088,#bcc1ec);
 --open:light-dark(#0b6b47,#7fe0b5);--open-b:light-dark(#dff4ea,#123f31);--partial:light-dark(#854800,#ffcd80);--partial-b:light-dark(#ffecd0,#4a3410);--closed:light-dark(#ab2020,#ffaaa5);--closed-b:light-dark(#fde2e1,#54201f);--uncertain:light-dark(#1b5290,#a5cffb);--uncertain-b:light-dark(#e0edfb,#173a5e);
 --head:"Jost Variable",Futura,"Century Gothic",sans-serif;--sh:0 8px 26px #4f55e024;--press:cubic-bezier(.3,1.6,.6,1);--ease:cubic-bezier(.22,1,.36,1)}
 *{box-sizing:border-box;min-width:0}html,body,#root{height:100%}
@@ -84,7 +84,7 @@ dialog{border:0;padding:0;background:none;color:inherit;max-width:min(430px,calc
 /* the map keeps its whole window; a strip at the bottom stays free for the names of the map's sources */
 .col{bottom:30px}.dock{bottom:34px}.mapnote{bottom:100px}.toast{bottom:102px}.page{bottom:100px}
 .edge{position:absolute;pointer-events:auto;z-index:1;top:78px;width:28px!important;min-height:44px;padding:0;background:var(--bg);box-shadow:var(--sh);display:grid;place-items:center}.edge .ic{width:16px;height:16px}.edge.left{left:300px;border-radius:0 12px 12px 0}.edge.right{right:352px;border-radius:12px 0 0 12px}.edge.right .ic{rotate:180deg}
-.edge[aria-expanded=false].left{left:0}.edge[aria-expanded=false].right{right:0}.edge[aria-expanded=false] .ic{rotate:180deg}.edge.right[aria-expanded=false] .ic{rotate:0deg}.col.shut,.col:empty,.col:empty+.rightfirst .right{order:-1}.edge{display:none}
+.edge[aria-expanded=false].left{left:0}.edge[aria-expanded=false].right{right:0}.edge[aria-expanded=false] .ic{rotate:180deg}.edge.right[aria-expanded=false] .ic{rotate:0deg}.col.shut,.col:empty,.col:empty+.edge{display:none}
 .focused .cols>.sheet>:not(.zoom),.focused .grab,.focused .dock,.focused .banner{display:none}.focused .zoom{right:14px!important}
 .grab{display:none}.cols>.sheet{display:contents}
 .demo{position:absolute;z-index:4;top:66px;left:50%;transform:translateX(-50%);background:#6a2fb5;color:#fff;border-radius:12px;padding:6px 14px;font-weight:700;white-space:nowrap}
@@ -107,7 +107,7 @@ a.clock{text-decoration:none;color:inherit}
 .cols:has(>.sheet:empty){display:none}
 .grab{display:grid;justify-items:center;gap:5px;flex:none;width:100%;min-height:60px;background:none;padding:8px 16px;touch-action:none;border-radius:22px 22px 0 0;transform:none!important}.grab i{width:46px;height:5px;border-radius:3px;background:var(--soft);opacity:.55}.grab b{font:700 17px/1.2 var(--head);max-width:100%;text-wrap:balance}
 .led .grab{min-height:52px;padding-bottom:4px}.tip summary{width:40px;min-height:40px}
-.cols>.sheet{display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0;padding:0 max(10px,env(safe-area-inset-right)) 14px max(10px,env(safe-area-inset-left));gap:10px}.edge{display:none}
+.cols>.sheet{display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0;padding:0 max(10px,env(safe-area-inset-right)) 14px max(10px,env(safe-area-inset-left));gap:10px}.rightfirst .right{order:-1}.edge{display:none}
 .col{position:static;inset:auto;width:auto;overflow:visible;padding:0;mask:none;flex:none}.col.shut{display:flex}
 .zoom{position:fixed;right:max(8px,env(safe-area-inset-right));top:calc(66px + env(safe-area-inset-top));transform:none}.zoom .z-in,.zoom .z-out{display:none}
 .menu{position:fixed;left:8px;right:8px;top:calc(64px + env(safe-area-inset-top));width:auto;max-height:calc(100dvh - 150px)}

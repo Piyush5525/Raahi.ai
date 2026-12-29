@@ -88,11 +88,14 @@ export class ThreeCity {
     this.cam.updateProjectionMatrix();
     this.busy = 2;
   }
+  /** How far down the map can be seen: on a phone it goes on a little under the sheet. */
+  private end = 0;
   private panels: { l: number; t: number; r: number; b: number }[] = []; private measuredAt = 0;
   /** Where bars and panels cover the map now. */
   private measure() {
-    const o = this.el.getBoundingClientRect(); this.measuredAt = performance.now();
-    return [...document.querySelectorAll('.topbar > *, .side, .col.left > .card, .col.right > .card, .zoom, .nexthour, .simline, .mapkey, .turnbar, .simonly, .traffickey, .dock')].map(e => e.getBoundingClientRect()).filter(r => r.width > 4 && r.height > 4 && r.top < o.bottom).map(r => ({ l: r.left - o.left, t: r.top - o.top, r: r.right - o.left, b: r.bottom - o.top }));
+    const o = this.el.getBoundingClientRect(), sheet = o.width < 900 ? document.querySelector('.ui .cols')?.getBoundingClientRect() : null; this.measuredAt = performance.now();
+    this.end = sheet && sheet.width > o.width * 0.8 && sheet.top > o.top + 80 ? Math.min(o.height, sheet.top - o.top) : o.height;
+    return [...document.querySelectorAll('.topbar > *, .side, .col.left > .card, .col.right > .card, .zoom, .nexthour, .simline, .mapkey, .turnbar, .simonly, .demo, .traffickey, .mapcredit, .dock')].map(e => e.getBoundingClientRect()).filter(r => r.width > 4 && r.height > 4 && r.top < o.bottom).map(r => ({ l: r.left - o.left, t: r.top - o.top, r: r.right - o.left, b: r.bottom - o.top })).concat(this.end < o.height ? [{ l: 0, t: this.end, r: o.width, b: o.height + 200 }] : []);
   }
   private place(x: number, z: number, d: number, yaw: number, tilt: number, smooth = true) {
     const to = new THREE.Vector3(x, 0, z), a = (yaw * Math.PI) / 180, t = (tilt * Math.PI) / 180;
@@ -370,6 +373,8 @@ export class ThreeCity {
     this.orbit.update();
     // nothing moves: only the light on the chosen way is drawn, some times in a second, and nothing at all without one
     const lit = !calm() && (this.ways.moving || [...this.trips.values()].some(t => t.trip.on && t.line.length > 1));
+    // a still map looks now and then whether a panel has opened over one of its names
+    if (!this.busy && ms - this.measuredAt > 350) { const old = JSON.stringify(this.panels); this.panels = this.measure(); if (JSON.stringify(this.panels) !== old) this.busy = 1; }
     if (!this.busy && !(lit && ms - this.drawn > 80)) return;
     if (this.busy) this.busy--;
     if (lit) { const d = Math.min(0.2, (ms - this.drawn) / 1000); this.light.offset.x -= d * 0.55; this.ways.crawl(d); }
@@ -404,19 +409,26 @@ export class ThreeCity {
   }
   /** Puts the signs where they belong. One that would cover a more important one is left out. */
   private signs(far: number) {
-    if (performance.now() - this.measuredAt > 1000) this.panels = this.measure();
+    if (performance.now() - this.measuredAt > 350) this.panels = this.measure();
     const w = this.el.clientWidth, h = this.el.clientHeight, taken = this.panels.map((p): [number, number, number, number] => [p.l, p.t, p.r, p.b]);
     const firm: [number, number, number, number][] = [];
     const put = (el: HTMLElement, at: THREE.Vector3, dx: number, dy: number, must = false) => {
       const left = this.free.x - this.free.w / 2 - 26, right = this.free.x + this.free.w / 2 + 26, v = at.clone().project(this.cam), x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h, [W, H] = this.sizeOf(el), inside = x > 0 && x < w;
       const l = must && inside ? Math.max(left, Math.min(right - W, x + dx * W)) : x + dx * W;
       let t = y + dy * H;
+      // a sign that must be seen moves out from under a bar that would hide it, and stays above the sheet of a phone
+      if (must && inside) for (const p of this.panels) if (l < p.r && l + W > p.l && t < p.b && t + H > p.t) {
+        const to = p.t > h / 2 ? p.t - 5 - H : p.b + 5;
+        if (Math.abs(to - t) < H + 60) t = to;
+      }
+      if (must && inside && w < 900 && y < h + 20) t = Math.min(t, this.end - H - 6);
       // two reports at one place stand one above the other
       if (must) for (let n = 0; n < 4 && firm.some(b => l < b[2] && l + W > b[0] && t < b[3] && t + H > b[1]); n++) t += y < h * 0.45 ? H + 4 : -H - 4;
       const box: [number, number, number, number] = [l - 3, t - 3, l + W + 3, t + H + 3];
       const show = v.z < 1 && x > -40 && x < w + 40 && y > -20 && y < h + 20 && (must || l > 4 && l + W < w - 4 && !taken.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]));
       el.style.visibility = show ? 'visible' : 'hidden';
       if (show) { taken.push(box); if (must) firm.push(box); el.style.transform = `translate(${l.toFixed(1)}px,${t.toFixed(1)}px)`; }
+      return show;
     };
     const trips = [...this.trips.values()].sort((a, b) => Number(b.trip.on) - Number(a.trip.on));
     const chip = (t: (typeof trips)[number]) => { if (t.at) put(t.chip, t.car.position.clone().setY(t.car.scale.x * 3.4), t.trip.on ? -1.08 : 0.06, -1, t.trip.on); else t.chip.style.visibility = 'hidden'; };
@@ -428,7 +440,8 @@ export class ThreeCity {
     this.names.filter(p => !p.el.classList.contains('plain')).forEach(p => put(p.el, p.at, -0.5, -1, p.el.classList.contains('to') || !moving));
     trips.filter(t => !t.trip.on).forEach(chip);
     this.ways.pins.forEach(p => put(p.el, p.at.clone().setY(p.high ? far * 0.03 : 0), -0.5, p.high ? -1 : -0.5, true));
-    this.ways.tags.forEach(p => put(p.el, p.at, -0.5, -0.5));
+    // the time of another way: on it, or right beside it when that is covered. The place of the last picture is tried first, so that it does not jump
+    this.ways.tags.forEach(p => { for (const at of [p.at, ...(p.spots ?? [])]) for (const dx of [-0.5, 0.1, -1.1]) if (put(p.el, at, dx, -0.5)) { p.at = at; return; } });
     this.names.filter(p => p.el.classList.contains('plain')).forEach(p => put(p.el, p.at, -0.5, -1));
     this.squares.forEach(p => { if (far > 200) p.el.style.visibility = 'hidden'; else put(p.el, p.at, -0.5, -0.5); });
     this.roads.forEach(p => put(p.el, p.at, -0.5, -0.5));

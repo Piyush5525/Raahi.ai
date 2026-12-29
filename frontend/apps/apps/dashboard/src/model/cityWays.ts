@@ -4,7 +4,7 @@ import { STATUS_COLOR, type Line, type Mark } from './engine';
 import { cut, flat, gap, lengthOf, nearest, strip, wipe, type P2 } from './ground';
 
 /** A sign on the map. The ones that come first win when two would cover each other. */
-export interface Sign { el: HTMLElement; at: THREE.Vector3; /** It stands over a model on the road. */ high?: boolean }
+export interface Sign { el: HTMLElement; at: THREE.Vector3; /** It stands over a model on the road. */ high?: boolean; /** Other places where it may stand. */ spots?: THREE.Vector3[] }
 const CARS = ['#4f55e0', '#8f95ff', '#1d2147', '#1aabf0', '#b9bfea'], JAM_GAP = { moderate: 1.1, heavy: 0.62, severe: 0.42 } as Record<string, number>, MOST_CARS = 260;
 
 function stripes(a: string, b: string) {
@@ -62,14 +62,16 @@ export class CityWays {
   /** The sign of a way stands where it runs farthest from the others. */
   private tag(l: Line, p: P2[]) {
     const main = this.lines.filter(o => o !== l && (o.tone === 'main' || o.tone === 'other') && o.line.length > 1).map(o => o.line.map(flat)), n = lengthOf(p);
-    let best = cut(p, n / 2, n / 2 + 0.1)[0] ?? p[0], far = -1;
-    for (const f of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) { const q = cut(p, n * f, n * f + 0.1)[0]; if (!q) continue; const d = Math.min(12, ...main.map(m => nearest(m, q).off)); if (d > far + 0.3) { far = d; best = q; } }
+    // the places along it, the one that lies farthest from the other ways first. When a sign is covered there, the next place is tried
+    const spots = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].flatMap(f => cut(p, n * f, n * f + 0.1).slice(0, 1)).map(q => ({ q, off: Math.min(12, ...main.map(m => nearest(m, q).off)) }))
+      .sort((a, b) => b.off - a.off).filter((s, i, all) => i === 0 || s.off > Math.min(0.4, all[0].off / 3)).map(s => new THREE.Vector3(s.q[0], 0, s.q[1]));
+    if (!spots.length) spots.push(new THREE.Vector3(p[0][0], 0, p[0][1]));
     const el = document.createElement('button');
     el.className = 'mapway'; el.textContent = l.tag!; el.setAttribute('aria-label', `Other way, ${l.tag}`);
     if (l.color) el.style.setProperty('--way', l.color);
     el.onclick = () => this.onLine(l.id);
     this.box.append(el);
-    this.tags.push({ el, at: new THREE.Vector3(best[0], 0, best[1]) });
+    this.tags.push({ el, at: spots[0], spots });
   }
 
   setMarks(list: Mark[], selected: string) {

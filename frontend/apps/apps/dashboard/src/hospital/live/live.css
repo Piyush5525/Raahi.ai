@@ -223,3 +223,5 @@
 @media(max-width:899px){.ui .demo span,.ui .mapcredit span{display:none}.ui .demo{font-size:12px;line-height:1.2;top:calc(68px + env(safe-area-inset-top));bottom:auto;left:12px;transform:none;padding:5px 11px}.app:has(>.demo) .turnbar{top:calc(100px + env(safe-area-inset-top))}}
 @media(max-width:480px){.ui .head .brand h1{font-size:17px}.ui .head .brand{gap:7px;padding-right:12px}}
 .side .seek{position:relative;display:block;flex:none!important}.side .seek .ic{position:absolute;left:14px;top:15px;width:20px;height:20px;color:var(--link);pointer-events:none}.ui .side .seek input{width:100%;padding-left:44px!important}
+/* a small phone has room for three map buttons: turning the map also works with two fingers */
+@media(max-width:899px) and (max-height:740px){.ui .zoom :is(.z-turn,.z-north){display:none}}

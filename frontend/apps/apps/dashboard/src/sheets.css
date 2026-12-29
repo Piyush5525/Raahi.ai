@@ -42,6 +42,12 @@
 .patients{position:relative;flex:0 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px;margin-top:26px;padding:28px 30px 14px;border-radius:30px}
 .patients>*{flex:none}
 .patients .van{position:absolute;right:24px;top:-36px;width:200px;height:auto;pointer-events:none}
+@media(min-width:900px){
+  /* the list keeps its height whatever stands below it; the page scrolls when both are more than the screen */
+  .ui[data-sheet] .page.desk{inset:76px 0 92px;max-width:1268px;padding:12px 24px 24px;overflow:hidden auto}
+  .patients{flex:none}
+  .ui .rows{max-height:max(260px,calc(100vh - 480px))}
+}
 .tools{display:flex;align-items:center;gap:14px;margin:12px 0 4px}
 .ui .seek{position:relative;display:block;flex:0 1 360px}
 .seek .ic{position:absolute;left:18px;top:16px;color:var(--link);pointer-events:none}
@@ -108,7 +114,7 @@
 .blue img{display:block;width:100%;height:auto}
 .blue h3{font:700 23px/1.2 var(--head);color:#fff;margin:10px 0 14px}
 .blue dl div{border-top:1px solid #ffffff4d;padding:12px 0}
-.blue dt{font-size:14px;color:#eceeff}
+.blue dt{font-size:14px;color:#fff}
 
 @media(min-width:900px) and (max-width:1199px){
   .ui .split{grid-template-columns:minmax(0,1fr) 250px}
@@ -137,9 +143,9 @@
   .ui .rows{overflow:visible;margin:0}
   .rows table,.rows tbody{display:grid;gap:10px}
   .rows thead{display:none}
-  .rows tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"when how" "who how" "why go" "way go" "now go";gap:3px 12px;padding:15px 16px;border-radius:20px;background:light-dark(#ffffffd9,#2c3168d9);box-shadow:inset 0 0 0 1px var(--gline),0 14px 28px -20px var(--gshade)}
+  .rows tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"when how" "who how" "why why" "way way" "now now" "go go";gap:3px 12px;padding:15px 16px;border-radius:20px;background:light-dark(#ffffffd9,#2c3168d9);box-shadow:inset 0 0 0 1px var(--gline),0 14px 28px -20px var(--gshade)}
   .ui[data-sheet] .page .rows td{border:0;padding:0;text-align:left}
-  .rows .c-who{grid-area:who}.rows .c-why{grid-area:why}.rows .c-how{grid-area:how;justify-self:end}.rows .c-way{grid-area:way}.rows .c-now{grid-area:now;margin-top:5px}.rows .c-when{grid-area:when;display:flex;align-items:baseline;gap:8px}.rows .c-go{grid-area:go;align-self:end}
+  .rows .c-who{grid-area:who}.rows .c-why{grid-area:why}.rows .c-how{grid-area:how;justify-self:end}.rows .c-way{grid-area:way}.rows .c-now{grid-area:now;margin-top:5px}.rows .c-when{grid-area:when;display:flex;align-items:baseline;gap:8px}.rows .c-go{grid-area:go;display:flex;gap:10px;margin-top:9px}.rows .c-go button{flex:1}
   .rows .c-who{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
   .rows .c-when strong{font-size:27px}.rows .c-when .unset{font-size:22px}
   .rows .c-way b{font-weight:600}

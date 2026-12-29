@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Icon } from '../components/icons';
 import { api } from '../config';
 import { groupOf, heard, MEANS, placeOf } from './facts';
+import '../driver/driver.css';
 import { StatusMark } from './StatusMark';
 
 const HOUR = 3600000;
@@ -28,7 +29,7 @@ export function EvidencePanel({ incident: i, onWay, onBack, onDecide, onSaved }:
       {i.priority && i.stage !== 'over' && <Why priority={i.priority} onWay={onWay} />}
       <section className="part">
         <h2>Evidence</h2>
-        <ul className="line">{[...i.evidence].sort((a, b) => b.at.localeCompare(a.at)).map((e, n) => <li key={n}><time dateTime={e.at}>{clock(e.at)}</time><span><b>{e.source}</b>, {timeAgo(e.at)}<small>{e.text}</small></span></li>)}</ul>
+        <ul className="line">{[...i.evidence].sort((a, b) => b.at.localeCompare(a.at)).map((e, n) => <li key={n}><time dateTime={e.at}>{clock(e.at)}</time><span><b>{e.source}</b>, {timeAgo(e.at)}<small>{e.text}</small>{e.typed && <small>“{e.typed}” <span className="byai">Filled in by AI from these words</span></small>}</span></li>)}</ul>
       </section>
       {i.decisions.length > 0 && (
         <section className="part">

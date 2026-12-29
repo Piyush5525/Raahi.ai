@@ -29,7 +29,7 @@ const OFF_KM = 0.045;
 /** Which part of a line lies away from another one. */
 const apart = (line: LngLat[], from: LngLat[]) => (line.length ? line.filter(p => locateOnLine(from, p).offKm > OFF_KM).length / line.length : 0);
 
-export interface RouteChange { old: Way; fresh: Way; oldMin: number | null; newMin: number | null; canKeep: boolean }
+export interface RouteChange { old: Way; fresh: Way; oldMin: number | null; newMin: number | null; canKeep: boolean; /** Why it cannot be kept, when that is known. */ why: 'closed' | 'left' | null }
 /**
  * The way on the screen of a driver. When the server changes it, the new one is shown at once and the old one is offered back for a while.
  * Keeping the old way changes only this screen. It is refused when a closure that an operator or the authority has verified lies on it, and it ends when the vehicle leaves it.
@@ -49,9 +49,9 @@ export function useRoute(way: Way | undefined, at: LngLat | null, goal: string) 
     const onOld = !at || locateOnLine(was.way.line, at).offKm < 0.06;
     let over = false;
     // when the state of the roads cannot be asked for, the old way is not offered
-    closedOn(was.way.line).then(shut => !shut, () => false).then(open => {
+    closedOn(was.way.line).catch(() => null).then(shut => {
       if (over) return;
-      setChange({ old: was.way, fresh: way, oldMin: was.way.minutes, newMin: way.minutes, canKeep: open && onOld });
+      setChange({ old: was.way, fresh: way, oldMin: was.way.minutes, newMin: way.minutes, canKeep: shut === false && onOld, why: shut ? 'closed' : onOld ? null : 'left' });
       say(`${t.routeNew}${was.way.minutes && way.minutes ? ` ${fill(t.bothTimes, { a: minuteWords(t, was.way.minutes * 60), b: minuteWords(t, way.minutes * 60) })}` : ''}`);
     });
     return () => { over = true; };

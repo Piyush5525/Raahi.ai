@@ -12,6 +12,7 @@ export const useShare = () => useContext(Ctx);
  * when the browser gives nothing: no place is made up, and an old one is not sent again as new.
  */
 export function ShareProvider({ usable, children }: { usable: boolean; children: ReactNode }) {
+  const [forJob, setForJob] = useState<string | null>(null);
   const [state, setState] = useState<ShareState>('off'), [error, setError] = useState(''), [duty, setDuty] = useState<Duty | null>(null), [fix, setFix] = useState<DutyFix | null>(null), [sentAt, setSentAt] = useState(0), [inside, setInside] = useState<string | null>(null), [on, setOn] = useState(false), job = useRef<string | null>(null);
   useEffect(() => { if (usable) server.duty().then(d => { setDuty(d); if (d.sharing) setOn(true); }).catch(e => setError(errorText(e))); }, [usable]);
   useEffect(() => {
@@ -26,9 +27,9 @@ export function ShareProvider({ usable, children }: { usable: boolean; children:
       send.then(() => { setState('on'); setError(''); setSentAt(Date.now()); }).catch(e => { setState('failed'); setError(errorText(e)); }).finally(() => { busy = false; });
     }, e => { setState(e.code === 1 ? 'denied' : 'nowhere'); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
     return () => navigator.geolocation.clearWatch(id);
-  }, [on]);
+  }, [on, forJob]); // a new job asks the device again at once: it may stand still, and then says nothing by itself
   const start = useCallback(() => { setError(''); setOn(false); setTimeout(() => setOn(true), 0); server.shareLocation(true).then(setDuty).catch(e => setError(errorText(e))); }, []);
   const stop = useCallback(() => { setOn(false); setState('off'); setFix(null); setInside(null); server.shareLocation(false).then(d => { setDuty(d); setError(''); }).catch(e => setError(errorText(e))); }, []);
-  const setJob = useCallback((id: string | null) => { job.current = id; if (!id) setInside(null); }, []);
+  const setJob = useCallback((id: string | null) => { job.current = id; setForJob(id); if (!id) setInside(null); }, []);
   return <Ctx.Provider value={useMemo(() => ({ state, error, duty, fix, sentAt, inside, usable, start, stop, setJob }), [usable, state, error, duty, fix, sentAt, inside, start, stop, setJob])}>{children}</Ctx.Provider>;
 }
