@@ -180,235 +180,289 @@ Please look above all at the rows marked **!**: a driver hears them while drivin
 | 101 | `NW` | north-west | उत्तर-पश्चिम | |
 | 102 | not known | not known yet | अभी पता नहीं | |
 
-# Part 2: the older route app
+# Part 2: the screens of the driver
 
-Only needed if these older screens are used again.
-
-## Places
-
-| no. | where | English | Hindi | ok, or better Hindi |
-|---|---|---|---|---|
-| 103 | city | Delhi | दिल्ली | |
-| 104 | start `north` | North of AIIMS | एम्स के उत्तर में | |
-| 105 | start `south` | South of AIIMS | एम्स के दक्षिण में | |
-| 106 | start `west` | West of AIIMS | एम्स के पश्चिम में | |
-| 107 | start `east` | East of AIIMS | एम्स के पूर्व में | |
-
-## Driver screens
+New on 29 December 2026, in `frontend/apps/apps/dashboard/src/language/driver.ts`. They replace the texts of the older route app.
+In rows with a comma list, such as `nth`, the order must stay.
 
 | no. | where | English | Hindi | ok, or better Hindi |
 |---|---|---|---|---|
-| 108 | `title` | Raahi.ai driver | Raahi.ai चालक | |
-| 109 | `signIn` | Driver sign in | चालक साइन इन | |
-| 110 | `name` | Name | नाम | |
-| 111 | `password` | Password | पासवर्ड | |
-| 112 | `go` | Sign in | साइन इन करें | |
-| 113 | `signOut` | Sign out | साइन आउट | |
-| 114 | `preferences` | Preferences | सेटिंग | |
-| 115 | `back` | Back | वापस | |
-| 116 | `search` | Search hospitals | अस्पताल खोजें | |
-| 117 | `startFrom` | Start from (SIMULATED position) | कहाँ से (काल्पनिक स्थान) | |
-| 118 | `destination` | Destination | गंतव्य | |
-| 119 | `noMatch` | No hospital matches. | कोई अस्पताल नहीं मिला। | |
-| 120 | `loading` | Loading… | लोड हो रहा है… | |
-| 121 | `hospitalNote` | From OpenStreetMap only: says nothing about beds, an emergency department or readiness. | सिर्फ़ OpenStreetMap से: बिस्तर, आपातकालीन विभाग या तैयारी की जानकारी नहीं है। | |
-| 122 | `preview` | Route preview | रास्ता देखें | |
-| 123 | `startNav` | Start navigation | नेविगेशन शुरू करें | |
-| 124 | `cancel` | Cancel | रद्द करें | |
-| 125 | `distance` | Distance | दूरी | |
-| 126 | `eta` | Time left | बचा समय | |
-| 127 | `etaRange` | range | सीमा | |
-| 128 | `estimate` | Estimate, not validated for ambulances | अनुमान, एम्बुलेंस के लिए जाँचा नहीं गया | |
-| 129 | `remaining` | Remaining | शेष | |
-| 130 | `sources` | Speeds used | इस्तेमाल की गई गति | |
-| 131 | `srcA` | recent bus | हाल की बस | |
-| 132 | `srcB` | usual bus | सामान्य बस | |
-| 133 | `srcC` | road-type median | सड़क-प्रकार का औसत | |
-| 134 | `srcD` | assumption | मान्यता | |
-| 135 | `mute` | Mute voice | आवाज़ बंद करें | |
-| 136 | `unmute` | Unmute voice | आवाज़ चालू करें | |
-| 137 | `report` | Report incident | घटना बताएँ | |
-| 138 | `end` | End trip | यात्रा खत्म करें | |
-| 139 | `ended` | Trip complete | यात्रा पूरी हुई | |
-| 140 | `newTrip` | New trip | नई यात्रा | |
-| 141 | `simulated` | SIMULATED ambulance position | काल्पनिक एम्बुलेंस स्थान | |
-| 142 | `gpsOff` | Simulate GPS loss | GPS बंद होने का अभ्यास | |
-| 143 | `gpsOn` | Restore GPS | GPS वापस लाएँ | |
-| 144 | `gpsLost` | GPS lost. The position shown is old. | GPS नहीं मिल रहा। दिखाया गया स्थान पुराना है। | |
-| 145 | `offline` | Connection lost. The route on screen may be out of date. | कनेक्शन टूट गया। स्क्रीन का रास्ता पुराना हो सकता है। | |
-| 146 | `noRoute` | No legal route. Do not follow the old route. Use crew judgement or contact control. | कोई वैध रास्ता नहीं है। पुराने रास्ते पर न चलें। अपने विवेक से काम लें या कंट्रोल से संपर्क करें। | |
-| 147 | `routeChanged` | New route. It is on your screen. | नया रास्ता। वह स्क्रीन पर है। | |
-| 148 | `tripGone` | This trip is no longer on the server. Do not follow its route. Start a new trip. | यह यात्रा अब सर्वर पर नहीं है। इसके रास्ते पर न चलें। नई यात्रा शुरू करें। | |
-| 149 | `withdrawn` | GPS lost and your route ahead is blocked. Route withdrawn until GPS returns. Do not follow it. | GPS नहीं मिल रहा और आगे का रास्ता बंद है। GPS आने तक रास्ता हटा दिया गया है। उस पर न चलें। | |
-| 150 | `warning` | Unconfirmed report on your route | आपके रास्ते पर अपुष्ट सूचना | |
-| 151 | `partialAhead` | Part of the road ahead is blocked | आगे सड़क का कुछ हिस्सा बंद है | |
-| 152 | `gate` | The route passes a gate that may be locked | रास्ते में एक गेट है जो बंद हो सकता है | |
-| 153 | `gateCount` | Gates on this route | इस रास्ते के गेट | |
-| 154 | `lockedGate` | No confirmed route: locked gate. Do not follow the old route. Contact control. | कोई पक्का रास्ता नहीं: गेट बंद है। पुराने रास्ते पर न चलें। कंट्रोल से संपर्क करें। | |
-| 155 | `wrongWay` | You are moving against a one-way road. Stop when it is safe. | आप एकतरफ़ा सड़क पर उलटी दिशा में चल रहे हैं। सुरक्षित होने पर रुकें। | |
-| 156 | `simWrong` | Simulate wrong way | उलटी दिशा का अभ्यास | |
-| 157 | `simRight` | Drive forward again | फिर सीधी दिशा में चलें | |
-| 158 | `offer` | Another route could save about {min} minutes. | दूसरा रास्ता लगभग {min} मिनट बचा सकता है। | |
-| 159 | `accept` | Use new route | नया रास्ता लें | |
-| 160 | `reject` | Keep this route | यही रास्ता रखें | |
-| 161 | `offerGone` | That offer is no longer open. | वह सुझाव अब उपलब्ध नहीं है। | |
-| 162 | `arrived` | Arrived near the destination. | गंतव्य के पास पहुँच गए। | |
-| 163 | `turnLeft` | Turn left | बाएँ मुड़ें | |
-| 164 | `turnRight` | Turn right | दाएँ मुड़ें | |
-| 165 | `uturn` | Make a U-turn | यू-टर्न लें | |
-| 166 | `cont` | Continue | आगे बढ़ें | |
-| 167 | `inM` | In {m} | {m} बाद | |
-| 168 | `ahead` | Continue to the destination | गंतव्य की ओर चलते रहें | |
-| 169 | `unnamed` | unnamed road | बिना नाम की सड़क | |
-| 170 | `waiting` | Waiting for a route | रास्ते की प्रतीक्षा | |
-| 171 | `reportTitle` | Report an incident | घटना की सूचना | |
-| 172 | `reportWho` | Report only when the vehicle is stopped, or as a passenger. | सूचना तभी दें जब वाहन रुका हो, या आप सवारी हों। | |
-| 173 | `stopped` | The vehicle is stopped | वाहन रुका हुआ है | |
-| 174 | `passenger` | I am a passenger | मैं सवारी हूँ | |
-| 175 | `where` | Where | कहाँ | |
-| 176 | `here` | At my position | मेरे स्थान पर | |
-| 177 | `further` | Ahead on my route | मेरे रास्ते में आगे | |
-| 178 | `what` | What happened | क्या हुआ | |
-| 179 | `accident` | Accident | दुर्घटना | |
-| 180 | `breakdown` | Breakdown | वाहन खराब | |
-| 181 | `blockage` | Blockage | रुकावट | |
-| 182 | `other` | Other | अन्य | |
-| 183 | `pass` | Can vehicles pass? | क्या वाहन निकल सकते हैं? | |
-| 184 | `pClosed` | No, road closed | नहीं, सड़क बंद है | |
-| 185 | `pPartial` | Partly | आंशिक रूप से | |
-| 186 | `pUnsure` | Not sure | पता नहीं | |
-| 187 | `send` | Send report | सूचना भेजें | |
-| 188 | `sent` | Report sent. An operator will check it. | सूचना भेज दी गई। ऑपरेटर जाँच करेगा। | |
-| 189 | `failed` | Not sent | नहीं भेजा गया | |
-| 190 | `language` | Language | भाषा | |
-| 191 | `theme` | Screen | स्क्रीन | |
-| 192 | `day` | Day | दिन | |
-| 193 | `night` | Night | रात | |
-| 194 | `auto` | Same as device | डिवाइस जैसा | |
-| 195 | `voice` | Voice | आवाज़ | |
-| 196 | `on` | On | चालू | |
-| 197 | `off` | Off | बंद | |
-| 198 | `simSpeed` | Simulator speed | सिम्युलेटर गति | |
-| 199 | `noHindi` | This device has no Hindi voice installed. | इस डिवाइस पर हिंदी आवाज़ नहीं है। | |
-| 200 | `review` | Hindi text and voice have not yet been checked by a person. | हिंदी पाठ और आवाज़ की अभी किसी व्यक्ति ने जाँच नहीं की है। | |
-| 201 | `tripInfo` | Arrived or ended trips keep no track of where you were. | पूरी या खत्म यात्रा में आपके स्थान का रिकॉर्ड नहीं रखा जाता। | |
-| 202 | `menu` | Menu | मेनू | |
-| 203 | `close` | Close | बंद करें | |
-| 204 | `endQuestion` | End this trip? Guidance will stop. | यह यात्रा खत्म करें? रास्ता बताना बंद हो जाएगा। | |
-| 205 | `endYes` | Yes, end trip | हाँ, यात्रा खत्म करें | |
-| 206 | `keepDriving` | Keep driving | चलते रहें | |
-| 207 | `demo` | Demo controls | अभ्यास के बटन | |
-| 208 | `overview` | Overview | पूरा रास्ता | |
-| 209 | `follow` | Follow | वाहन के साथ | |
-| 210 | `arrive` | Arrival | पहुँचने का समय | |
-| 211 | `then` | Then | फिर | |
-| 212 | `estimateShort` | Estimate, not validated | अनुमान, जाँचा नहीं गया | |
-| 213 | `hospitals` | Hospitals | अस्पताल | |
-| 214 | `clinics` | Clinics and health centres | क्लिनिक और स्वास्थ्य केंद्र | |
-| 215 | `straight` | {d} in a straight line | सीधी रेखा में {d} | |
-| 216 | `about` | about {t} | लगभग {t} | |
-| 217 | `closedMark` | Closed | बंद | |
-| 218 | `closedAhead` | {road} is closed ahead. | आगे {road} बंद है। | |
-| 219 | `aRoad` | A road | एक सड़क | |
-| 220 | `isLocked` | {road} is locked. | {road} बंद है। | |
-| 221 | `newRoute` | New route, about {d}. | नया रास्ता, लगभग {d}। | |
-| 222 | `newRouteSame` | New route, about the same time. | नया रास्ता, समय लगभग उतना ही। | |
-| 223 | `newRouteOnly` | New route. | नया रास्ता। | |
-| 224 | `longer` | {n} longer | {n} ज़्यादा | |
-| 225 | `shorter` | {n} shorter | {n} कम | |
-| 226 | `minuteOne` | 1 minute | 1 मिनट | |
-| 227 | `minuteMany` | {n} minutes | {n} मिनट | |
-| 228 | `reported` | {what} reported ahead on {road}. Not confirmed yet. | आगे {road} पर {what} की सूचना। अभी पुष्टि नहीं हुई। | |
-| 229 | `confirmedAhead` | {what} ahead on {road}. | आगे {road} पर {what}। | |
-| 230 | `assumedDelay` | Assumed delay {n}, not measured. | अनुमानित देरी {n}, मापी नहीं गई। | |
-| 231 | `wAccident` | Accident | दुर्घटना | |
-| 232 | `wBreakdown` | Breakdown | वाहन खराबी | |
-| 233 | `wBlockage` | Blockage | रुकावट | |
-| 234 | `wCongestion` | Congestion | जाम | |
-| 235 | `wOther` | Problem | समस्या | |
-| 236 | `saves` | New route saves about {n}. | नया रास्ता लगभग {n} बचाता है। | |
-| 237 | `heavyAhead` | Heavy traffic ahead. | आगे भारी ट्रैफ़िक। | |
-| 238 | `accidentAhead` | Accident ahead. | आगे दुर्घटना। | |
-| 239 | `problemAhead` | A problem ahead. | आगे समस्या है। | |
-| 240 | `fasterNow` | A faster route is open. | एक तेज़ रास्ता खुल गया है। | |
-| 241 | `keptOld` | Back on your old route. | आप पुराने रास्ते पर हैं। | |
-| 242 | `stillTraffic` | Traffic ahead, but this is still the fastest route. | आगे ट्रैफ़िक है, पर यही रास्ता अब भी सबसे तेज़ है। | |
-| 243 | `stillAccident` | Accident ahead, but this is still the fastest route. | आगे दुर्घटना है, पर यही रास्ता अब भी सबसे तेज़ है। | |
-| 244 | `keepOld` | Keep old route | पुराना रास्ता रखें | |
-| 245 | `bothTimes` | Old route {a} · new route {b} | पुराना रास्ता {a} · नया रास्ता {b} | |
-| 246 | `thisTime` | This route: {a} left | यह रास्ता: {a} बाकी | |
-| 247 | `theRoundabout` | the roundabout | गोल चक्कर | |
-| 248 | `rbStraight` | At the roundabout, go straight | गोल चक्कर पर सीधे जाएँ | |
-| 249 | `rbExit` | At the roundabout, take the {nth} exit | गोल चक्कर से {nth} निकास लें | |
-| 250 | `rbLeft` | At the roundabout, turn left | गोल चक्कर पर बाएँ मुड़ें | |
-| 251 | `rbRight` | At the roundabout, turn right | गोल चक्कर पर दाएँ मुड़ें | |
-| 252 | `nth` | 1st,2nd,3rd,4th,5th,6th,7th,8th | पहला,दूसरा,तीसरा,चौथा,पाँचवाँ,छठा,सातवाँ,आठवाँ | |
-| 253 | `mainHospitals` | Main hospitals | मुख्य अस्पताल | |
-| 254 | `cannotChoose` | Cannot be chosen until checked | जाँच होने तक चुना नहीं जा सकता | |
-| 255 | `simTraffic` | SIMULATED traffic | नकली (SIMULATED) ट्रैफ़िक | |
-| 256 | `slow` | Slow | धीमा | |
-| 257 | `heavy` | Heavy | भारी | |
-| 258 | `clear` | Clear all | सब साफ़ करें | |
-| 259 | `lockedPreview` | No confirmed route: locked gate. Contact control. | कोई पक्का रास्ता नहीं: गेट बंद है। कंट्रोल से संपर्क करें। | |
-| 260 | `needsChecking` | Needs checking: may not be hospitals | जाँच ज़रूरी: शायद अस्पताल नहीं | |
-| 261 | `lastKnown` | Based on last known position. | पिछली ज्ञात स्थिति के आधार पर। | |
-| 262 | `positionAge` | position {n} s old | स्थान {n} से. पुराना | |
-| 263 | `gpsIsOff` | GPS LOSS IS ON | GPS बंद है (अभ्यास) | |
-| 264 | `min` | min | मिनट | |
-| 265 | `limited` | limited traffic data | ट्रैफ़िक की जानकारी कम है | |
-| 266 | `busData` | Bus data | बस डेटा | |
-| 267 | `noBusData` | none, all speeds are assumptions | कोई नहीं, सभी गति अनुमान हैं | |
-| 268 | `busAge` | bus data {a} min old | बस डेटा {a} मिनट पुराना | |
-| 269 | `noLiveBus` | no bus data from the last 30 min; usual speeds up to {d} | पिछले 30 मिनट का बस डेटा नहीं; सामान्य गति {d} तक की | |
-| 270 | `describe` | Describe it (optional) | घटना लिखें (वैकल्पिक) | |
-| 271 | `noPatient` | Do not type patient details. | मरीज़ की जानकारी न लिखें। | |
-| 272 | `fillFrom` | Fill the form from my text | मेरे लिखे से फ़ॉर्म भरें | |
-| 273 | `reading` | Reading your text… | आपका लिखा पढ़ा जा रहा है… | |
-| 274 | `helperStarting` | The AI helper is starting. You can fill the form below now. | AI सहायक चालू हो रहा है। आप नीचे फ़ॉर्म अभी भर सकते हैं। | |
-| 275 | `helperOff` | The AI helper is off. Fill the form below. | AI सहायक बंद है। नीचे फ़ॉर्म भरें। | |
-| 276 | `checkReport` | Check this report | यह सूचना जाँचें | |
-| 277 | `aiFilled` | Filled by AI from your text. Check every line. | AI ने आपके लिखे से भरा है। हर पंक्ति जाँचें। | |
-| 278 | `choose` | Choose… | चुनें… | |
-| 279 | `notNamed` | Not named | नाम नहीं बताया | |
-| 280 | `road` | Road | सड़क | |
-| 281 | `nearPlace` | Nearby place | पास की जगह | |
-| 282 | `direction` | Direction | दिशा | |
-| 283 | `note` | Note | टिप्पणी | |
-| 284 | `severalMatch` | You wrote “{words}”. Choose which one. | आपने “{words}” लिखा। कौन-सा, चुनें। | |
-| 285 | `notInMap` | “{words}” is not in our map. Choose. | “{words}” हमारे नक्शे में नहीं है। चुनें। | |
-| 286 | `onThatRoad` | On {road}, nearest point ({d}) | {road} पर, सबसे पास की जगह ({d}) | |
-| 287 | `atThatPlace` | At {place} | {place} पर | |
-| 288 | `congestion` | Traffic jam | ट्रैफ़िक जाम | |
-| 289 | `signalFault` | Signal not working | सिग्नल खराब | |
-| 290 | `pOpen` | Yes, road open | हाँ, सड़क खुली है | |
-| 291 | `pUnstated` | Not stated | नहीं बताया | |
-| 292 | `stillNeeded` | Choose the lines marked “Choose…” to send. | भेजने के लिए “चुनें…” वाली पंक्तियाँ चुनें। | |
-| 293 | `whichRoad` | Which road is it? | कौन-सी सड़क है? | |
-| 294 | `whichNamed` | {road} (the road you named) | {road} (जो आपने लिखी) | |
-| 295 | `whichAhead` | {road} (ahead on my route) | {road} (मेरे रास्ते पर आगे) | |
-| 296 | `whichHere` | {road} (at my position) | {road} (मेरी जगह पर) | |
-| 297 | `noName` | a road with no name | बिना नाम की सड़क | |
-| 298 | `unknown` | Not stated | नहीं बताया | |
-| 299 | `N` | North | उत्तर | |
-| 300 | `NE` | North-east | उत्तर-पूर्व | |
-| 301 | `E` | East | पूर्व | |
-| 302 | `SE` | South-east | दक्षिण-पूर्व | |
-| 303 | `S` | South | दक्षिण | |
-| 304 | `SW` | South-west | दक्षिण-पश्चिम | |
-| 305 | `W` | West | पश्चिम | |
-| 306 | `NW` | North-west | उत्तर-पश्चिम | |
-| 307 | `north` | north (direction) | उत्तर | |
-| 308 | `east` | east (direction) | पूर्व | |
-| 309 | `south` | south (direction) | दक्षिण | |
-| 310 | `west` | west (direction) | पश्चिम | |
+| 103 | `tabs.job.0` | My job | मेरा काम | |
+| 104 | `tabs.job.1` | My job | मेरा काम | |
+| 105 | `tabs.report.0` | Report incident | घटना बताएँ | |
+| 106 | `tabs.report.1` | Add report | सूचना दें | |
+| 107 | `tabs.practice.0` | Practice drive | अभ्यास यात्रा | |
+| 108 | `tabs.practice.1` | Practice | अभ्यास | |
+| 109 | `tabs.account.0` | My account | मेरा खाता | |
+| 110 | `tabs.account.1` | Account | खाता | |
+| 111 | `tabs.simulation.0` | Simulation | सिमुलेशन | |
+| 112 | `tabs.simulation.1` | Simulation | सिमुलेशन | |
+| 113 | `tabs.sources.0` | Data sources | डेटा के स्रोत | |
+| 114 | `tabs.sources.1` | Sources | स्रोत | |
+| 115 | `tabs.journeys.0` | Test journeys | जाँच यात्राएँ | |
+| 116 | `tabs.journeys.1` | Journeys | यात्राएँ | |
+| 117 | `job` | My job | मेरा काम | |
+| 118 | `noJob` | No job right now | अभी कोई काम नहीं | |
+| 119 | `none` | None right now | अभी कोई नहीं | |
+| 120 | `loading` | Loading | लोड हो रहा है | |
+| 121 | `appear` | New assignments appear here automatically. | नया काम यहाँ अपने आप दिखेगा। | |
+| 122 | `next` | Next: {step} | आगे: {step} | |
+| 123 | `steps` | Steps | चरण | |
+| 124 | `doneOf` | {n} of {all} done | {all} में से {n} पूरे | |
+| 125 | `pickUp` | Pick up at | मरीज़ को यहाँ से लें: | |
+| 126 | `driveTo` | Drive to | यहाँ जाएँ: | |
+| 127 | `min` | min | मिनट | |
+| 128 | `estimate` | estimate | अनुमान | |
+| 129 | `now` | Now | अभी | |
+| 130 | `code` | Code | कोड | |
+| 131 | `needs` | Needs | ज़रूरतें | |
+| 132 | `said` | Hospital said | अस्पताल का जवाब | |
+| 133 | `entrance` | Hospital entrance | अस्पताल का प्रवेश द्वार | |
+| 134 | `position` | Your position | आपका स्थान | |
+| 135 | `old` | Old,  | पुराना,  | |
+| 136 | `notShared` | Not shared | साझा नहीं है | |
+| 137 | `answers.waiting` | No answer yet | अभी जवाब नहीं | |
+| 138 | `answers.accepted` | Accepted | स्वीकार किया | |
+| 139 | `answers.accepted_with_limits` | Accepted with limits | सीमाओं के साथ स्वीकार किया | |
+| 140 | `answers.declined` | Declined | मना किया | |
+| 141 | `thereQ` | Are you at the hospital? | क्या आप अस्पताल पर हैं? | |
+| 142 | `thereA` | Your phone is inside its grounds. Tap the button when you have arrived. | आपका फ़ोन अस्पताल के परिसर के अंदर है। पहुँच गए हों तो बटन दबाएँ। | |
+| 143 | `handed` | Handed over. The hospital must confirm it. | मरीज़ सौंप दिया। अब अस्पताल को पुष्टि करनी है। | |
+| 144 | `free` | Free the map | नक्शा खुला छोड़ें | |
+| 145 | `keepMe` | Keep me in the middle | मुझे बीच में रखें | |
+| 146 | `whatNeed` | What do you need? | आपको क्या चाहिए? | |
+| 147 | `back` | Back | वापस | |
+| 148 | `helpComing` | Help is coming. Ask again | मदद आ रही है। फिर माँगें | |
+| 149 | `helpAsked` | Help was asked | मदद माँगी गई है | |
+| 150 | `needHelp` | I need help | मुझे मदद चाहिए | |
+| 151 | `helpSent` | The ambulance service was asked for help | एम्बुलेंस सेवा से मदद माँगी गई | |
+| 152 | `previewOnly` | Route preview with assumed speeds. Not navigation, not checked for ambulances. | मानी हुई गति पर रास्ते की झलक। यह नेविगेशन नहीं है, एम्बुलेंस के लिए जाँचा नहीं गया। | |
+| 153 | `noLine` | No route is shown: it needs your position. | रास्ता नहीं दिख रहा: इसके लिए आपका स्थान चाहिए। | |
+| 154 | `signsFirst` | Road signs and your judgement come first. | सड़क के संकेत और आपका विवेक सबसे पहले हैं। | |
+| 155 | `equipment` | Equipment | सामान | |
+| 156 | `missing` | Something is missing | कुछ कम है | |
+| 157 | `checked` | Checked | जाँचा गया | |
+| 158 | `please` | Please check | कृपया जाँचें | |
+| 159 | `tick` | Tick what is on board | जो गाड़ी में है उस पर निशान लगाएँ | |
+| 160 | `save` | Save the check | जाँच सहेजें | |
+| 161 | `priority.critical` | Critical | अति गंभीर | |
+| 162 | `priority.urgent` | Urgent | तत्काल | |
+| 163 | `priority.stable` | Stable | स्थिर | |
+| 164 | `gps` | GPS tracking | GPS साझा करना | |
+| 165 | `lastSent` | Last sent | पिछली बार भेजा | |
+| 166 | `nothingYet` | Nothing yet | अभी कुछ नहीं | |
+| 167 | `accuracy` | Accuracy | सटीकता | |
+| 168 | `again` | Try again | फिर कोशिश करें | |
+| 169 | `keepOpen` | Keep this page open. A browser stops sending when the phone is locked or the page is closed. | यह पेज खुला रखें। फ़ोन लॉक होने या पेज बंद होने पर ब्राउज़र स्थान भेजना बंद कर देता है। | |
+| 170 | `share.off.0` | Off | बंद | |
+| 171 | `share.off.1` | The ambulance service cannot see where you are. | एम्बुलेंस सेवा नहीं देख सकती कि आप कहाँ हैं। | |
+| 172 | `share.asking.0` | Asking | पूछ रहा है | |
+| 173 | `share.asking.1` | Waiting for this device to give its place. Allow it if the browser asks. | इस डिवाइस से स्थान मिलने का इंतज़ार है। ब्राउज़र पूछे तो अनुमति दें। | |
+| 174 | `share.on.0` | On | चालू | |
+| 175 | `share.on.1` | The ambulance service, and the hospitals of your job, see where you are. | एम्बुलेंस सेवा और आपके काम के अस्पताल देख सकते हैं कि आप कहाँ हैं। | |
+| 176 | `share.denied.0` | Not allowed | अनुमति नहीं | |
+| 177 | `share.denied.1` | This browser may not use your place. Allow “Location” for this page in the browser’s settings, then try again. | यह ब्राउज़र आपका स्थान नहीं ले सकता। ब्राउज़र की सेटिंग में इस पेज के लिए “Location” की अनुमति दें, फिर कोशिश करें। | |
+| 178 | `share.nowhere.0` | No signal | सिग्नल नहीं | |
+| 179 | `share.nowhere.1` | This device cannot tell where it is right now. Your last place is shown to others as old. | यह डिवाइस अभी नहीं बता सकता कि वह कहाँ है। दूसरों को आपका पिछला स्थान पुराना दिखेगा। | |
+| 180 | `share.unsafe.0` | Not possible here | यहाँ संभव नहीं | |
+| 181 | `share.unsafe.1` | Browsers share a place only on a secure page (https), or on this computer itself. See LOCAL_SETUP.md for a phone. | ब्राउज़र स्थान केवल सुरक्षित पेज (https) पर या इसी कंप्यूटर पर साझा करते हैं। फ़ोन के लिए LOCAL_SETUP.md देखें। | |
+| 182 | `share.failed.0` | Not sent | नहीं भेजा गया | |
+| 183 | `share.failed.1` | The last place did not reach the server. It is tried again. | पिछला स्थान सर्वर तक नहीं पहुँचा। फिर कोशिश हो रही है। | |
+| 184 | `ago.never` | never | कभी नहीं | |
+| 185 | `ago.s` | {n} s ago | {n} सेकंड पहले | |
+| 186 | `ago.min` | {n} min ago | {n} मिनट पहले | |
+| 187 | `ago.h` | {n} h ago | {n} घंटे पहले | |
+| 188 | `ago.days` | {n} days ago | {n} दिन पहले | |
+| 189 | `nextTurn` | Next turn | अगला मोड़ | |
+| 190 | `atOnce` | Now | अभी | |
+| 191 | `inM` **!** | In {m} | {m} बाद | |
+| 192 | `then` **!** | Then: {what} | फिर: {what} | |
+| 193 | `theHospital` | the hospital | अस्पताल | |
+| 194 | `arriving` **!** | Arriving | पहुँच रहे हैं | |
+| 195 | `metres` | m | मीटर | |
+| 196 | `kilometres` | km | किमी | |
+| 197 | `left` **!** | Turn left | बाएँ मुड़ें | |
+| 198 | `right` **!** | Turn right | दाएँ मुड़ें | |
+| 199 | `slightLeft` **!** | Keep left | बाईं ओर रहें | |
+| 200 | `slightRight` **!** | Keep right | दाईं ओर रहें | |
+| 201 | `uturn` **!** | Make a U-turn | यू-टर्न लें | |
+| 202 | `cont` **!** | Continue | आगे बढ़ें | |
+| 203 | `onto` **!** | {turn} onto {road} | {turn}, {road} | |
+| 204 | `straightOn` **!** | Continue straight on | सीधे चलते रहें | |
+| 205 | `unnamed` | unnamed road | बिना नाम की सड़क | |
+| 206 | `rbStraight` **!** | At the roundabout, go straight | गोल चक्कर पर सीधे जाएँ | |
+| 207 | `rbExit` **!** | At the roundabout, take the {nth} exit | गोल चक्कर से {nth} निकास लें | |
+| 208 | `rbLeft` **!** | At the roundabout, turn left | गोल चक्कर पर बाएँ मुड़ें | |
+| 209 | `rbRight` **!** | At the roundabout, turn right | गोल चक्कर पर दाएँ मुड़ें | |
+| 210 | `nth` **!** | 1st,2nd,3rd,4th,5th,6th,7th,8th | पहला,दूसरा,तीसरा,चौथा,पाँचवाँ,छठा,सातवाँ,आठवाँ | |
+| 211 | `theRoundabout` **!** | the roundabout | गोल चक्कर | |
+| 212 | `wrongWay` **!** | You are moving against a one-way road. Stop when it is safe. | आप एकतरफ़ा सड़क पर उलटी दिशा में चल रहे हैं। सुरक्षित होने पर रुकें। | |
+| 213 | `gate` **!** | The route passes a gate that may be locked. | रास्ते में एक गेट है जो बंद हो सकता है। | |
+| 214 | `gates` | Gates on this route | इस रास्ते के गेट | |
+| 215 | `gpsLost` **!** | GPS lost. The position shown is old. | GPS नहीं मिल रहा। दिखाया गया स्थान पुराना है। | |
+| 216 | `offline` **!** | Connection lost. The route on screen may be out of date. | कनेक्शन टूट गया। स्क्रीन का रास्ता पुराना हो सकता है। | |
+| 217 | `routeNew` **!** | The route has changed. | रास्ता बदल गया है। | |
+| 218 | `keepOld` | Keep the route I had | मेरा पुराना रास्ता रखें | |
+| 219 | `keptOld` | Back on your old route. | आप पुराने रास्ते पर हैं। | |
+| 220 | `takeNew` | Use the new route | नया रास्ता लें | |
+| 221 | `oldShut` | The old route is closed ahead. It cannot be kept. | पुराना रास्ता आगे बंद है। उसे नहीं रखा जा सकता। | |
+| 222 | `bothTimes` | Old route {a} · new route {b} | पुराना रास्ता {a} · नया रास्ता {b} | |
+| 223 | `thisTime` | This route: {a} left | यह रास्ता: {a} बाकी | |
+| 224 | `practice` | Practice drive | अभ्यास यात्रा | |
+| 225 | `practiceNote` | SIMULATED ambulance on the real road map of Gurugram. No patient, no alert, nothing is sent to anybody. | गुरुग्राम के असली सड़क-नक्शे पर नकली (SIMULATED) एम्बुलेंस। कोई मरीज़ नहीं, कोई सूचना किसी को नहीं भेजी जाती। | |
+| 226 | `from` | Start at | यहाँ से शुरू | |
+| 227 | `to` | Drive to | यहाँ जाएँ | |
+| 228 | `choose` | Choose… | चुनें… | |
+| 229 | `plan` | Show the route | रास्ता दिखाएँ | |
+| 230 | `preview` | Route preview | रास्ता देखें | |
+| 231 | `start` | Start the drive | यात्रा शुरू करें | |
+| 232 | `cancel` | Cancel | रद्द करें | |
+| 233 | `end` | End the drive | यात्रा खत्म करें | |
+| 234 | `endQ` | End this drive? | यह यात्रा खत्म करें? | |
+| 235 | `endYes` | Yes, end it | हाँ, खत्म करें | |
+| 236 | `keepDriving` | Keep driving | चलते रहें | |
+| 237 | `ended` | Drive ended | यात्रा खत्म हुई | |
+| 238 | `arrived` | Arrived near the destination. | गंतव्य के पास पहुँच गए। | |
+| 239 | `newDrive` | New drive | नई यात्रा | |
+| 240 | `time` | Time left | बचा समय | |
+| 241 | `arrive` | Arrival | पहुँचने का समय | |
+| 242 | `distance` | Distance | दूरी | |
+| 243 | `range` | Between {a} and {b} | {a} से {b} के बीच | |
+| 244 | `notChecked` | Estimate, not validated for ambulances. | अनुमान, एम्बुलेंस के लिए जाँचा नहीं गया। | |
+| 245 | `away` | This drive is no longer on the server. Do not follow its route. Start a new one. | यह यात्रा अब सर्वर पर नहीं है। इसके रास्ते पर न चलें। नई यात्रा शुरू करें। | |
+| 246 | `try` | Try a situation | एक स्थिति आज़माएँ | |
+| 247 | `trySub` | SIMULATED | नकली (SIMULATED) | |
+| 248 | `lose` | Lose the GPS | GPS बंद होने का अभ्यास | |
+| 249 | `gain` | Get the GPS back | GPS वापस लाएँ | |
+| 250 | `wrong` | Drive the wrong way | उलटी दिशा का अभ्यास | |
+| 251 | `forward` | Drive forward again | फिर सीधी दिशा में चलें | |
+| 252 | `traffic` | Traffic on | इस सड़क पर ट्रैफ़िक | |
+| 253 | `slow` | Slow | धीमा | |
+| 254 | `heavy` | Heavy | भारी | |
+| 255 | `clear` | Clear | साफ़ करें | |
+| 256 | `speed` | Speed | गति | |
+| 257 | `real` | Real | असली | |
+| 258 | `pause` | Pause | रोकें | |
+| 259 | `resume` | Go on | जारी रखें | |
+| 260 | `whole` | Whole route | पूरा रास्ता | |
+| 261 | `ride` | Follow | वाहन के साथ | |
+| 262 | `noRoute` **!** | No legal route. Do not follow the old route. Use crew judgement or contact control. | कोई वैध रास्ता नहीं है। पुराने रास्ते पर न चलें। अपने विवेक से काम लें या कंट्रोल से संपर्क करें। | |
+| 263 | `withdrawn` **!** | GPS lost and your route ahead is blocked. Route withdrawn until GPS returns. Do not follow it. | GPS नहीं मिल रहा और आगे का रास्ता बंद है। GPS आने तक रास्ता हटा दिया गया है। उस पर न चलें। | |
+| 264 | `lockedGate` | No confirmed route: locked gate. Do not follow the old route. Contact control. | कोई पक्का रास्ता नहीं: गेट बंद है। पुराने रास्ते पर न चलें। कंट्रोल से संपर्क करें। | |
+| 265 | `offer` **!** | Another route could save about {min} minutes. | दूसरा रास्ता लगभग {min} मिनट बचा सकता है। | |
+| 266 | `accept` | Use the new route | नया रास्ता लें | |
+| 267 | `reject` | Keep this route | यही रास्ता रखें | |
+| 268 | `offerGone` | That offer is no longer open. | वह सुझाव अब उपलब्ध नहीं है। | |
+| 269 | `closedAhead` **!** | {road} is closed ahead. | आगे {road} बंद है। | |
+| 270 | `isLocked` **!** | {road} is locked. | {road} बंद है। | |
+| 271 | `aRoad` | A road | एक सड़क | |
+| 272 | `newRoute` **!** | New route, about {d}. | नया रास्ता, लगभग {d}। | |
+| 273 | `newSame` **!** | New route, about the same time. | नया रास्ता, समय लगभग उतना ही। | |
+| 274 | `newOnly` **!** | New route. | नया रास्ता। | |
+| 275 | `longer` | {n} longer | {n} ज़्यादा | |
+| 276 | `shorter` | {n} shorter | {n} कम | |
+| 277 | `one` | 1 minute | 1 मिनट | |
+| 278 | `many` | {n} minutes | {n} मिनट | |
+| 279 | `saves` **!** | New route saves about {n}. | नया रास्ता लगभग {n} बचाता है। | |
+| 280 | `heavyAhead` **!** | Heavy traffic ahead. | आगे भारी ट्रैफ़िक। | |
+| 281 | `accidentAhead` **!** | Accident ahead. | आगे दुर्घटना। | |
+| 282 | `problemAhead` **!** | A problem ahead. | आगे समस्या है। | |
+| 283 | `faster` **!** | A faster route is open. | एक तेज़ रास्ता खुल गया है। | |
+| 284 | `stillTraffic` **!** | Traffic ahead, but this is still the fastest route. | आगे ट्रैफ़िक है, पर यही रास्ता अब भी सबसे तेज़ है। | |
+| 285 | `stillAccident` **!** | Accident ahead, but this is still the fastest route. | आगे दुर्घटना है, पर यही रास्ता अब भी सबसे तेज़ है। | |
+| 286 | `reported` **!** | {what} reported ahead on {road}. Not confirmed yet. | आगे {road} पर {what} की सूचना। अभी पुष्टि नहीं हुई। | |
+| 287 | `confirmed` **!** | {what} ahead on {road}. | आगे {road} पर {what}। | |
+| 288 | `assumed` | Assumed delay {n}, not measured. | अनुमानित देरी {n}, मापी नहीं गई। | |
+| 289 | `partial` **!** | Part of the road ahead is blocked: {road}. | आगे सड़क का कुछ हिस्सा बंद है: {road}। | |
+| 290 | `lastKnown` **!** | Based on the last known position. | पिछली ज्ञात स्थिति के आधार पर। | |
+| 291 | `what.accident` **!** | Accident | दुर्घटना | |
+| 292 | `what.breakdown` **!** | Breakdown | वाहन खराबी | |
+| 293 | `what.blockage` **!** | Blockage | रुकावट | |
+| 294 | `what.congestion` **!** | Congestion | जाम | |
+| 295 | `what.other` **!** | Problem | समस्या | |
+| 296 | `report` | Report incident | घटना बताएँ | |
+| 297 | `stepOf` | Step {n} of 4 | 4 में से चरण {n} | |
+| 298 | `rSteps.0` | Place | जगह | |
+| 299 | `rSteps.1` | Type | प्रकार | |
+| 300 | `rSteps.2` | Access | रास्ता | |
+| 301 | `rSteps.3` | Send | भेजें | |
+| 302 | `ask.0` | Where is it? | यह कहाँ है? | |
+| 303 | `ask.1` | What happened? | क्या हुआ? | |
+| 304 | `ask.2` | Can vehicles pass? | क्या वाहन निकल सकते हैं? | |
+| 305 | `ask.3` | Check and send | जाँचें और भेजें | |
+| 306 | `kind.accident` | Accident | दुर्घटना | |
+| 307 | `kind.blockage` | Road blocked | सड़क बंद | |
+| 308 | `kind.breakdown` | Broken-down vehicle | वाहन खराब | |
+| 309 | `kind.congestion` | Heavy traffic | भारी ट्रैफ़िक | |
+| 310 | `kind.signal_fault` | Signal not working | सिग्नल खराब | |
+| 311 | `kind.other` | Something else | कुछ और | |
+| 312 | `pass.open` | Traffic is moving | ट्रैफ़िक चल रहा है | |
+| 313 | `pass.partial` | Some lanes blocked | कुछ लेन बंद हैं | |
+| 314 | `pass.closed` | Nothing getting past | कोई वाहन नहीं निकल सकता | |
+| 315 | `pass.unsure` | Not sure | पता नहीं | |
+| 316 | `way.N` | North | उत्तर | |
+| 317 | `way.NE` | North-east | उत्तर-पूर्व | |
+| 318 | `way.E` | East | पूर्व | |
+| 319 | `way.SE` | South-east | दक्षिण-पूर्व | |
+| 320 | `way.S` | South | दक्षिण | |
+| 321 | `way.SW` | South-west | दक्षिण-पश्चिम | |
+| 322 | `way.W` | West | पश्चिम | |
+| 323 | `way.NW` | North-west | उत्तर-पश्चिम | |
+| 324 | `way.unknown` | Not sure | पता नहीं | |
+| 325 | `placeIs` | Place chosen | जगह चुनी गई | |
+| 326 | `oneOf` | One of several roads | कई सड़कों में से एक | |
+| 327 | `noName` | No named road here | यहाँ कोई नाम वाली सड़क नहीं | |
+| 328 | `tapAgain` | Tap the map again to move it. | जगह बदलने के लिए नक्शे को फिर छुएँ। | |
+| 329 | `tapMap` | Tap the place on the map. | नक्शे पर जगह को छुएँ। | |
+| 330 | `myPlace` | Use my position | मेरा स्थान लें | |
+| 331 | `whichRoad` | Which road? | कौन-सी सड़क? | |
+| 332 | `notSure` | Not sure | पता नहीं | |
+| 333 | `direction` | Direction of the blocked traffic | रुके हुए ट्रैफ़िक की दिशा | |
+| 334 | `fPlace` | Place | जगह | |
+| 335 | `fType` | Type | प्रकार | |
+| 336 | `fAccess` | Access | रास्ता | |
+| 337 | `fWay` | Direction | दिशा | |
+| 338 | `note` | Note. Optional | टिप्पणी। वैकल्पिक | |
+| 339 | `stopped` | We are stopped, or I am not the one driving | वाहन रुका हुआ है, या मैं नहीं चला रहा/रही हूँ | |
+| 340 | `unverified` | Your report is unverified until an operator checks it. It never closes a road by itself. | ऑपरेटर की जाँच होने तक आपकी सूचना अपुष्ट है। इससे अपने आप कोई सड़क बंद नहीं होती। | |
+| 341 | `forward2` | Next | आगे | |
+| 342 | `sending` | Sending | भेजा जा रहा है | |
+| 343 | `send` | Send the report | सूचना भेजें | |
+| 344 | `noPlace` | This browser gives no position here. Tap the place on the map. | यह ब्राउज़र यहाँ स्थान नहीं देता। नक्शे पर जगह को छुएँ। | |
+| 345 | `placeFail` | Your position is not available. Tap the place on the map. | आपका स्थान नहीं मिल रहा। नक्शे पर जगह को छुएँ। | |
+| 346 | `firstPlace` | Tap the place on the map first. | पहले नक्शे पर जगह को छुएँ। | |
+| 347 | `firstKind` | Choose what happened. | चुनें कि क्या हुआ। | |
+| 348 | `firstPass` | Choose if vehicles can pass. | चुनें कि वाहन निकल सकते हैं या नहीं। | |
+| 349 | `stopFirst` | Stop the ambulance first, or let your partner do this. | पहले एम्बुलेंस रोकें, या अपने साथी से यह करवाएँ। | |
+| 350 | `already` | This was already sent | यह पहले ही भेजा जा चुका है | |
+| 351 | `sent` | Report sent. An operator will check it. | सूचना भेज दी गई। ऑपरेटर जाँच करेगा। | |
+| 352 | `aiTitle` | Or describe it in your own words | या अपने शब्दों में लिखें | |
+| 353 | `aiLabel` | What do you see? | आप क्या देख रहे हैं? | |
+| 354 | `aiHint` | For example: accident on Sohna Road near Subhash Chowk, one lane is blocked. Do not type patient details. | जैसे: सोहना रोड पर सुभाष चौक के पास दुर्घटना, एक लेन बंद है। मरीज़ की जानकारी न लिखें। | |
+| 355 | `aiFill` | Fill the form from my words | मेरे लिखे से फ़ॉर्म भरें | |
+| 356 | `aiReading` | Reading your words | आपका लिखा पढ़ा जा रहा है | |
+| 357 | `aiStarting` | The AI reader is starting. You can fill in the form yourself now. | AI सहायक चालू हो रहा है। आप फ़ॉर्म अभी खुद भर सकते हैं। | |
+| 358 | `aiOff` | The AI reader is off. Fill in the form yourself. | AI सहायक बंद है। फ़ॉर्म खुद भरें। | |
+| 359 | `aiFilled` | Filled in by AI from your words. Check every line. | AI ने आपके लिखे से भरा है। हर पंक्ति जाँचें। | |
+| 360 | `aiAsk` | You wrote “{words}”. Which one is it? | आपने “{words}” लिखा। कौन-सा है? | |
+| 361 | `aiNone` | “{words}” is not on our map. Tap the place, or choose one nearby. | “{words}” हमारे नक्शे में नहीं है। जगह को छुएँ, या पास की जगह चुनें। | |
+| 362 | `aiMissing` | Your words do not say this. Please choose. | आपके लिखे में यह नहीं है। कृपया चुनें। | |
+| 363 | `account` | My account | मेरा खाता | |
+| 364 | `signedIn` | Signed in as | साइन इन नाम | |
+| 365 | `role` | Role | भूमिका | |
+| 366 | `driver` | Ambulance driver | एम्बुलेंस चालक | |
+| 367 | `ambulance` | Ambulance | एम्बुलेंस | |
+| 368 | `noneYet` | None is registered for you yet | आपके लिए अभी कोई दर्ज नहीं है | |
+| 369 | `languageVoice` | Language and voice | भाषा और आवाज़ | |
+| 370 | `mapHere` | Map on this device | इस डिवाइस का नक्शा | |
+| 371 | `password` | For a password reset, contact your administrator. | पासवर्ड बदलने के लिए अपने व्यवस्थापक से संपर्क करें। | |
+| 372 | `tools` | Tools | साधन | |
+| 373 | `signOut` | Sign out | साइन आउट | |
+| 374 | `more` | More | और | |
+| 375 | gate | Gate on <road>, near <place> | <road> पर गेट, <place> के पास | |
+| 376 | gate | (110 m south-east of it) | (वहाँ से 110 मीटर दक्षिण-पूर्व) | |
+| 377 | gate | Gate on an unnamed road | बिना नाम की सड़क पर गेट | |
+| 378 | gate | no named place within 300 m | 300 मीटर के भीतर कोई नामित जगह नहीं | |
+| 379 | `oldLeft` | You have left the old route. | आप पुराने रास्ते से हट गए हैं। | |
 
-## Gate labels on the driver screens, put together by the program
-
-| no. | where | English | Hindi | ok, or better Hindi |
-|---|---|---|---|---|
-| 311 | gate | Gate on <road>, near <place> | <road> पर गेट, <place> के पास | |
-| 312 | gate | (110 m south-east of it) | (वहाँ से 110 m दक्षिण-पूर्व) | |
-| 313 | gate | Gate on an unnamed road | बिना नाम की सड़क पर गेट | |
-| 314 | gate | no named place within 300 m | 300 m के भीतर कोई नामित जगह नहीं | |
-
-314 texts in all. Hindi words that the program only *recognises* in typed notes (such as "सांस", "साल") are not listed: nobody sees them.
+379 texts in all. Hindi words that the program only *recognises* in typed notes (such as "सांस", "साल") are not listed: nobody sees them.

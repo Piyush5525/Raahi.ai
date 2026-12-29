@@ -1,6 +1,6 @@
-# Architecture
+# How reports and routes work
 
-One Python process on 127.0.0.1 serves the API and the two built web screens.
+The routing and report part of the server, first built for Delhi and now used for Gurugram too. The whole server is in [V1_ARCHITECTURE.md](V1_ARCHITECTURE.md).
 
 ```
  bus recorder ──> backend/data/delhi_bus ──> system4.py update ──> bus speed tables ─┐
@@ -20,7 +20,7 @@ One Python process on 127.0.0.1 serves the API and the two built web screens.
 | rules | `api_service.py` | roles, road state, conflicts, trips, track deletion |
 | web server | `api_app.py`, `api_run.py` | endpoints, limits, headers, static files |
 | storage | `api_store.py` | SQLite; see [storage.md](storage.md) for the PostgreSQL plan |
-| screens | `frontend/web/src/ops`, `frontend/web/src/drive` | dashboard and driver web app |
+| screens | `frontend/apps/apps/dashboard/src/traffic`, `.../driver` | road reports, gates, driving |
 
 ## How a closure reaches the driver
 

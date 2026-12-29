@@ -1,6 +1,6 @@
 # What only a person can do
 
-28 December 2026. For the owner. Most important first. Keys and permissions are in `MANUAL_REQUIREMENTS.md`.
+29 December 2026. For the owner. Most important first. Keys and permissions are in `MANUAL_REQUIREMENTS.md`.
 
 | | What | Why |
 |---|---|---|
@@ -12,15 +12,15 @@
 | 6 | Decide if one traffic service may be used. Read its price and its conditions for ambulances first | until then "Live traffic unavailable" |
 | 7 | **Permission of GMDA** for its road data | asked for, no answer yet |
 | 8 | Ask the hospitals who will say what they can take, and how often | it counts for 6 hours only |
-| 9 | **Free space on drive C:** (about 7 GB left) | Docker and Windows need room |
+| 9 | **Free space on drive C:** (keep at least 10 GB) | Docker and Windows need room |
 | 10 | Tell your friend what changed in the screens and the phone app (`UI_UX_REVIEW.md`, `MOBILE_APP_STATUS.md`, `frontend/handoff/CHANGELOG.md`) before they go on | otherwise two people change the same files |
 | 11 | Install the Windows app once from the installer | it was built, not installed |
 | 12 | Let a lawyer check the patient data rules in India, and an outside tester the security | before a real patient |
-| 13 | Let a person who speaks Hindi read `hindi_review.md` | the new screens are in English only |
-| 14 | Say when this may be pushed to GitHub | nothing was pushed |
+| 13 | Let a person who speaks Hindi read `hindi_review.md`, also the new driver screens in its second part | the texts were written with AI, no person has checked them |
+| 14 | Drive once with the phone beside a second person, in Hindi, with the sound on | the voice depends on the phone; it was tested only as text given to the browser |
 
 ## Not done, and why
 
 - Public warnings for road users: they stay simulated and only in the demo.
-- Reading a doctor's note with AI is only in the older screens.
+- Traffic colours on our own map: without a permitted live source the way is indigo, "No live traffic". Green, yellow and red are real only on Google's and Mapbox's own maps in Routes, and simulated in Simulation and Practice.
 - Real speeds: our own arrival times rest on assumed speeds.

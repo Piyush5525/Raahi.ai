@@ -52,53 +52,21 @@ To see routes, open **Routes** as any user except the driver.
 **Live traffic is unavailable**, because RAAHI runs in zero-cost mode: it asks no service that could charge you. How to switch one on: [ZERO_COST_AUDIT.md](other/docs/ZERO_COST_AUDIT.md).
 To try it with a phone: [PHONE_TESTING_GUIDE.md](other/docs/PHONE_TESTING_GUIDE.md).
 
-Only want to look, with made-up patients and a drive that moves by itself? Stop the server and start `dev.ps1 demo` instead of `backend`. It has its own database.
+## 4. Only want to look?
 
-## The older demo in Delhi
+Stop the server and start `dev.ps1 demo` instead of `backend`. Everything there is SIMULATED and has its own database.
 
-```powershell
-.\.venv\Scripts\python.exe start.py --city delhi
-```
+- `driver`: **Practice**. Search a hospital, look at the ways, **Start practice drive**. A made-up ambulance drives on the real roads and speaks the turns.
+- `operator`: **Road reports**. Report an accident as the driver, close the road as the operator, and watch the driver get another way.
+- `operator`: **Gates**. Find a gate by its road and mark it locked.
+- **Simulation** opens the simulator, where you can start, pause and reset a drive and add traffic, accidents and closures. In live operation: `dev.ps1 simulator`, or the button on the same page.
 
-### Its two screens
-
-| screen | address | who signs in |
-|---|---|---|
-| Driver (make the window narrow, like a phone) | <http://127.0.0.1:8000/drive/> | `driver` |
-| Operator (make the window wide) | <http://127.0.0.1:8000/ops/> | `operator` |
-
-### Its passwords
-
-They are in the file named `.env` in the folder `backend`. Open it in Notepad.
-
-- Driver: the line `RAAHI_DEMO_PASSWORD_DRIVER=`
-- Operator: the line `RAAHI_DEMO_PASSWORD_OPERATOR=`
-
-Copy only the part after `=`. Do not show this file to anyone.
-
-### What to click
-
-On the **driver** screen:
-
-1. Sign in.
-2. At "Start from", choose **North of AIIMS**.
-3. Press **AIIMS Emergency**.
-4. Press **Start navigation**. The blue line is your route.
-5. Press **Demo controls** to make pretend traffic, or **Report incident** to report a problem.
-
-On the **operator** screen:
-
-1. Sign in.
-2. Press a report in the list on the left.
-3. Press **Closed**. Choose the road, then the direction. Type a reason and press the red button.
-4. Look at the driver screen. It takes another way and says so.
-
-The full 3 minute show is in [other/docs/demo_script.md](other/docs/demo_script.md).
+A tour of three minutes: [other/docs/demo_script.md](other/docs/demo_script.md).
 
 ## If something is wrong
 
-- **The page does not open:** check that PowerShell still shows the two addresses.
+- **The page does not open:** check that PowerShell still runs the server.
 - **An error says "only one usage of each socket address":** it is already running. Use the one that is open, or
   close that window first.
-- **The report form asks "Which road is it?":** your words and your place do not match. Choose one.
-- **The box "Fill the form from my text" does not work:** fill the form by hand. It works without it.
+- **The report form asks which place you mean:** your words and your place do not match. Choose one.
+- **"Fill the form from my words" does not work:** `dev.ps1` starts the server without the AI reader. Fill in the form by hand, or start with `.venv\Scripts\python.exe start.py`.

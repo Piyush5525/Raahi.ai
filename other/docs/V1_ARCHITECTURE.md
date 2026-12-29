@@ -1,11 +1,10 @@
 # V1 architecture, Gurugram
 
-One server, one sign-in. The Gurugram part was added beside the transfer workflow; no old address was changed.
+One server, one sign-in, one web app. No address of the API was changed when the older screens were removed on 29 December 2026.
 
 ```
 browser
-  /             transfer screens (Delhi practice data)
-  /gurugram/    hospital map: 2D MapLibre, 3D Cesium
+  /             all six roles: 3D city (three.js), or Google, Mapbox, MapLibre, Cesium
       |
 FastAPI server, 127.0.0.1:8000   (backend/src/api_run.py)
   /api/...      transfer workflow   -> SQLite
@@ -48,11 +47,11 @@ FastAPI server, 127.0.0.1:8000   (backend/src/api_run.py)
 | step | state |
 |---|---|
 | Select sending and receiving hospital | works, five hospitals |
-| Ambulance position | tables and input ready; no device connected |
+| Ambulance position | works from the browser of the driver, after consent; no fixed device in a vehicle |
 | Candidate routes | works as a preview between campus points |
 | Evaluate traffic and incidents | TomTom answers; use waits for its permission |
-| Road condition: normal, heavy, closure, small incident | next phase |
-| Recommend a faster route, person confirms the change | works in the old Delhi part; to be moved |
-| Live monitoring, arrival, complete transfer | works in the transfer workflow with practice data |
+| Road condition: normal, heavy, closure, small incident | works; colours only with live speeds that may be used, else "No live traffic" |
+| Recommend a faster route, person confirms the change | works in practice drives and in the simulator, with made-up traffic |
+| Live monitoring, arrival, complete transfer | works with the real place of the driver's device |
 
 Not in V1: cameras, computer vision, traffic lights, green corridor, model training, GPU.

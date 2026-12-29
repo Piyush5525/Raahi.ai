@@ -54,8 +54,6 @@ The map is drawn by RAAHI's own small code from the OpenStreetMap roads, so MapL
 | GMDA maps | only by hand, and off until you have a permission | free |
 | Package downloads (npm, pip, Docker) | only when you install | free |
 
-The older 3D page (`/gurugram/`, demo only) contains Cesium's own trial token, which comes with their program. The server's browser rules block it. They do not apply if your friend runs that older page with its own development server.
-
 ## Proof
 
 | Check | Result |

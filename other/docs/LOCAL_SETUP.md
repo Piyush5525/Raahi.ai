@@ -9,11 +9,10 @@ powershell -ExecutionPolicy Bypass -File backend\scripts\dev.ps1 services
 powershell -ExecutionPolicy Bypass -File backend\scripts\dev.ps1 backend
 ```
 
-Then open http://127.0.0.1:8000/ . All six roles sign in there. The older screens are still at http://127.0.0.1:8000/classic/ and
-http://127.0.0.1:8000/gurugram/ . Ctrl+C stops the server.
+Then open http://127.0.0.1:8000/ . All six roles sign in there. Ctrl+C stops the server.
 
 It starts empty, because nothing is made up. To see a transfer: sign in as `dispatcher` and register an ambulance for `driver` (page "Ambulances"); as `receiver` say what the hospital can take;
-as `driver` switch on "Share my place"; then send a patient as `sender`. Use a different browser window for each. Do not type real patient names.
+as `driver` switch on "GPS tracking"; then send a patient as `sender`. Use a different browser window for each. Do not type real patient names.
 
  The passwords are in `backend\.env`, in the lines that start with `RAAHI_DEMO_PASSWORD_`.
 
@@ -42,7 +41,9 @@ as `driver` switch on "Share my place"; then send a patient as `sender`. Use a d
 | `peak` | what Google, Mapbox and Mappls answer now for all hospitals and main roads; about 55 requests, 3 minutes. Stores nothing. Asks nothing in zero-cost mode |
 | `phone` | connects an Android phone on the USB cable to this server (`PHONE_TESTING_GUIDE.md`) |
 | `report` | hospital data reports in `backend\results\v1` |
-| `test` | all tests |
+| `simulator` | only made-up drives, cut off from everything real, http://127.0.0.1:8100/ |
+| `test` | all tests without a browser |
+| `browser` | the screens in Microsoft Edge: roles, a whole transfer, drives, simulation, phone to desk |
 | `stop` | stops the Docker services; the data stays |
 
 ## Keys

@@ -12,7 +12,7 @@ One address, one sign-in: **http://127.0.0.1:8000/**. The server gives out the p
 | `receiver` to `receiver5` (receiving hospital) | Live map with accept, decline and preparing; Transfers; What we can take; Routes and traffic; Overview; Account |
 | `dispatcher` (ambulance service) | Live map with free ambulances; Transfers; Ambulances; Routes and traffic; Overview; Account |
 | `driver` to `driver4` | My job with "GPS tracking", Report incident, Account, Test journeys |
-| `operator`, `operator2` | Road reports, Report a problem, Routes and traffic with the entrance checks, Activity log, Overview, Account |
+| `operator`, `operator2` | Road reports, Gates, Report a problem, Routes and traffic with the entrance checks, Activity log, Overview, Account |
 | `authority` | Emergencies, Road reports, Report a problem, Routes and traffic, Overview, Account |
 
 Every "Account" page also leads to "Where the data comes from", with the state of each provider.
@@ -22,9 +22,7 @@ The menu is for comfort. The server checks the role again at every request. The 
 ## How the parts fit
 
 ```
-browser  --  /            new screens   frontend/apps/apps/dashboard/dist
-         --  /classic/ /drive/ /ops/    older screens, kept
-         --  /gurugram/                 hospital access checks, 2D and 3D, kept
+browser  --  /            all screens   frontend/apps/apps/dashboard/dist
          --  /api  /trips /incidents /v1 and two WebSockets
                     |
               backend/src/api_run.py --city gurugram
@@ -37,9 +35,9 @@ browser  --  /            new screens   frontend/apps/apps/dashboard/dist
 ```
 
 - `packages/shared/src/backend.ts` is the only file with server addresses. See `API_COMPATIBILITY.md`.
-- The map: our own OpenStreetMap roads first. Google and Mapbox only when the owner approved them (`ZERO_COST_AUDIT.md`), and a 3D view; chosen in one menu and remembered. If one cannot be used, the page says why and shows our own map. Each provider's ways and traffic stay on its own map.
+- The map: our own 3D city (three.js, OpenStreetMap roads) opens first on the live, driver and simulation pages; Google opens first on "Routes". Mapbox, MapLibre and Cesium are in the map menu. If one cannot be used, the page says why and shows our own map. Each provider's ways and traffic stay on its own map.
 - The driver always gets the flat map. Mapbox needs an extra licence for use in vehicles (`MAPBOX_TRAFFIC_REPORT.md`).
-- One sign-in also opens `/gurugram/` and `/classic/` in the same tab; `/ops/` and `/drive/` ask once more. It ends when the tab is closed, when the token is 12 hours old or no longer accepted, or with "Sign out".
+- One sign-in is enough for every page. It ends when the tab is closed, when the token is 12 hours old or no longer accepted, or with "Sign out".
 
 ## Gurugram instead of Delhi
 

@@ -321,8 +321,10 @@ Resume from here with "continue". Before: 1168 tests, slowest of 20 cases at onc
 | redesign, phase 3: Patients, Send a patient and the other sheets, computer and phone, day and night | done |
 | redesign, phase 4: road reports, evidence, decision and activity log; no cameras and no signals (no data) | done |
 | redesign, phase 5: old look removed from the dashboard | done |
-| remove `frontend/web` | the list of what depends on it is made; waits for the owner's OK |
+| phase 6 of the owner's last plan: everything useful moved into the new screens, new browser tests, `frontend/web` removed | done 29 Dec 2026: `docs/BROWSER_TEST_REPORT.md`, decisions 247 to 258. The old code is in the local branch `backup/legacy-frontend` |
+| tests of the last code (29 Dec 2026) | 1,861 of 1,861; on PostgreSQL 669; shared 67; new browser tests 161 of 163 (open: Hindi time sign partly under "Clear" on a phone) |
+| README with film, banner and charts; page with 3D and hover effects `other/showcase/index.html` | done |
 | Owner's fixes: Google first, routes, directions, simulator, sharp text | done: Google Maps opens first with Mapbox behind it; main roads instead of lanes; next turn, list of turns, Re-center; simulator starts with a button and drives like a navigation screen; larger times with the arrival clock; sharp text | 
 | next | waits for the owner. Open: `docs/REMAINING_MANUAL_WORK.md`, `docs/MANUAL_REQUIREMENTS.md` |
 
-Not pushed to GitHub: the owner said so for V1.
+The owner approved the push of `master-build` on 29 December 2026.

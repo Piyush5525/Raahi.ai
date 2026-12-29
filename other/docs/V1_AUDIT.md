@@ -1,5 +1,7 @@
 # V1 audit, Gurugram (28 December 2026)
 
+*Written on 28 December 2026, before the new screens. The files of `frontend/web` that it names were removed on 29 December; `/gurugram/` no longer exists.*
+
 The state of the project before the Gurugram work, and what was done about each point.
 Before any change all 1,538 tests passed (394 seconds).
 

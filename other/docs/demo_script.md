@@ -1,55 +1,40 @@
 # Demo script (about 3 minutes)
 
-Shows four things: a traffic reroute, "still the fastest route", an accident report read by AI, and an operator
-closing a road.
+Shows four things: a jam and a better way, an accident report in the driver's own words, an operator who closes a road, and the driver sent another way at once.
 
-## What is simulated (say this first)
+## Say this first
 
-- **SIMULATED:** the ambulance and its movement, the traffic jams (you add them by hand), the accident, and the
-  operator's "police confirmed". No real ambulance, traffic feed or police are involved.
-- **Real:** the road map (OpenStreetMap), recorded bus speeds where there are any, the routing, and the AI reader,
-  which runs on this computer.
-- Times are estimates, not validated for ambulances.
+- **SIMULATED:** the ambulance and its movement, the traffic, the accident and the operator's "confirmed". No real ambulance, traffic feed or police take part.
+- **Real:** the roads and hospitals of Gurugram (OpenStreetMap and the hospital list), the routing, and the rules.
+- Times are estimates, not tested with ambulances.
 
 ## Before
 
-1. Run `.\.venv\Scripts\python.exe start.py`. Wait for the two links. Give the AI reader about a minute to load.
-2. Open `http://127.0.0.1:8000/drive/` (narrow window) and `http://127.0.0.1:8000/ops/` (wide window), side by side.
-3. Passwords are in `backend\.env`. Sign in: driver window as `driver`, the other as `operator`.
+1. `powershell -ExecutionPolicy Bypass -File backend\scripts\dev.ps1 services`, then `.\.venv\Scripts\python.exe start.py --demo`. The AI reader needs about a minute to load.
+2. Open <http://127.0.0.1:8000/> in two private windows: a narrow one as `driver`, a wide one as `operator`. The passwords are in `backend\.env`.
 
 ## The 3 minutes
 
 | time | do | say |
 |---|---|---|
-| 0:00 | Driver: "Start from (SIMULATED position)" → "North of AIIMS". Search "AIIMS Emergency", pick it, press "Start navigation". | "The ambulance position is simulated. The route is worked out on our own road data." |
-| 0:20 | Open "Demo controls". Under "SIMULATED traffic", road **Aurobindo Marg Flyover**, press **Heavy**. | "A jam on the last part. No other way is faster, so it says so and keeps the route." |
-| 0:40 | Press **Clear all**. Road **Prithviraj Road**, press **Heavy**. Close "Demo controls". | "A jam where there is a better way." |
-| 0:55 | Wait (up to 30 seconds). The route changes and is spoken. | "It waits for a second check, so one bad reading cannot move the ambulance. It shows both times, and the driver can keep the old route." |
-| 1:20 | Driver: "Report incident" → "I am a passenger". In "Describe it" type `aage accident hua hai, road band hai`. Press **Fill the form from my text**. | "Typed in Hindi mixed with English. A model on this computer fills the form. The driver checks every line." |
-| 1:40 | In "Where" choose **Ahead on my route**. Press **Send report**. | "This report says no direction, so it only warns. A report never closes a road." |
-| 2:00 | Dashboard: open the new card. | "Who said what, how old, and the driver's own words. Still unverified." |
-| 2:15 | Press **Closed**. Choose the road the blue route runs on, then **both directions**. Read the question aloud, type a reason, press the button that starts "Close …". | "The operator chooses exactly what closes. Only an operator or authority can do it, and it is recorded." |
-| 2:30 | Watch the driver window. | "Confirmed closed, so the route changes at once and the voice says which road." |
-| 2:45 | Driver: menu (☰) → "End trip" → "Yes, end trip". | "The location track of the trip is deleted." |
+| 0:00 | Driver: **Practice**. Choose the start and a hospital. The ways appear with minutes and distance. | "The ways are worked out on the real roads. The colours show the traffic; here it is made up." |
+| 0:20 | **Start practice drive**. | "The ambulance follows the road. The next turn is on the screen and spoken, in English or Hindi." |
+| 0:35 | Add **Heavy traffic** to a road ahead. | "Red means that it hardly moves." |
+| 0:50 | Wait for the offer, then take it or keep the present way. | "It waits for a second check, so one bad reading moves nobody. Both times are shown. The driver decides." |
+| 1:20 | Driver: **Report incident**, **Use my position**, then "describe it in your own words": `aage accident hua hai, road band hai`. **Fill the form from my words**, check the lines, **Send the report**. | "A model on this computer fills in the form. A person checks and sends it. A report alone never closes a road." |
+| 1:50 | Operator: **Road reports**, open the new report. | "Who said what, how old it is, and why it stands first." |
+| 2:10 | **Decide status**, **Closed**, choose road, direction and reason, **Check and publish**, **Publish**. | "Only an operator or the authority can do this, and it is written down." |
+| 2:25 | Watch the driver. | "The closure is confirmed, so the way changes at once and the voice says why." |
+| 2:45 | Driver: end the drive. | "The track of a practice drive is deleted." |
 
 ## If something differs
 
-- **The jam does not reroute:** the ambulance has probably passed the turn. End the trip and start again.
-- **The driver is not rerouted after the closure:** the chosen road is not on the route. Reopen it and choose the
-  road the blue line runs on.
-- **"Send report" stays grey:** a line still says "Choose…". Set it.
-- **"Fill the form" stays grey:** the AI reader is still loading. Fill the form by hand instead.
-- **To run it again:** end the trip. On the dashboard, reopen the closed road ("Reopen", a reason, "Publish"):
-  a closure never expires by itself.
+- **No better way is offered:** the ambulance has passed the turn, or there is none. The page then says that this is still the best way.
+- **The driver is not sent another way after the closure:** the chosen road or direction is not on the way ahead.
+- **The reader is not ready:** fill in the form by hand.
 
-## Extras, if asked (not part of the 3 minutes)
+## Extras
 
-- **Gates:** start from "South of AIIMS" and search "Cygnus Orthocare". The preview warns about gates. On the
-  dashboard, in the "Gates" tab, press "Mark locked" on one of them: the driver gets another route.
-- **Locked gate, no way round:** start from "South of AIIMS" and search "Lajpat Nagar Colony Hospital". The preview
-  shows one gate. On the dashboard find it in the "Gates" tab and press "Mark locked", then on the driver screen cancel
-  and choose the hospital again: "No confirmed route: locked gate", and the dashboard shows an alert. "Mark open"
-  brings the route back.
-- **Wrong way:** while driving on a long two-way road, open "Demo controls" and press "Simulate wrong way". After
-  about 12 seconds or more the route turns round.
-- **Restart:** stop the server with Ctrl+C and run `start.py` again. Both screens reconnect and the trip carries on.
+- **Gates:** operator, **Gates**, search a road, mark a gate locked. New ways go around it. If a gate is the only way in, the driver is told so and no way is made up.
+- **Everything on one screen:** the page **Simulation** starts, pauses and resets a drive, and adds traffic, accidents and closures.
+- **Restart:** stop the server and start it again. The pages connect again and the drive goes on.

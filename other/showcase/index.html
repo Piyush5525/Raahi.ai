@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raahi.ai: one transfer, one map</title>
+<meta name="description" content="How Raahi.ai connects two hospitals, an ambulance service, a driver and the traffic desk during a patient transfer.">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#start"><img src="logo.svg" alt="" width="26" height="36">Raahi.ai</a>
+  <nav aria-label="Sections"><a href="#way">Workflow</a><a href="#people">People</a><a href="#traffic">Traffic</a><a href="#parts">Architecture</a><a href="#screens">Screens</a></nav>
+</header>
+
+<main id="start">
+  <section class="hero">
+    <div class="say">
+      <h1>From one hospital to the next, with everybody on the same map.</h1>
+      <p>A patient has to move to another hospital. Today that takes a chain of phone calls. Raahi.ai puts the two hospitals, the ambulance service, the driver and the traffic desk on one shared transfer.</p>
+      <p class="proto">A prototype for Gurugram, India. Not for real emergencies.</p>
+      <a class="go" href="#way">See one transfer</a>
+    </div>
+    <div class="stage" id="stage" aria-hidden="true"><div class="plate" id="city"></div></div>
+  </section>
+
+  <section class="problem">
+    <h2>What goes wrong without it</h2>
+    <div class="pairs">
+      <div class="pair"><p class="was">The ward calls hospital after hospital to find a bed.</p><p class="is">The request goes to one chosen hospital, which answers with one tap.</p></div>
+      <div class="pair"><p class="was">Nobody knows where the ambulance is until it arrives.</p><p class="is">Both hospitals see its real place and an honest range of minutes.</p></div>
+      <div class="pair"><p class="was">The driver finds out about a closed road at the barrier.</p><p class="is">A checked closure changes the way before the ambulance gets there, on screen and by voice.</p></div>
+      <div class="pair"><p class="was">The receiving team starts to prepare when the doors open.</p><p class="is">Bed, ventilator and entry gate are ticked off while the ambulance drives.</p></div>
+    </div>
+  </section>
+
+  <section id="way">
+    <h2>One transfer, step by step</h2>
+    <p class="lead">Choose a step, or let it run.</p>
+    <div class="journey">
+      <ol class="steps" id="steps"></ol>
+      <div class="told" id="told" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="people">
+    <h2>Six people, one transfer</h2>
+    <p class="lead">Everybody sees what the job needs, and no more. Hover over a card, tap it, or reach it with the keyboard to turn it.</p>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section id="traffic">
+    <h2>The way shows the traffic</h2>
+    <div class="road3d">
+      <div class="lane" id="lane" data-level="clear" aria-hidden="true"><div class="tarmac"><i class="line"></i><i class="jam"></i><i class="barrier"></i></div><div class="van3d" id="van3d"></div></div>
+      <div class="say2">
+        <div class="levels" id="levels" role="group" aria-label="Traffic"></div>
+        <p id="level" aria-live="polite"></p>
+        <p class="small">Colours come only from live speeds that we are allowed to use. Without them the line is indigo and says “No live traffic”. In the simulator the traffic is made up, and every number says SIMULATED.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="parts">
+    <h2>What is inside</h2>
+    <p class="lead">Five layers. Hover over one, or tap it, to lift it out.</p>
+    <div class="stack"><div class="layers" id="layers"></div><div class="told" id="layer" aria-live="polite"></div></div>
+  </section>
+
+  <section id="screens">
+    <h2>The real screens</h2>
+    <p class="lead">Pictures of the running app, with made-up test data on our own 3D map.</p>
+    <div class="flow" id="flow"></div>
+    <div class="flowbar"><button type="button" id="before" aria-label="Earlier picture">‹</button><p id="caption" aria-live="polite"></p><button type="button" id="after" aria-label="Next picture">›</button></div>
+  </section>
+
+  <section class="limits">
+    <h2>What it does not do</h2>
+    <ul>
+      <li>It does not diagnose, set the priority or choose a hospital. People do.</li>
+      <li>It has not been tested on a real emergency, and its arrival times are estimates for ordinary cars.</li>
+      <li>No hospital entrance has been checked on site, so it does not guide a real ambulance to a gate.</li>
+      <li>It does not control traffic signals and uses no street cameras.</li>
+      <li>It stores a patient code and an age group. No name, phone number or address.</li>
+    </ul>
+  </section>
+</main>
+<footer><p>Roads: © OpenStreetMap contributors. Buildings and trees on the pictures are decoration.</p></footer>
+<script src="script.js"></script>
+</body>
+</html>

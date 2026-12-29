@@ -5,7 +5,7 @@ Navigation for Gurugram that warns drivers about closures and delays, and a dash
 | Folder | What it is |
 |---|---|
 | `apps/mobile` | One Android and iPhone app: hospital side and ambulance driver side (React Native, Expo, Mapbox) |
-| `apps/dashboard` | The web: hospital side and traffic control side (React). Maps: Google Maps first, then Mapbox, our own map (MapLibre, OpenStreetMap), a 3D city (three.js) and Cesium |
+| `apps/dashboard` | The web: hospital side and traffic control side (React). Maps: our own 3D city first (three.js), Google Maps first on Routes, then Mapbox, our own flat map (MapLibre, OpenStreetMap) and Cesium |
 | `apps/desktop` | A window onto the running server for Windows and Mac (Electron). It holds no pages of its own |
 | `packages/shared` | Rules, types and API client used by all of them |
 | `docs/API.md` | Backend calls for routes, road alerts and traffic control |
@@ -42,6 +42,16 @@ The phone app does **not** run in Expo Go, because Mapbox needs its own native c
 
 The apps need the backend running. See **Connect the backend** below.
 
+### What it looks like
+
+Test data on our own map. All pictures: `frontend/results/redesign`.
+
+| Simulation | Live map |
+|---|---|
+| ![Simulated drive with traffic](../results/redesign/pc/simulation-traffic.webp) | ![Live map of the ambulance service](../results/redesign/pc/dispatcher-live.webp) |
+| **Patient on the way** | **Road reports** |
+| ![The receiving hospital follows the ambulance](../results/redesign/pc/receiver-follow.webp) | ![Road reports](../results/redesign/pc/operator-roads.webp) |
+
 ### Inside the dashboard (`apps/dashboard/src`)
 
 | Folder or file | What it holds |
@@ -49,7 +59,9 @@ The apps need the backend running. See **Connect the backend** below.
 | `App.tsx` | Which tabs an account has, which map is shown, and what the pages share |
 | `components` | The bar at the top, the tabs, the map and other parts that several pages use |
 | `hospital` | Live map of transfers, Patients, Send a patient |
-| `traffic` | Road reports, decisions, activity log. The camera and signal parts are not shown: no backend data yet |
+| `driver` | Voice, warnings, a changed way, reports in own words, practice drives |
+| `language` | Hindi and English of the driver's pages |
+| `traffic` | Gates, moving ambulances, road reports, decisions, activity log. The camera and signal parts are not shown: no backend data yet |
 | `pages` | Overview, ambulances, capacity, routes, driver, account and other tabs |
 | `model` | The maps: one file for each provider, and the 3D city |
 | `styles.css` | Colours, fonts, the sign-in page and basic parts |

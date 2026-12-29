@@ -1,12 +1,40 @@
 # Browser and system tests
 
-28 December 2026. For the owner and for whoever tests next.
+29 December 2026. For the owner and for whoever tests next.
 
-**Result:** everything below passed on the last build. The pictures are in `other/docs/screenshots` on this computer only, because they show Google and Mapbox maps.
+# Newest round: the finished screens
 
-Two rounds were made this day. The first part of this page is the newest round, in live operation. The second part is the earlier round, when transfers still had made-up ambulances.
+New tests in `frontend/e2e` replace the 58 tests of the older screens, which are removed with `frontend/web`. They run in Microsoft Edge with Playwright, start their own servers and use a database that is thrown away. No page may ask another address, so nothing can cost money. Run them with `backend\scripts\dev.ps1 browser`.
 
-# Newest round: live operation
+| Tests | Result |
+|---|---|
+| New browser tests | 161 of 163. The two that fail are one fault, by day and by night: in the Hindi practice drive on a phone, the time sign lies partly under the small word "Clear". Most were run again after the last change; the owner then stopped further test runs |
+| Server, rules, roads, ML | 1,861 of 1,861 |
+| The transfer rules on PostgreSQL | 669 of 669 |
+| Shared client | 67 of 67 |
+| Types: shared, web, phone | no error |
+| Every tab of all six roles on the running server, computer and phone size | no error in the console, nothing covered or too pale. The maps of Google and Mapbox were blocked here, and Routes with Google was opened once by itself |
+| Windows window | opens on the sign-in page |
+
+| What the owner asked for | Tested in |
+|---|---|
+| All six roles, sign-in, permissions | `test_roles.py` |
+| Complete transfer, five people, records, average times | `test_transfer.py` |
+| Map drawing and use, labels, zoom, 3D and top view | `test_map.py` |
+| Position lost and back, wrong way, locked gate, another way taken or refused, voice, Hindi | `test_drive.py` |
+| Reports, checking, closing, reopening, gates, reports in own words | `test_roads.py` |
+| Simulation: start, pause, go on, reset, traffic, accident, closure; no write to real data | `test_simulation.py` |
+| Every page by day and by night at 360, 390, 820 and 1440 wide: contrast, cut text, covered buttons, touch size, keyboard | `test_layout.py` |
+| Server away and back | `test_transfer.py` |
+
+Faults that these tests found, all mended: the offer of another way was below the first phone screen; the time of the other way was hidden; the operator did not see that a machine had read the words of a report; "closed ahead" was said when the driver had only left the way; a form stayed open after sending; pale words at night; zoom buttons over the top bar on small phones; the list of patients was pressed together once average times appeared; signs on the map stood half under other parts on phones; a place sent while a practice drive was being ended could show a wrong fault; a practice drive that was ended elsewhere could stay on the screen.
+
+**What this does not show:** a real phone, a real drive, a real voice, real traffic, or a person who reads Hindi. Phone sizes were set in a desktop browser. The AI reader was played by a stand-in.
+
+# Round of 28 December: live operation
+
+The pictures of this round are in `other/docs/screenshots` on this computer only, because they show Google and Mapbox maps.
+
 
 Microsoft Edge with Playwright, against a separate server with a database made for the test and dropped after it. No test record entered your real database.
 
