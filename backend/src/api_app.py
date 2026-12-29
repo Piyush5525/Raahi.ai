@@ -144,7 +144,7 @@ def create_app(service, extra=None):
             response.headers["Content-Security-Policy"] = page_rules(outside)
             if "mapbox" in outside or "google_maps" in outside:
                 response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"  # they check a key that is limited to addresses by it
-        if request.url.path.startswith(("/gurugram/", "/cesium/")):  # the older 3D map
+        if request.url.path.startswith("/cesium/"):  # the files that the Cesium map loads by itself
             response.headers["Content-Security-Policy"] = page_rules(outside & {"cesium"})
         return response
 

@@ -201,7 +201,7 @@ def test_no_place_name_in_a_script_nobody_here_reads(world):
     assert all(city_map.READABLE.search(name) for name, _ in world.service.env.places())
 
 
-built = pytest.mark.skipif(not (api_run.NEW_WEB and (api_run.NEW_WEB / "index.html").exists()), reason="the new screens are not built")
+built = pytest.mark.skipif(not (api_run.SCREENS / "index.html").exists(), reason="the new screens are not built")
 
 
 @built
@@ -212,9 +212,8 @@ def test_the_pages(world):
     assert "http" not in rules and "'unsafe-eval'" not in rules and "script-src 'self' 'wasm-unsafe-eval'" in rules
     script = re.search(r'src="\./(assets/[^"]+\.js)"', page.text).group(1)
     assert "immutable" in world.client.get(f"/{script}").headers["cache-control"]
-    for old in ("/classic/", "/ops/", "/drive/", "/gurugram/"):
-        kept = world.client.get(old)
-        assert kept.status_code == 200 and "api.mapbox.com" not in kept.headers["content-security-policy"], old
+    for old in ("/classic/", "/ops/", "/drive/", "/gurugram/"):  # the older screens are gone
+        assert world.client.get(old).status_code == 404, old
     for bad in ("/../.env", "/%2e%2e/%2e%2e/.env", "/.env", "/src/App.tsx"):
         assert world.client.get(bad).status_code == 404, bad
 
@@ -223,7 +222,7 @@ def test_the_pages(world):
 def test_no_secret_in_the_built_pages():
     env = api_run.ENV.read_text(encoding="utf-8-sig") if api_run.ENV.exists() else ""
     ours = [v.strip() for k, v in re.findall(r"^(\w*(?:PASSWORD|SECRET|KEY|TOKEN|DATABASE_URL)\w*)=(.+)$", env, re.MULTILINE) if len(v.strip()) >= 8 and not v.strip().startswith("pk.")]
-    for file in api_run.NEW_WEB.rglob("*"):
+    for file in api_run.SCREENS.rglob("*"):
         if file.suffix in (".js", ".html", ".css", ".json"):
             text = file.read_text(encoding="utf-8")
             assert not re.search(r"\bsk\.ey[\w-]{20}", text), f"a secret Mapbox key in {file.name}"

@@ -21,7 +21,6 @@ import pandas as pd
 import psycopg
 import yaml
 from fastapi import Depends
-from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 import bus_recorder
@@ -52,8 +51,7 @@ from workflow_store import WorkflowStore
 ENV = ROOT / ".env"
 DB = ROOT / "data" / "app" / "raahi.db"
 FRONT = ROOT.parent / "frontend"
-WEB = Path(os.environ.get("RAAHI_WEB_DIST") or FRONT / "web" / "dist")  # the tests build into their own folder
-NEW_WEB = None if os.environ.get("RAAHI_WEB_DIST") else FRONT / "apps" / "apps" / "dashboard" / "dist"  # the main screens; the older ones stay beside them
+SCREENS = FRONT / "apps" / "apps" / "dashboard" / "dist"  # made by: npm run web:build
 ACCOUNTS = {"driver": "driver", "operator": "operator", "operator2": "operator", "authority": "authority",
             # the patient transfer workflow; which hospital or ambulance each has is in backend/config/demo_transfer.yaml
             "sender": "sending_hospital", "sender2": "sending_hospital", "dispatcher": "ambulance_service",
@@ -169,11 +167,7 @@ class PilotEnvironment(Environment):
 
 
 class Screens(StaticFiles):
-    """Built screens from several folders: a file is taken from the first folder that has it."""
-
-    def __init__(self, folders):
-        super().__init__(directory=folders[0], html=True)
-        self.all_directories = list(folders)
+    """The built screens, one page for all roles."""
 
     async def get_response(self, path, scope):
         response = await super().get_response(path, scope)
@@ -185,7 +179,7 @@ class Screens(StaticFiles):
 
 def web_app(service, env, roads=None, workflow=None, origins=(), v1=None, live=False, only_simulation=False):
     """The API plus the map data and the built screens. workflow: the patient transfers, if they are served too. v1: the Gurugram part.
-    live: no simulation, no guided drives, and only the main screens, because the older ones show demo things."""
+    live: no simulation and no guided drives."""
     roads = roads or env.roads()
 
     def extra(app, user):
@@ -208,7 +202,7 @@ def web_app(service, env, roads=None, workflow=None, origins=(), v1=None, live=F
             journeys.add(app, user, workflow, v1)
             live_api.refuse_demo(app)
         if only_simulation:
-            simulator.add(app, NEW_WEB, service)
+            simulator.add(app, SCREENS, service)
 
         @app.get("/map/roads")
         def map_roads(who=Depends(user)):
@@ -218,17 +212,11 @@ def web_app(service, env, roads=None, workflow=None, origins=(), v1=None, live=F
         def map_info(who=Depends(user)):
             return env.info
 
-        folders = [folder for folder in (NEW_WEB, WEB) if folder and (folder / "index.html").exists()]
-        app.state.mapbox_page = bool(folders) and folders[0] == NEW_WEB
+        built = (SCREENS / "index.html").exists()
+        app.state.mapbox_page = built
         app.state.outside = v1.browser_may() if v1 else frozenset()  # nothing, in zero-cost mode
-        if live or only_simulation:
-            folders = folders[:1]
-        elif app.state.mapbox_page and len(folders) > 1:
-            @app.get("/classic/", include_in_schema=False)
-            def classic():  # the older transfer screens
-                return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
-        if folders:
-            app.mount("/", Screens(folders), name="web")
+        if built:
+            app.mount("/", Screens(directory=SCREENS, html=True), name="web")
 
     return create_app(service, extra)
 
@@ -341,9 +329,7 @@ def main():
               f"  users: sender, dispatcher, driver, receiver, operator, authority (all in backend/config/{CITIES[city]['demo']})\n"
               f"Transfer API:       {base}/api/      (see frontend/handoff/API.md)\n"
               f"  screens allowed from: {', '.join(frontend_origins()) or 'this address only (RAAHI_FRONTEND_ORIGINS)'}\n"
-              f"Older screens:      {base}/classic/ and {base}/drive/ (user: driver)\n"
-              f"Operator dashboard: {base}/ops/     (users: operator, operator2, authority)\n"
-              f"Gurugram V1:        {base}/gurugram/ (any user; operator checks hospital access. Needs backend/scripts/dev.ps1 services)\n"
+              f"Practice drive:     {base}/#/practice (user: driver)\n"
               f"Passwords are in backend\\.env (RAAHI_DEMO_PASSWORD_...). Stop with Ctrl+C.", flush=True)
     if city == "delhi":
         recorder = bus_recorder.status().splitlines()

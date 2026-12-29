@@ -100,10 +100,10 @@ def test_the_page_rules_name_no_outside_address():
 
 
 def test_the_built_screens_hold_no_key():
-    from api_run import NEW_WEB
-    if not (NEW_WEB / "index.html").exists():
+    from api_run import SCREENS
+    if not (SCREENS / "index.html").exists():
         pytest.skip("the screens are not built")
-    tokens = [f.name for f in NEW_WEB.rglob("*.js") if re.search(r"pk\.eyJ[\w-]{20,}|AIza[\w-]{30,}", f.read_text(encoding="utf-8", errors="ignore"))]
+    tokens = [f.name for f in SCREENS.rglob("*.js") if re.search(r"pk\.eyJ[\w-]{20,}|AIza[\w-]{30,}", f.read_text(encoding="utf-8", errors="ignore"))]
     assert not tokens
 
 

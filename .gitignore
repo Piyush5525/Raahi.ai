@@ -12,9 +12,6 @@ __pycache__/
 *.pt
 
 # made again by the build
-/frontend/web/node_modules/
-/frontend/web/dist/
-/frontend/web/dist-test/
 
 # annotated media is large and can be made again
 runs/
@@ -52,3 +49,6 @@ node_modules
 /raahi-redesign/
 /raahi-redesign.zip
 /ADD-ON-PROMPT.md
+
+# pictures of the browser tests
+/frontend/results/browser/

@@ -157,7 +157,7 @@ def test_the_newest_version_is_in_the_change_list():
 
 def test_the_examples_fit_the_typescript_types(tmp_path):
     """The compiler checks each kept answer as if a screen used it, unknown fields included."""
-    node, tsc = shutil.which("node"), ROOT.parent / "frontend" / "web" / "node_modules" / "typescript" / "bin" / "tsc"
+    node, tsc = shutil.which("node"), ROOT.parent / "frontend" / "apps" / "node_modules" / "typescript" / "bin" / "tsc"
     if not node or not tsc.exists():
         pytest.skip("no TypeScript on this computer")
     lines, n = ['import * as T from "./types";'], 0

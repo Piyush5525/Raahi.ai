@@ -16,8 +16,9 @@
 #   phone      prepares an Android phone on the USB cable to use this server. Nothing is put on the internet
 #   report     hospital data quality and access reports
 #   test       all tests, also those that need PostgreSQL (in databases of their own)
+#   browser    the screens in Microsoft Edge: every role, a whole transfer, drives, simulation, phone and desk (about 25 minutes)
 #   stop       stops the Docker services. The data stays
-param([Parameter(Position = 0)][ValidateSet("install", "services", "map", "land", "build", "backend", "simulator", "demo", "frontend", "health", "verify", "peak", "phone", "report", "test", "stop")][string]$Command = "health", [int]$Port = 8000)
+param([Parameter(Position = 0)][ValidateSet("install", "services", "map", "land", "build", "backend", "simulator", "demo", "frontend", "health", "verify", "peak", "phone", "report", "test", "browser", "stop")][string]$Command = "health", [int]$Port = 8000)
 
 $ErrorActionPreference = "Stop"
 $Root = (Resolve-Path "$PSScriptRoot\..\..").Path
@@ -34,7 +35,6 @@ switch ($Command) {
     "install" {
         if (-not (Test-Path $Python)) { Invoke-Checked { py -3.12 -m venv .venv } }
         Invoke-Checked { & $Python -m pip install -r backend\requirements-backend.txt -r backend\requirements-test.txt }
-        Push-Location frontend\web; try { Invoke-Checked { npm ci --no-audit --no-fund } } finally { Pop-Location }
         Push-Location frontend\apps; try { Invoke-Checked { npm ci --ignore-scripts --no-audit --no-fund } } finally { Pop-Location }
     }
     "services" {
@@ -63,7 +63,6 @@ switch ($Command) {
         & $Python backend\src\api_run.py --simulator --port $P
     }
     "build" {
-        Push-Location frontend\web; try { Invoke-Checked { npm run build } } finally { Pop-Location }
         Push-Location frontend\apps; try { Invoke-Checked { npm run build -w "@raahi/dashboard" } } finally { Pop-Location }
     }
     { $_ -in "backend", "demo" } {
@@ -97,5 +96,6 @@ switch ($Command) {
         Invoke-Checked { & $Python backend\scripts\test_postgres.py }
         Push-Location frontend\apps; try { Invoke-Checked { npm test } } finally { Pop-Location }
     }
+    "browser" { Invoke-Checked { & $Python -m pytest -q frontend\e2e } }
     "stop" { Invoke-Compose --profile routing stop; Write-Host "Stopped. The data is kept. A server started with 'backend' is stopped with Ctrl+C in its own window." }
 }
