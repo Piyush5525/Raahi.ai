@@ -3,7 +3,8 @@ import type { LngLat } from '@raahi/shared';
 import { iconPath } from '../components/icons';
 import { calm, covered, EMPTY, FEATURE_NAME, goalOf, HOME, LINE_COLOR, STATUS_COLOR, type Camera, type MapEngine, type Move, type Scene } from './engine';
 import { spotHtml, untangle } from './labels';
-import { AMBULANCE, at, carHtml, GOAL } from './marks';
+import { at, carHtml, GOAL, vanHtml } from './marks';
+import { prepareVan, vanReady } from './van';
 
 type Libs = [google.maps.MapsLibrary, google.maps.MarkerLibrary];
 let libs: Promise<Libs> | null = null, refused = false; const heard = new Set<() => void>();
@@ -38,6 +39,8 @@ export class GoogleCity implements MapEngine {
   private constructor(private map: google.maps.Map, private box: HTMLElement, private maps: google.maps.MapsLibrary, private marker: google.maps.MarkerLibrary, fail: () => void) {
     heard.add(fail); this.over = () => heard.delete(fail);
     this.areas = new maps.Data({ map }); this.areas.setStyle(f => ({ clickable: false, visible: (map.getZoom() ?? 0) >= 13, fillColor: '#4f55e0', fillOpacity: 0.12, strokeColor: '#4f55e0', strokeWeight: f.getGeometry()?.getType() === 'LineString' ? 3 : 2 }));
+    if (!vanReady()) void prepareVan().then(() => { if (this.box.isConnected && this.s !== EMPTY) this.setScene(this.s); });
+    map.addListener('heading_changed', () => { if (this.s !== EMPTY) this.setScene(this.s); });
     map.addListener('click', (e: google.maps.MapMouseEvent) => { if (e.latLng) this.s.onPlace([e.latLng.lng(), e.latLng.lat()]); });
     let near = false; map.addListener('zoom_changed', () => { const z = map.getZoom() ?? 0, n = z >= 13; if (n !== near) { near = n; this.areas.setStyle(this.areas.getStyle()); } box.classList.toggle('far', z < 11.5); box.classList.toggle('gates', z >= 15.5); });
     map.addListener('idle', () => { this.untangle(); if (this.s.traffic) this.s.onTraffic({ state: 'shown', at: 0 }); });
@@ -54,8 +57,8 @@ export class GoogleCity implements MapEngine {
     const pin = (id: string, ...a: Parameters<GoogleCity['put']> extends [string, ...infer R] ? R : never) => { keep.add(id); this.put(id, ...a); };
     for (const h of s.hospitals) { pin(`h:${h.id}`, h.at, `spot ${h.tone}`, spotHtml(h), h.name, () => this.s.onPick('hospital', h.id), false, h.tone === 'plain' ? 2 : 4); }
     for (const i of s.incidents) pin(`i:${i.id}`, at(i), `pin ${i.status}${i.id === s.selected ? ' on' : ''}${i.needsReview ? ' needs' : ''}`, `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${iconPath(i.status)}"/></svg>`, `${i.road}, ${i.status}`, () => this.s.onPick('incident', i.id), true, 5);
-    for (const t of s.trips) if (t.at) pin(`t:${t.id}`, t.at, `car${t.on ? ' on' : ''}${t.urgent ? ' urgent' : ''}`, carHtml(t), t.label, () => this.s.onPick('trip', t.id), false, 6);
-    if (s.car) pin('car', s.car.at, `car on${s.car.lost ? ' lost' : ''}`, AMBULANCE, 'Ambulance', undefined, false, 7);
+    for (const t of s.trips) if (t.at) pin(`t:${t.id}`, t.at, `car${t.on ? ' on' : ''}${t.urgent ? ' urgent' : ''}`, carHtml(t, this.map.getHeading() ?? 0), t.label, () => this.s.onPick('trip', t.id), false, 6);
+    if (s.car) pin('car', s.car.at, `car on${s.car.lost ? ' lost' : ''}`, vanHtml((s.car.heading ?? 90) - (this.map.getHeading() ?? 0)), 'Ambulance', undefined, false, 7);
     const goal = goalOf(s); if (goal) pin('goal', goal, 'goal', GOAL, 'Destination', undefined, true, 3);
     if (s.pin) pin('pin', s.pin, 'goal', GOAL, 'Chosen place', undefined, true, 8);
     for (const f of (s.features?.features ?? [])) if (f.geometry.type === 'Point') { const foot = !!f.properties.on_foot_only; pin(`g:${String(f.properties.id)}`, f.geometry.coordinates as LngLat, `gate${foot ? ' foot' : ''}`, '', `${FEATURE_NAME[String(f.properties.kind)] ?? 'Gate'}, not verified`, undefined, false, 1); }

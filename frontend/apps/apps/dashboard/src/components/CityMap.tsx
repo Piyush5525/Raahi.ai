@@ -5,6 +5,7 @@ import { EMPTY, HOME, MAP_NAME, shown, type Camera, type Coverage, type Layer, t
 import { renew } from '../fresh';
 import { Icon } from './icons';
 import { FlatCity } from '../model/flatCity';
+import { AHEAD_COLOR, measured } from '../model/ahead';
 
 export interface MapHandle { focus(p: LngLat, zoom?: number): void; fit(points: LngLat[]): void; move(m: Move): void; coverage(lines: LngLat[][]): Coverage | null; /** Back to what was shown last. */ recenter(): void; /** The cards over the map have changed: show the same subject in the free part, unless the person has moved the map. */ settle(): void; /** Rides behind one ambulance. null lets go. */ follow(id: string | null): void }
 export interface MapState {
@@ -39,13 +40,18 @@ export const missing = (c: MapConfig | null, done: boolean): Partial<Record<MapK
   ...(c?.mapbox_token ? {} : { mapbox: c?.off.mapbox ? SAVING : done ? 'No Mapbox token is set on the server.' : 'Asking the server.' }), ...(c?.google_maps_key ? {} : { google: c?.off.google ? SAVING : done ? 'No browser key for Google Maps is set on the server.' : 'Asking the server.' }),
 });
 
+/** The 3D city colours the chosen way itself. The other maps get the measured parts as lines on top of it. */
+const coloured = (kind: MapKind, s: Scene): Scene => {
+  const main = kind === 'city' ? undefined : s.lines.find(l => l.tone === 'main' && l.traffic);
+  return main ? { ...s, lines: [...s.lines, ...measured(main.line, main.traffic).map((p, n) => ({ id: `ahead${n}`, line: p.line, tone: 'seg' as const, color: AHEAD_COLOR[p.level] }))] } : s;
+};
 interface Props { kind: MapKind; scene: Partial<Scene>; layers: Layers; view: '3d' | 'top'; night: boolean; config: MapConfig | null; onFail(why: string): void; onTraffic(t: TrafficState): void }
 /** Draws the chosen map, and only that one. The place and the zoom are kept when the map changes; nothing else goes from one provider to another. */
 export const CityMap = forwardRef<MapHandle, Props>(function CityMap({ kind, scene, layers, view, night, config, onFail, onTraffic }, ref) {
   const [loose, setLoose] = useState(false), free = useRef(false), riding = useRef<string | null>(null), letGo = useCallback((on: boolean) => { free.current = on; setLoose(on); }, []);
   const box = useRef<HTMLDivElement>(null), engine = useRef<MapEngine | null>(null), camera = useRef<Camera>(HOME), wish = useRef<(() => void) | null>(null), early = useRef(false), [loading, setLoading] = useState(true), [note, setNote] = useState(''), [tries, setTries] = useState(0);
   useEffect(() => setTries(0), [kind]);
-  const whole = useMemo<Scene>(() => shown({ ...EMPTY, ...scene, follow: !!scene.follow && !loose, onTraffic: t => { onTraffic(t); scene.onTraffic?.(t); } }, layers), [scene, layers, onTraffic, loose]);
+  const whole = useMemo<Scene>(() => shown(coloured(kind, { ...EMPTY, ...scene, follow: !!scene.follow && !loose, onTraffic: t => { onTraffic(t); scene.onTraffic?.(t); } }), layers), [kind, scene, layers, onTraffic, loose]);
   const latest = useRef({ whole, view, night }); latest.current = { whole, view, night };
   // Google's day and night colours are fixed when its map is made
   const again = kind === 'google' ? night : false;

@@ -7,6 +7,9 @@ export interface CityTrip { id: string; line: LngLat[]; at: LngLat | null; to: L
   traffic?: AheadPart[];
   /** The last known place is old: the vehicle may be somewhere else by now. */
   old?: boolean;
+  /** Where it is heading, in degrees from north, when there is no line to follow. */ heading?: number;
+  /** It drives against the direction of its line. */ wrongWay?: boolean;
+  /** The road behind it is drawn by the page. */ behind?: boolean;
   /** Two short lines for the sign beside the vehicle. */
   big?: string; small?: string }
 /** Mapbox and the built-in models follow this, so the screens do not care which one is showing. */
@@ -16,9 +19,12 @@ export interface CityEngine { setTrips?(trips: CityTrip[], onPick: (id: string) 
 export type Tone = 'main' | 'other' | 'closed' | 'slow' | 'mark' | 'seg' | 'done' | 'road';
 export interface Spot { id: string; name: string; at: LngLat; tone: 'plain' | 'on' | 'from' | 'to' }
 /** `seg`: a stretch of the chosen way in the colour of its traffic (`color`), drawn on top of it. */
-export interface Line { id: string; line: LngLat[]; tone: Tone; color?: string; /** Dashed: a way that is blocked or uncertain. */ dash?: boolean }
+export interface Line { id: string; line: LngLat[]; tone: Tone; color?: string; /** Dashed: a way that is blocked or uncertain. */ dash?: boolean;
+  /** Written beside the way, for example its minutes. */ tag?: string;
+  /** Of the chosen way: how the traffic moves along it. */ traffic?: AheadPart[];
+  /** Simulated traffic only: how full the road is. */ jam?: TrafficLevel }
 /** What a map needs to know of a road report. */
-export type Mark = Pick<Incident, 'id' | 'path' | 'status' | 'road' | 'needsReview'>;
+export type Mark = Pick<Incident, 'id' | 'path' | 'status' | 'road' | 'needsReview'> & { /** Written on its sign. */ text?: string; /** Vehicles have met there. */ crash?: boolean };
 export interface TrafficState { state: 'loading' | 'shown' | 'nothing' | 'failed'; at: number }
 export type TrafficLevel = 'low' | 'moderate' | 'heavy' | 'severe' | 'closed' | 'none';
 export type MapKind = 'city' | 'mapbox' | 'google' | 'osm' | 'cesium';
@@ -49,7 +55,7 @@ export function covered(): { left: number; right: number; top: number; bottom: n
 export interface Scene {
   hospitals: Spot[]; features: Geo | null; incidents: Mark[]; selected: string; trips: CityTrip[]; lines: Line[];
   /** The vehicle of the simulation or of the driver. `lost`: only its last known place is known. */
-  car: { at: LngLat; lost: boolean; /** Where it is heading, in degrees from north: a followed map turns with it. */ heading?: number } | null;
+  car: { at: LngLat; lost: boolean; /** Where it is heading, in degrees from north: a followed map turns with it. */ heading?: number; /** Two short lines for its sign. */ big?: string; small?: string } | null;
   /** The road the vehicle has driven already. */
   behind?: LngLat[] | null;
   /** Keep the camera on the vehicle. */

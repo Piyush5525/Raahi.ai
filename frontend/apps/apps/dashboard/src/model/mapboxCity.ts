@@ -4,7 +4,8 @@ import mapboxgl from 'mapbox-gl';
 import { iconPath } from '../components/icons';
 import { calm, covered, EMPTY, goalOf, FEATURE_NAME, HOME, LINE_COLOR, STATUS_COLOR, TRAFFIC_COLOR, type Camera, type Coverage, type MapEngine, type Move, type Scene } from './engine';
 import { spotHtml, untangle } from './labels';
-import { AMBULANCE, at, carHtml, GOAL } from './marks';
+import { at, carHtml, GOAL, vanHtml } from './marks';
+import { prepareVan, vanReady } from './van';
 
 const CAMERA = { ...HOME, pitch: 52, bearing: -20 };
 const none: FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -66,7 +67,7 @@ export class MapboxCity implements MapEngine {
     if (first || s.lines !== old.lines) this.put('lines', [...s.lines].sort((a, b) => ORDER.indexOf(a.tone) - ORDER.indexOf(b.tone)).filter(l => l.line.length > 1).map(l => lineOf(l.line, { tone: l.tone, color: l.color ?? LINE_COLOR[l.tone] })));
     if (first || s.incidents !== old.incidents || s.selected !== old.selected) this.drawIncidents();
     if (first || s.trips !== old.trips) this.drawTrips();
-    if (first || s.car !== old.car) this.single('car', s.car?.at ?? null, `car on ${s.car?.lost ? 'lost' : ''}`, AMBULANCE, 'center');
+    if (first || s.car !== old.car) this.single('car', s.car?.at ?? null, `car on ${s.car?.lost ? 'lost' : ''}`, vanHtml((s.car?.heading ?? 90) - this.map.getBearing()), 'center');
     if (first || s.pin !== old.pin) this.single('pin', s.pin, 'goal', GOAL, 'bottom');
     if (first ? s.traffic : s.traffic !== old.traffic) this.drawTraffic();
     if (s.follow && s.car && !s.car.lost && Date.now() - this.followed > 900) { this.followed = Date.now(); this.map.easeTo({ center: s.car.at, zoom: Math.max(this.map.getZoom(), 14.6), duration: calm() ? 0 : 900, easing: t => t }); }
@@ -111,7 +112,7 @@ export class MapboxCity implements MapEngine {
       if (!t.at) continue;
       let m = this.cars.get(t.id);
       if (!m) { const b = document.createElement('button'); b.addEventListener('click', e => { e.stopPropagation(); this.s.onPick('trip', t.id); }); m = new mapboxgl.Marker({ element: b }).setLngLat(t.at).addTo(this.map); this.cars.set(t.id, m); }
-      m.setLngLat(t.at); const el = m.getElement(), html = carHtml(t); if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } el.classList.add('car'); el.classList.toggle('on', t.on); el.classList.toggle('urgent', t.urgent); el.setAttribute('aria-label', t.label);
+      m.setLngLat(t.at); const el = m.getElement(), html = carHtml(t, this.map.getBearing()); if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } el.classList.add('car'); el.classList.toggle('on', t.on); el.classList.toggle('urgent', t.urgent); el.setAttribute('aria-label', t.label);
     }
     this.single('goal', goalOf(this.s), 'goal', GOAL, 'bottom');
   }

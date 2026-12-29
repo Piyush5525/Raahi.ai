@@ -7,6 +7,7 @@ import { base, FONT } from './cityStyle';
 import { calm, covered, EMPTY, FEATURE_NAME, goalOf, HOME, LINE_COLOR, STATUS_COLOR, type Camera, type MapEngine, type Move, type Scene } from './engine';
 import { inside, LAND } from './edge';
 import { obstacles } from './labels';
+import { headingOn, prepareVan, sideOf, vanPictures, vanReady } from './van';
 import { Room } from './roadNames';
 
 setWorkerUrl(workerUrl);
@@ -41,7 +42,7 @@ export class VectorCity implements MapEngine {
     m.on('style.load', () => { if (up) return; up = true; this.build(); });
     m.on('click', (e: MapMouseEvent) => this.tap([e.point.x, e.point.y]));
     m.on('mousemove', e => { const f = this.ready ? m.queryRenderedFeatures([[e.point.x - 3, e.point.y - 3], [e.point.x + 3, e.point.y + 3]], { layers: ['spot', 'end', 'report', 'bundle', 'car', 'hit'] }) : []; c.style.cursor = f.length ? 'pointer' : ''; });
-    m.on('rotate', () => document.documentElement.style.setProperty('--turn', `${-m.getBearing()}deg`)); m.on('move', () => this.around()); m.on('moveend', () => this.sidesNow());
+    m.on('rotate', () => document.documentElement.style.setProperty('--turn', `${-m.getBearing()}deg`)); m.on('move', () => this.around()); m.on('rotateend', () => { const k = sideOf(m.getBearing()); if (k !== this.side) { this.side = k; this.show(this.s); } }); m.on('moveend', () => this.sidesNow());
     this.watch = new ResizeObserver(() => m.resize()); this.watch.observe(box);
   }
   private images() {
@@ -52,6 +53,7 @@ export class VectorCity implements MapEngine {
     add('arrow', picture(14, 14, g => { g.strokeStyle = '#ffffff'; g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(4, 9.6); g.lineTo(7, 4.6); g.lineTo(10, 9.6); g.stroke(); }));
     add('h', round(30, '#ffffff', '#d93636', 'H', '#c2202e')); add('from', round(40, '#0b6b40', '#fff', 'A', '#fff')); add('to', round(40, '#b3202c', '#fff', 'B', '#fff')); add('on', round(40, '#4f55e0', '#fff', 'H', '#fff')); add('goal', round(36, '#b3202c', '#fff', '+', '#fff')); add('pin', round(34, '#4f55e0', '#fff', '+', '#fff'));
     for (const [k, s] of Object.entries({ closed: '–', partial: '!', uncertain: '?', open: '✓' })) for (const big of ['', '-big']) add(`${k}${big}`, round(big ? 38 : 29, k === 'partial' ? '#a85f00' : k === 'open' ? '#157a52' : STATUS_COLOR[k as 'open'], '#fff', s, '#fff'));
+    vanPictures().forEach((p, k) => add(`van${k}`, p.data));
     add('van', van('#4a50d9', 42)); add('van-urgent', van('#b82626', 42)); add('gate', picture(12, 12, g => { g.beginPath(); g.arc(6, 6, 4, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#4f55e0'; g.stroke(); }));
   }
   /** What RAAHI itself shows: over the ground and the buildings, with its marks before every name of the map. */
@@ -79,6 +81,7 @@ export class VectorCity implements MapEngine {
     add({ id: 'end', type: 'symbol', source: 'spots', filter: tone('from', 'to', 'on', 'goal', 'pin'), layout: { 'icon-image': ['get', 'tone'], 'icon-allow-overlap': true } });
     add({ id: 'car', type: 'symbol', source: 'cars', filter: ['==', ['geometry-type'], 'Point'], layout: { 'icon-image': ['get', 'icon'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': ['get', 'size'] }, paint: { 'icon-opacity': ['get', 'seen'] } });
     this.ready = true; this.show(); this.beat();
+    if (!vanReady()) void prepareVan().then(() => { if (!this.gone) { this.images(); this.show(); } });
   }
   private put(id: (typeof SOURCES)[number], features: GeoJSON.Feature[]) { (this.m.getSource(id) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features }); }
   private show(was: Scene | null = null) {
@@ -96,9 +99,12 @@ export class VectorCity implements MapEngine {
       const rank = { closed: 3, partial: 2, uncertain: 1, open: 0 };
       this.put('reports', s.incidents.map(i => feature('Point', lineLength(i.path) > 0 ? pointAt(i.path, lineLength(i.path) * 0.4) : i.path[0], { id: i.id, icon: `${i.status}${i.id === s.selected ? '-big' : ''}`, rank: rank[i.status] })));
     }
-    this.put('cars', [...(s.behind && s.behind.length > 1 ? [feature('LineString', s.behind, { color: n ? '#565c94' : '#aab0d2' })] : []), ...s.trips.filter(t => t.at).map(t => feature('Point', t.at, { id: t.id, icon: t.urgent ? 'van-urgent' : 'van', size: t.on ? 1 : 0.78, seen: 1 })), ...(s.car ? [feature('Point', s.car.at, { id: '', icon: 'van', size: 1.08, seen: s.car.lost ? 0.45 : 1 })] : [])]);
+    this.put('cars', [...(s.behind && s.behind.length > 1 ? [feature('LineString', s.behind, { color: n ? '#565c94' : '#aab0d2' })] : []), ...s.trips.filter(t => t.at).map(t => feature('Point', t.at, { id: t.id, ...this.van(headingOn(t.line, t.at!, t.heading), t.urgent), ...(vanReady() ? { size: t.on ? 1.15 : 0.8 } : { size: t.on ? 1 : 0.78 }), seen: 1 })), ...(s.car ? [feature('Point', s.car.at, { id: '', ...this.van(s.car.heading ?? headingOn(s.lines.find(l => l.tone === 'main')?.line, s.car.at), false), size: vanReady() ? 1.2 : 1.08, seen: s.car.lost ? 0.45 : 1 })] : [])]);
     if (!was || was.hospitals !== s.hospitals || was.pin !== s.pin || was.trips !== s.trips || was.lines !== s.lines) { this.sides.clear(); this.sidesNow(true); }
   }
+  private side = -1;
+  /** The picture of the ambulance that fits its direction and the turn of the map. */
+  private van(heading: number, urgent: boolean) { return { icon: vanReady() ? `van${sideOf(heading - this.m.getBearing())}` : urgent ? 'van-urgent' : 'van' }; }
   private spots() {
     const s = this.s, n = this.night, ink = n ? '#e3e6ff' : '#2c3160', halo = n ? '#10132f' : '#ffffff', goal = goalOf(s);
     this.put('spots', [...s.hospitals.map(h => feature('Point', h.at, { id: h.id, name: h.name, tone: h.tone, pill: `name-${h.tone}${n ? '-n' : ''}`, ink, halo, side: this.sides.get(h.id) ?? 'below' })), ...(goal ? [feature('Point', goal, { id: '', tone: 'goal' })] : []), ...(s.pin ? [feature('Point', s.pin, { id: '', tone: 'pin' })] : [])]);

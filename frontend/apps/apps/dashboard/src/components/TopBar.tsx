@@ -2,6 +2,7 @@ import { clock } from '@raahi/shared';
 import { MapMenu } from './MapMenu';
 import { Icon } from './icons';
 import { useShell } from './shell';
+import { MuteButton } from '../language/LanguagePicker';
 
 interface Props {
   title: string; online: boolean;
@@ -40,6 +41,7 @@ export function TopBar({ title, online, view, onView, onNight, live, sheet, find
       </div>}
       <span className="space" />
       {!sheet && <MapMenu />}
+      <MuteButton />
       <button className="glass-panel bar square" aria-label={night ? 'Use day display' : 'Use night display'} onClick={onNight}><Icon name={night ? 'sun' : 'moon'} /></button>
       <span className="glass-panel bar time"><i className={online ? 'live' : 'live bad'} /><b>{clock()}</b> {new Date().toLocaleDateString('en-IN', { weekday: 'short' })}</span>
       {action && <button className="main send next" onClick={action.run}>{action.text}</button>}

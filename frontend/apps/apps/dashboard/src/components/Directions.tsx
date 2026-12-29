@@ -1,4 +1,6 @@
 import { lineLength, locateOnLine, pointAt, type LngLat, type TurnStep } from '@raahi/shared';
+import { fill, useWordsFor } from '../language/driver';
+import { farWords, turnWords } from '../language/way';
 import './directions.css';
 
 const ARROW = {
@@ -41,15 +43,17 @@ export const far = (m: number) => (round(m) > 0 && round(m) < 1000 ? `${round(m)
 export const drivenOn = (line: LngLat[], at: LngLat | null) => (at && line.length > 1 ? locateOnLine(line, at).km * 1000 : 0);
 
 /** The next turn in large letters. `driven` and `whole`: metres from the start of the way. */
-export function TurnBanner({ steps, driven, whole, simulated }: { steps: TurnStep[]; driven: number; whole: number; simulated?: boolean }) {
-  const left = steps.filter(s => s.m > driven - 5), [next, then] = left, goal = Math.max(0, whole - driven);
+export function TurnBanner({ steps, driven, whole, simulated, staff }: { steps: TurnStep[]; driven: number; whole: number; simulated?: boolean; /** Staff read English, whatever language this device speaks. */ staff?: boolean }) {
+  const { t, lang } = useWordsFor(simulated || staff ? 'staff' : 'driver'), left = steps.filter(s => s.m > driven - 5), [next, then] = left, goal = Math.max(0, whole - driven);
+  const what = (s: TurnStep) => (lang === 'en' ? words(s) : s.text || turnWords(t, s.turn, s.road));
+  const wait = next ? next.m - driven : goal;
   return (
-    <section className="turnbar" aria-label={simulated ? 'Next turn of the simulated ambulance' : 'Next turn'} data-turn={next?.turn ?? 'goal'}>
+    <section className="turnbar" aria-label={simulated ? 'Next turn of the simulated ambulance' : t.nextTurn} data-turn={next?.turn ?? 'goal'}>
       <TurnArrow turn={next?.turn ?? 'goal'} />
       <div>
-        <b>{next ? (next.m - driven < 15 ? 'Now' : `In ${far(next.m - driven)}`) : goal < 30 ? 'Arriving' : `In ${far(goal)}`}</b>
-        <span>{next ? words(next) : 'The hospital'}</span>
-        {next && <small>{then ? <>Then: {words(then)}</> : 'Then: the hospital'}</small>}
+        <b>{next && wait < 15 ? t.atOnce : !next && goal < 30 ? t.arriving : fill(t.inM, { m: lang === 'en' ? far(wait) : farWords(t, wait) })}</b>
+        <span>{next ? what(next) : t.theHospital.replace(/^./, c => c.toUpperCase())}</span>
+        {next && <small>{fill(t.then, { what: then ? what(then) : t.theHospital })}</small>}
       </div>
     </section>
   );
