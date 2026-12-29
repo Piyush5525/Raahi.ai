@@ -33,6 +33,8 @@ export interface Incident {
   status: RoadStatus;
   needsReview: boolean;
   stage?: ReportStage;
+  /** How soon an operator should look at it, worked out by the server, with its reasons. */
+  priority?: { level: string; reasons: string[] };
   delayMinutes: number;
   blockedLanes: boolean[];
   vehicleClass: VehicleClass;

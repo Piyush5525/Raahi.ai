@@ -1,6 +1,7 @@
 import { ApiError, ConflictError } from './api';
 import type * as Raw from './backendTypes';
 import type { TransferTraffic } from './care';
+import type { GateMark, GateRow, GuidedTrip, MapGate, MovingAmbulance, ReadReport, ReaderStatus } from './roadTypes';
 
 /** The real addresses of the RAAHI server (backend/src). Every screen and both adapters (httpApi, httpCare) go through here. */
 export type Role = Raw.LoginOut['role'];
@@ -23,13 +24,13 @@ export interface RoadIncident {
   segments?: Segment[]; choices?: { road: string; directions: Way[] }[]; reports?: RoadReport[]; audit?: { at: string; actor: string; role: string; action: string; reason: string }[]; section?: Section | null;
 }
 export interface RoadDecision { action: 'request_evidence' | 'open' | 'partial' | 'close' | 'uncertain' | 'reopen'; reason: string; expected_version: number; road?: string; direction?: string }
-export interface NewReport { lat: number; lon: number; type: string; passability: string; direction?: string; road_id?: string; note?: string; report_id?: string; observed_at?: string; stopped_or_passenger?: boolean }
+export interface NewReport { lat: number; lon: number; type: string; passability: string; direction?: string; road_id?: string; note?: string; report_id?: string; observed_at?: string; stopped_or_passenger?: boolean; /** The text that the form was filled from by the report reader. */ ai_text?: string }
 
 export interface TripRoute { version: number; coords: LatLon[]; metres: number; eta_s: number; eta_low_s: number; eta_high_s: number; turns: { in_m: number; action: string; road: string }[]; label: string }
-export interface TripAlert { id: string; kind: string; version?: number; road?: string; type?: string; confirmed?: boolean; cause?: string; keep_old?: boolean; wrong_way?: boolean; withdrawn?: boolean; assumed_delay_s?: number | null }
+export interface TripAlert { id: string; kind: string; version?: number; road?: string; type?: string; confirmed?: boolean; cause?: string; keep_old?: boolean; wrong_way?: boolean; withdrawn?: boolean; assumed_delay_s?: number | null; locked_gate?: boolean; kept?: boolean; last_known?: boolean; old_s?: number; new_s?: number; delta_s?: number | null }
 export interface TripView {
   id: string; status: string; position: { lat: number; lon: number } | LatLon | null; route: TripRoute | null; message: string; gps_ok: boolean; arrived: boolean;
-  offer: { id: number; saving_s: number; eta_s: number; coords: LatLon[] } | null; alerts: TripAlert[]; next_turn: { in_m: number; action: string; road: string } | null; closed: LatLon[][]; revision: number;
+  offer: { id: number; saving_s: number; eta_s: number; coords: LatLon[]; cause?: string; old_s?: number; new_s?: number; gates?: MapGate[] } | null; alerts: TripAlert[]; next_turn: { in_m: number; action: string; road: string } | null; closed: LatLon[][]; revision: number; gates?: MapGate[]; position_age_s?: number | null;
 }
 
 export interface HospitalPlace {
@@ -108,7 +109,7 @@ export interface SimShown { id: number; kind: SimKind; what: string; edges: numb
 export interface SimPlan { mode: 'simulation'; simulated: true; routes: SimWay[]; present: { passable: boolean; eta_s: number | null; metres: number; legs: SimLeg[]; delay_s: number; steps?: TurnStep[] } | null; advice: Advice[]; decision: SimDecision | null; events: SimShown[]; label: string }
 export interface SimRequest { origin: string; destination: string; events?: SimEvent[]; at?: { edge: number; offset: number; before: number[] }; current?: number[]; /** Simulated seconds since the way was last changed. */ since_change_s?: number }
 export interface SimSegment { edge: number; road: string; direction: string; coords: LatLon[]; metres: number }
-export interface CaseRoute { case_id: string; coords: LatLon[]; to: string | null; on_road_map?: boolean; estimate: Raw.Estimate | null; /** Null when no road is followed. */ traffic?: TransferTraffic | null; steps?: TurnStep[] }
+export interface CaseRoute { case_id: string; coords: LatLon[]; to: string | null; on_road_map?: boolean; estimate: Raw.Estimate | null; /** Null when no road is followed. */ traffic?: TransferTraffic | null; steps?: TurnStep[]; /** Mapped gates on the way that nobody has marked open. */ gates?: MapGate[]; /** The last places of the phone run against a one-way road. */ wrong_way?: boolean }
 
 const enc = encodeURIComponent;
 /** What the server says, as one sentence for a person. */
@@ -173,6 +174,14 @@ export class Backend {
   sendPosition(id: string, p: Raw.PositionIn) { return this.post<Raw.PositionOut>(this.at(id, '/position'), p); }
   /** A SIMULATED ambulance drives this case. Only while the server is in demo mode. */
   simulatedDrive(id: string, action: 'start' | 'stop', speed = 10) { return this.post<Raw.SimulateOut>(`/api/demo/cases/${enc(id)}/drive`, { action, speed, auto_steps: false }); }
+  /** Average times of finished transfers. Real and simulated ones apart. */
+  times() { return this.get<Raw.AveragesOut>('/api/times'); }
+  audit(id: string) { return this.get<Raw.AuditOut>(this.at(id, '/audit')).then(r => r.entries); }
+  /** Whether the note reader is there. */
+  aiStatus() { return this.get<Raw.AiStatus>('/api/ai'); }
+  /** The reader fills in what a note says. It never chooses the priority or the hospital. `typed`: fields a person has touched. */
+  readNote(text: string, typed: Raw.ReadingIn['typed'] = []) { return this.post<Raw.NoteReading>('/api/referrals/note-readings', { text, typed }); }
+  noteReading(id: string, typed: string[] = []) { return this.get<Raw.NoteReading>(`/api/referrals/note-readings/${enc(id)}?${typed.map(t => `typed=${enc(t)}`).join('&')}`); }
   alerts(openOnly = true) { return this.get<Raw.AlertsOut>(`/api/alerts?open_only=${openOnly}`).then(r => r.alerts); }
   alertAction(id: string, action: Raw.AlertIn['action']) { return this.post<Raw.AlertOut>(`/api/alerts/${enc(id)}/action`, { action }); }
 
@@ -183,12 +192,23 @@ export class Backend {
   report({ road, ...r }: NewReport & { road?: string }) { if (road && road !== 'unnamed road') r.note = `On ${road}.${r.note ? ` ${r.note}` : ''}`.slice(0, 280); return this.post<{ status: string; incident_id?: string; report_id?: string }>('/reports', r); }
   roadsAt(lat: number, lon: number, direction = 'unknown') { return this.get<{ roads: string[] }>(`/reports/roads_at?lat=${lat}&lon=${lon}&direction=${direction}`).then(r => r.roads); }
 
+  reader() { return this.get<ReaderStatus>('/reports/reader'); }
+  readReport(text: string, lat: number, lon: number) { return this.call<ReadReport>('POST', '/reports/read', { text, lat, lon }, 40000); }
+  /** Gates that need attention, or with words those that match them (at most 50). */
+  gates(query = '') { return this.get<{ gates: GateRow[] }>(`/gates?q=${enc(query)}`).then(r => r.gates); }
+  markGate(id: string, m: GateMark) { return this.post<GateRow>(`/gates/${enc(id)}/status`, m); }
+  movingAmbulances() { return this.get<{ ambulances: MovingAmbulance[]; as_of: string }>('/v1/roads/ambulances').then(r => r.ambulances); }
+  guidedTrips() { return this.get<{ trips: GuidedTrip[] }>('/ops/trips').then(r => r.trips); }
+
   /* a guided trip of a driver */
   startTrip(origin: LatLon, destination: LatLon) { const p = ([lat, lon]: LatLon) => ({ lat, lon }); return this.post<TripView>('/trips', { origin: p(origin), destination: p(destination) }); }
   trip(id: string) { return this.get<TripView>(`/trips/${enc(id)}`); }
   tripLocation(id: string, l: { seq: number; lat?: number; lon?: number; gps_lost?: boolean; heading?: number }) { return this.post<TripView>(`/trips/${enc(id)}/location`, l); }
   endTrip(id: string) { return this.post<TripView>(`/trips/${enc(id)}/end`); }
   detour(id: string, offer_id: number, accept: boolean) { return this.post<TripView>(`/trips/${enc(id)}/detour`, { offer_id, accept }); }
+  keepOldRoute(id: string) { return this.post<TripView>(`/trips/${enc(id)}/keep`); }
+  /** SIMULATED traffic on a practice trip. */
+  practiceTraffic(id: string, level: 'slow' | 'heavy' | 'clear', road?: string) { return this.post<TripView>(`/trips/${enc(id)}/demo-traffic`, { level, ...(road ? { road } : {}) }); }
 
   /* Gurugram map */
   hospitals() { return this.get<{ hospitals: HospitalPlace[] }>('/v1/hospitals').then(r => r.hospitals); }

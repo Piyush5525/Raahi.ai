@@ -11,6 +11,7 @@ export * from './validate';
 export * from './care';
 export * from './httpCare';
 export * from './backend';
+export * from './roadTypes';
 export type * as Raw from './backendTypes';
 export * from './words';
 export * from './journey';
