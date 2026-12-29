@@ -15,6 +15,14 @@ from world import COMPASS, DESK, PHONE, SMALL, choose_ends, phase, said, shot, s
 READABLE = (Path(__file__).parent / "readable.js").read_text(encoding="utf-8")
 
 
+def nothing_covered(page):
+    """Signs and bars do not lie over each other once the map has come to rest."""
+    under = lambda: [f for f in page.evaluate(READABLE)[1] if f.startswith(("sign under", "overlap"))]
+    if under():
+        page.wait_for_timeout(1500)
+    assert not under()
+
+
 def figure(page, name):
     return page.locator(f"[data-figure={name}]")
 
@@ -34,11 +42,8 @@ def test_a_whole_drive_from_the_preview_to_the_arrival(demo, size):
     version(page, 1)
     first = demo.trip()["position"]
     expect(page.locator(".turnbar")).to_be_visible()
+    nothing_covered(page)
     shot(page, f"drive_on_the_way_{size[0]}")
-    under = lambda: [f for f in page.evaluate(READABLE)[1] if f.startswith(("sign under", "overlap"))]
-    if under():
-        page.wait_for_timeout(1200)
-    assert not under()
     page.wait_for_timeout(3000)
     assert demo.trip()["position"] != first, "the ambulance does not move"
     phase(page, "ended", timeout=240_000)
@@ -456,6 +461,7 @@ def test_everything_is_said_and_shown_in_hindi(demo, night):
     said(page, "आगे भारी ट्रैफ़िक")
     assert {s["lang"] for s in page.evaluate("window.__spoken")} == {"hi-IN"}
     expect(figure(page, "time")).to_contain_text("मिनट")
+    nothing_covered(page)
     shot(page, f"drive_hindi_{'night' if night else 'day'}")
 
 
