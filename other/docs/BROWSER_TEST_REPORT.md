@@ -8,7 +8,7 @@ New tests in `frontend/e2e` replace the 58 tests of the older screens, which are
 
 | Tests | Result |
 |---|---|
-| New browser tests | 161 of 163. The two that fail are one fault, by day and by night: in the Hindi practice drive on a phone, the time sign lies partly under the small word "Clear". Most were run again after the last change; the owner then stopped further test runs |
+| New browser tests | 163 of 163, each in its latest run; after the last small repairs only the tests of what they touched were repeated. Most were run again after the last change; the owner then stopped further test runs |
 | Server, rules, roads, ML | 1,861 of 1,861 |
 | The transfer rules on PostgreSQL | 669 of 669 |
 | Shared client | 67 of 67 |

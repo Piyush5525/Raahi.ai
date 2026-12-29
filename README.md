@@ -280,7 +280,7 @@ Results of 29 December 2026, on the code of this page:
 | Server, rules, roads and ML | 1,861 of 1,861 |
 | The transfer rules once more on PostgreSQL | 669 of 669 |
 | Shared client of web and phone | 67 of 67 |
-| Screens in a browser: six roles, a whole transfer, driving, maps, simulation, four screen sizes, day and night | 161 of 163. The two that fail are one fault, by day and by night: in the Hindi practice drive on a phone, the time sign lies partly under the small word "Clear" |
+| Screens in a browser: six roles, a whole transfer, driving, maps, simulation, four screen sizes, day and night | 163 of 163, each in its latest run; after the last small repairs only the tests of what they touched were repeated |
 
 The tests use made-up patients and a database that is thrown away. They ask no paid service. Passing tests show that the program does what it should; they say nothing about travel times on real roads. More: [BROWSER_TEST_REPORT.md](other/docs/BROWSER_TEST_REPORT.md).
 

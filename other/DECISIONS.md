@@ -440,3 +440,4 @@ Phase 6 (28 December 2026):
 258. The list of patients keeps its height and the page scrolls: with five finished transfers the average times had pressed it to one line. Signs on the map move out from under bars and above the sheet of a phone; names of places that would be half covered are left out. The browser tests now measure both.
 259. The pictures in `frontend/results/redesign` are WebP: smaller than PNG without changed colours.
 260. When a practice drive is ended, the screen first waits for the place that is on its way to the server, and sends no more. Before, a late place was refused and could look like a fault.
+261. Simulation on a computer: one row over the time line (colours left, legend right), Re-center alone above it, and signs keep clear of it. The word SIMULATED is no longer repeated in the key, because the badge "SIMULATION ONLY" and the sign of the ambulance say it.

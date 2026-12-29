@@ -71,6 +71,7 @@ export class ThreeCity {
     let left = 34, right = w - 34, top = w < 900 && (document.querySelector('.traffickey') || this.ways.pins.length) ? 124 : 96, bottom = h - 40;
     if (w >= 900) {
       for (const p of this.panels) {
+        if (p.soft) continue;
         if (p.b < 90) top = Math.max(top, p.b + 60);  // room for the name of a hospital
         else if (p.t < 130 && p.b < 270 && p.l > 200 && p.r < w - 200) top = Math.max(top, p.b + 30);  // the next turn
         else if (p.t > h * 0.6) bottom = Math.min(bottom, p.t - 34);
@@ -78,6 +79,7 @@ export class ThreeCity {
         else if (p.r - p.l > 200 && p.r > w - 40 || p.r - p.l < 70 && p.l > w / 2) right = Math.min(right, p.l - 34);
       }
     } else for (const p of this.panels) {
+      if (p.soft) continue;
       if (p.r - p.l < 70 && p.l > w / 2 && p.t > 80) right = Math.min(right, p.l - 14);
       else if (p.t > 60 && p.t < 130 && p.b < h * 0.65) top = Math.max(top, p.b + 24);  // the next turn, or a notice
     }
@@ -90,12 +92,13 @@ export class ThreeCity {
   }
   /** How far down the map can be seen: on a phone it goes on a little under the sheet. */
   private end = 0;
-  private panels: { l: number; t: number; r: number; b: number }[] = []; private measuredAt = 0;
-  /** Where bars and panels cover the map now. */
+  /** soft: signs keep clear of it, but the camera does not move for it. */
+  private panels: { l: number; t: number; r: number; b: number; soft?: boolean }[] = []; private measuredAt = 0;
+  /** Where bars and panels cover the map now. On a phone the cards are in the sheet, also those that are scrolled out of sight. */
   private measure() {
     const o = this.el.getBoundingClientRect(), sheet = o.width < 900 ? document.querySelector('.ui .cols')?.getBoundingClientRect() : null; this.measuredAt = performance.now();
     this.end = sheet && sheet.width > o.width * 0.8 && sheet.top > o.top + 80 ? Math.min(o.height, sheet.top - o.top) : o.height;
-    return [...document.querySelectorAll('.topbar > *, .side, .col.left > .card, .col.right > .card, .zoom, .nexthour, .simline, .mapkey, .turnbar, .simonly, .demo, .traffickey, .mapcredit, .dock')].map(e => e.getBoundingClientRect()).filter(r => r.width > 4 && r.height > 4 && r.top < o.bottom).map(r => ({ l: r.left - o.left, t: r.top - o.top, r: r.right - o.left, b: r.bottom - o.top })).concat(this.end < o.height ? [{ l: 0, t: this.end, r: o.width, b: o.height + 200 }] : []);
+    return [...document.querySelectorAll('.topbar > *, .side, .col.left > .card, .col.right > .card, .zoom, .nexthour, .simline, .mapkey, .turnbar, .simonly, .demo, .traffickey, .mapcredit, .dock, .recentre')].filter(e => o.width >= 900 || !e.matches('.side, .card')).map(e => ({ r: e.getBoundingClientRect(), soft: e.matches('.recentre') })).filter(({ r }) => r.width > 4 && r.height > 4 && r.top < o.bottom).map(({ r, soft }) => ({ soft, l: r.left - o.left, t: r.top - o.top, r: r.right - o.left, b: r.bottom - o.top })).concat(this.end < o.height ? [{ l: 0, t: this.end, r: o.width, b: o.height + 200, soft: false }] : []);
   }
   private place(x: number, z: number, d: number, yaw: number, tilt: number, smooth = true) {
     const to = new THREE.Vector3(x, 0, z), a = (yaw * Math.PI) / 180, t = (tilt * Math.PI) / 180;
