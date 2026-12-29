@@ -23,7 +23,12 @@ import { OverviewPage } from './pages/OverviewPage';
 import { ReportPage } from './pages/ReportPage';
 import { SimulatorDoor } from './pages/SimulatorDoor';
 import { SourcesPage } from './pages/SourcesPage';
+import { PracticePage } from './driver/PracticePage';
+import { useWords } from './language/driver';
+import { LiveProvider } from './live';
 import { ShareProvider } from './share';
+import { GatesPage } from './traffic/GatesPage';
+import { ReportWatch } from './traffic/ReportWatch';
 import { ActivityLog } from './traffic/ActivityLog';
 import { RoadsPage } from './traffic/RoadsPage';
 
@@ -48,6 +53,8 @@ const PAGE: Record<string, Page> = {
   sources: { id: 'sources', name: 'Data sources', short: 'Sources', icon: 'feed', show: r => <SourcesPage role={r} /> },
   journeys: { id: 'journeys', name: 'Test journeys', short: 'Journeys', icon: 'route', show: () => <JourneysPage /> },
   sim: { id: 'simulation', name: 'Simulation', short: 'Simulation', icon: 'flask', show: () => <SimulationPage /> },
+  practice: { id: 'practice', name: 'Practice drive', short: 'Practice', icon: 'route', show: () => <PracticePage /> },
+  gates: { id: 'gates', name: 'Gates', short: 'Gates', icon: 'gate', show: () => <GatesPage /> },
   door: { id: 'simulation', name: 'Simulation', short: 'Simulate', icon: 'flask', show: () => <SimulatorDoor /> },
   map: { id: 'map', name: 'Routes and traffic', short: 'Routes', icon: 'route', show: r => <MapPage role={r} /> },
 };
@@ -55,18 +62,21 @@ const PAGE: Record<string, Page> = {
 const PAGES: Record<Account, Page[]> = {
   sending_hospital: [PAGE.transfers, PAGE.patients, PAGE.send, PAGE.map, PAGE.overview, PAGE.account], receiving_hospital: [PAGE.transfers, PAGE.patients, PAGE.beds, PAGE.map, PAGE.overview, PAGE.account],
   ambulance_service: [PAGE.transfers, PAGE.list, PAGE.fleet, PAGE.map, PAGE.door, PAGE.overview, PAGE.account], driver: [PAGE.drive, PAGE.report, PAGE.account],
-  operator: [PAGE.roads, PAGE.report, PAGE.map, PAGE.door, PAGE.log, PAGE.overview, PAGE.account], authority: [PAGE.alerts, PAGE.roads, PAGE.report, PAGE.map, PAGE.door, PAGE.overview, PAGE.account],
+  operator: [PAGE.roads, PAGE.report, PAGE.gates, PAGE.map, PAGE.door, PAGE.log, PAGE.overview, PAGE.account], authority: [PAGE.alerts, PAGE.roads, PAGE.report, PAGE.gates, PAGE.map, PAGE.door, PAGE.overview, PAGE.account],
 };
 
 const KEY = 'raahi.session';
 const isSession = (s: unknown): s is Session => !!s && typeof (s as Session).token === 'string' && String((s as Session).account) in PAGES;
 const load = (): Session | null => { try { const s: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? 'null'); return isSession(s) ? s : null; } catch { return null; } };
-/** The older pages on this server read their own names, so one sign-in opens them too. */
-const OLDER = ['raahi.gurugram', 'raahi_transfer_session'];
-const save = (s: Session | null) => { try { const old = s && JSON.stringify({ token: s.token, role: s.account, username: s.name }); if (s) sessionStorage.setItem(KEY, JSON.stringify(s)); else sessionStorage.removeItem(KEY); for (const k of OLDER) if (old) sessionStorage.setItem(k, old); else sessionStorage.removeItem(k); } catch { /* private window */ } };
+const save = (s: Session | null) => { try { if (s) sessionStorage.setItem(KEY, JSON.stringify(s)); else sessionStorage.removeItem(KEY); } catch { /* private window */ } };
 
-/** A driver's place goes on being sent while the driver moves between the pages. */
-const Around = ({ role, children }: { role: Account; children: ReactNode }) => (role === 'driver' ? <ShareProvider>{children}</ShareProvider> : <>{children}</>);
+/** What goes on while a person moves between the pages: the messages of the server, and for a driver the sharing of the place. */
+const Around = ({ role, usable, children }: { role: Account; /** Real positions may be shared here. */ usable: boolean; children: ReactNode }) => (
+  <LiveProvider role={SIMULATOR ? 'operator' : role}>
+    {role === 'driver' ? <ShareProvider usable={usable}>{children}</ShareProvider> : children}
+    {!SIMULATOR && (role === 'operator' || role === 'authority') && <ReportWatch />}
+  </LiveProvider>
+);
 /** On the simulator: the pass from RAAHI, taken out of the address at once. */
 const pass = (() => { const t = SIMULATOR ? /^#ticket=([\w.]+)$/.exec(location.hash)?.[1] ?? '' : ''; if (t) history.replaceState(null, '', location.pathname); return t; })();
 export function App() {
@@ -84,30 +94,32 @@ export function App() {
   return <Signed key={session.token} session={session} onSignOut={() => leave()} />;
 }
 
-/** These pages plan and simulate ways, or take a place from the map: they use the maps of the providers and our own flat map. */
-const TOOLS = ['map', 'job', 'report', 'simulation', 'journeys', 'alerts'];
-/** These pages show what happens now, on the 3D city unless the person has chosen another map. All other pages leave the map as it is. */
-const LIVE = ['transfers', 'roads'];
+/** These pages compare ways between two places: Google and Mapbox know the live traffic there. */
+const TOOLS = ['map', 'journeys'];
+/** These pages show what happens now, a drive, or a place: on the 3D city unless the person has chosen another map. All other pages leave the map as it is. */
+const LIVE = ['transfers', 'roads', 'job', 'practice', 'report', 'gates', 'simulation', 'alerts'];
 /** These pages are sheets over a calm background: there is no map to use on them. */
 const SHEETS = ['patients', 'send', 'capacity', 'ambulances', 'overview', 'account', 'sources', 'log'];
 type Group = 'live' | 'tools';
-const KINDS: Record<Group, MapKind[]> = { live: ['city', 'mapbox', 'google', 'osm', 'cesium'], tools: ['mapbox', 'google', 'osm', 'cesium'] };
-/** Two: Google became the first map, so a choice from before that is not used. */
-const keyOf = (group: Group, role: string) => `raahi.map2.${group === 'live' ? 'live' : role === 'driver' ? 'driver' : 'desk'}`;
-/** The map that this kind of user chose last on this device, and Google Maps before anybody has chosen. The simulator has only made-up traffic, on our own map. */
+const KINDS: Record<Group, MapKind[]> = { live: ['city', 'mapbox', 'google', 'osm', 'cesium'], tools: ['google', 'mapbox', 'city', 'osm', 'cesium'] };
+/** Three: the 3D city became the first map, so a choice from before that is not used. */
+const keyOf = (group: Group, role: string) => `raahi.map3.${group === 'live' ? 'live' : role === 'driver' ? 'driver' : 'desk'}`;
+/** The map that this kind of user chose last on this device, and before anybody has chosen the 3D city, or Google Maps where ways are compared. */
 const kept = (group: Group, role: string): MapKind => {
   try { const k = localStorage.getItem(keyOf(group, role)) as MapKind | null; if (k && k in MAP_NAME && KINDS[group].includes(k)) return k; } catch { /* private window */ }
-  return SIMULATOR ? 'osm' : 'google';
+  return group === 'live' ? 'city' : 'google';
 };
 /** What stands beside the logo for people who do not work for one hospital. */
 const TITLE: Partial<Record<Account, string>> = { ambulance_service: 'Ambulance service', operator: 'Gurugram live', authority: 'Gurugram live', driver: 'My ambulance' };
+const TITLE_HI = 'मेरी एम्बुलेंस';
 const place = () => location.hash.replace(/^#\/?/, '').split('/')[0];
 function Signed({ session, onSignOut }: { session: Session; onSignOut(): void }) {
-  const [config, asked] = useMapConfig(), role = session.account!, pages = SIMULATOR ? [PAGE.sim] : PAGES[role], [at, setAt] = useState(place), page = SIMULATOR ? PAGE.sim : at === PAGE.sim.id && config?.mode === 'demo' ? PAGE.sim : pages.find(p => p.id === at) ?? (at === PAGE.sources.id ? PAGE.sources : at === PAGE.journeys.id && ['driver', 'operator', 'ambulance_service'].includes(role) ? PAGE.journeys : pages[0]);
+  const [config, asked] = useMapConfig(), role = session.account!, practice = role === 'driver' && config?.mode === 'demo', own = SIMULATOR ? [PAGE.sim] : practice ? [PAGE.drive, PAGE.practice, PAGE.report, PAGE.account] : PAGES[role], { t, lang } = useWords(), pages = role === 'driver' ? own.map(p => (t.tabs[p.id] ? { ...p, name: t.tabs[p.id][0], short: t.tabs[p.id][1] } : p)) : own, [at, setAt] = useState(place), page = SIMULATOR ? PAGE.sim : at === PAGE.sim.id && config?.mode === 'demo' ? PAGE.sim : pages.find(p => p.id === at) ?? (at === PAGE.sources.id ? PAGE.sources : at === PAGE.journeys.id && ['driver', 'operator', 'ambulance_service'].includes(role) ? PAGE.journeys : pages[0]);
   const [views, setViews] = useState<{ osm: '3d' | 'top'; rest: '3d' | 'top' }>({ osm: SIMULATOR ? '3d' : 'top', rest: '3d' }), [scene, setScene] = useState<Partial<Scene>>(EMPTY), [toast, setToast] = useState(''), [, tick] = useState(0);
   const [night, setNight] = useState(() => { try { const s = localStorage.getItem('raahi.night'); if (s) return s === '1'; } catch { /* ignore */ } return matchMedia('(prefers-color-scheme: dark)').matches; });
   const [online, setOnline] = useState(navigator.onLine), handle = useRef<MapHandle>(null);
   useEffect(() => { const f = () => setAt(place()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useEffect(() => { document.documentElement.lang = role === 'driver' ? lang : 'en'; return () => { document.documentElement.lang = 'en'; }; }, [role, lang]);
   useEffect(() => { document.title = `${page.name} · RAAHI`; }, [page]);
   useEffect(() => { document.documentElement.style.colorScheme = night ? 'dark' : 'light'; try { localStorage.setItem('raahi.night', night ? '1' : '0'); } catch { /* ignore */ } }, [night]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 5000); return () => clearTimeout(t); }, [toast]);
@@ -127,7 +139,7 @@ function Signed({ session, onSignOut }: { session: Session; onSignOut(): void })
   const [hospital, setHospital] = useState(''), [follow, setFollow] = useState(false), [canFollow, setCanFollow] = useState(false), [query, setQuery] = useState(''), [action, setAction] = useState<Action | null>(null);
   useEffect(() => { if (role === 'sending_hospital' || role === 'receiving_hospital') server.me().then(m => setHospital(m.hospital?.name ?? '')).catch(() => {}); }, [role]);
   const shell = useMemo<ShellState>(() => ({ night, view, setView, hospital, follow, setFollow, canFollow, setCanFollow, query, setQuery, action, setAction }), [night, view, which, hospital, follow, canFollow, query, action]);
-  const title = SIMULATOR ? 'Simulation' : hospital || TITLE[role] || 'RAAHI';
+  const title = SIMULATOR ? 'Simulation' : hospital || (role === 'driver' && lang === 'hi' ? TITLE_HI : TITLE[role]) || 'RAAHI';
   const live = page.id === PAGE.transfers.id, sheet = SHEETS.includes(page.id);
 
   return (
@@ -135,14 +147,14 @@ function Signed({ session, onSignOut }: { session: Session; onSignOut(): void })
       <div className={`app hosp ui${focused ? ' focused' : ''}`} data-page={page.id} data-sheet={sheet || undefined}>
         <div className="stagebox" inert={sheet}>{!waiting && <CityMap ref={handle} kind={kind} scene={scene} layers={layers} view={view} night={night} config={config} onFail={onFail} onTraffic={setTraffic} />}</div>
         {sheet && <div className="tabback" aria-hidden="true" />}
-        {kind === 'city' && !sheet && <p className="mapcredit">© OpenStreetMap contributors. Buildings and trees are decoration.</p>}
+        {kind === 'city' && !sheet && <p className="mapcredit">© OpenStreetMap contributors<span>. Buildings and trees are decoration.</span></p>}
         <TopBar title={title} online={online} view={view} onView={setView} onNight={() => setNight(!night)} live={live} sheet={sheet} find={live ? 'Find a transfer or ambulance' : page.id === PAGE.roads.id ? 'Find a road or a place' : undefined} onSend={role === 'sending_hospital' && page.id !== PAGE.send.id ? () => { location.hash = `/${PAGE.send.id}`; } : undefined} />
         {failed && !sheet && <p className="banner" role="alert">{failed} OpenStreetMap is shown instead, without traffic. <button className="link" onClick={() => choose(wanted)}>Try again</button></p>}
         {SIMULATOR && <p className="simonly" role="status">SIMULATION ONLY</p>}
-        {config?.mode === 'demo' && <p className="demo" role="status">DEMO SERVER: ambulances, beds and patients are made up</p>}
+        {config?.mode === 'demo' && <p className="demo" role="status">DEMO SERVER<span>: ambulances, beds and patients are made up</span></p>}
         {!online && <p className="banner" role="alert">No internet. What you see may be out of date.</p>}
-        <Around role={role}><Suspense fallback={<p className="mapnote" role="status">Loading</p>}><main key={page.id}><Broken>{page.show(role, session.name)}</Broken></main></Suspense></Around>
-        <TabBar tabs={pages} current={page.id} user={session.name} onOpen={id => { location.hash = `/${id}`; }} onSignOut={onSignOut} />
+        <Around role={role} usable={asked && config?.mode !== 'demo'}><Suspense fallback={<p className="mapnote" role="status">Loading</p>}><main key={page.id}><Broken>{page.show(role, session.name)}</Broken></main></Suspense></Around>
+        <TabBar role={role} tabs={pages} current={page.id} user={session.name} onOpen={id => { location.hash = `/${id}`; }} onSignOut={onSignOut} />
         {toast && <div className="toast" role="status">{toast}</div>}
       </div>
     </ToastContext.Provider></ShellContext.Provider></MapContext.Provider></SignOutContext.Provider>

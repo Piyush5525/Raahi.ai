@@ -203,3 +203,23 @@
 @media(max-width:359px){.ui .tabbar>button{font-size:12px}.brand .when b{font-size:14px}}
 /* no panel on the right: the buttons go to the edge of the screen */
 @media(min-width:900px){.ui .cols:not(:has(.side.right,.col.right:not(.shut,:empty))) .zoom{right:16px}}
+
+/* roads, ways, events and hospital signs on the 3D city */
+.maproad{padding:2px 8px;border-radius:8px;background:light-dark(#fffffff0,#262b5cf0);color:light-dark(#3b4070,#d9dcff);font-size:12.5px;font-weight:700;white-space:nowrap;pointer-events:none!important;box-shadow:0 2px 8px -3px #1d214766}
+.ui .mapway{--way:#5b628c;min-height:36px;padding:4px 12px;border-radius:12px;border:2px solid var(--way);background:light-dark(#fff,#1b1e3f);color:var(--ink);font-size:15px;font-weight:700;white-space:nowrap;box-shadow:0 8px 18px -8px #1d214780}
+.mapname{display:flex;align-items:center;gap:7px}.mapname b{flex:none;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;background:#fff;color:#c2202e;box-shadow:inset 0 0 0 2px #d93636;font-size:13px}
+.mapname.from b,.mapname.to b{border-radius:50%;box-shadow:none;color:#fff}.mapname.from b{background:#0b6b40}.mapname.to b{background:#b3202c}
+.ui .mapname.from{box-shadow:inset 0 0 0 2px #0b6b40,0 10px 24px -10px #1d214766}.ui .mapname.to{box-shadow:inset 0 0 0 2px #b3202c,0 10px 24px -10px #1d214766}
+.ui .mappin{margin:0;display:flex;align-items:center;justify-content:center;gap:7px;color:#fff;transition:none}.mappin .ic{width:22px;height:22px;flex:none}
+.ui .mappin.worded{width:auto;padding:0 14px 0 9px;border-radius:22px;font-size:14px;font-weight:700;white-space:nowrap}.ui .mappin.partial{background:#a85f00}
+.mapgoal{width:34px;height:42px;pointer-events:none!important}.mapgoal::before{content:"";position:absolute;inset:0 0 8px;border-radius:50% 50% 50% 0;rotate:-45deg;background:#b3202c;border:4px solid #fff;box-shadow:0 8px 16px -4px #1d214799}
+.mapname{max-width:230px;text-align:left}
+.ui .mapcredit{padding:1px 6px;border-radius:7px;background:light-dark(#ffffffb8,#11142fb8);max-width:none}
+/* the drive pages: what the colours mean stands over the time line */
+@media(min-width:900px){.ui[data-page=simulation] .traffickey,.ui[data-page=practice] .traffickey{left:50%;translate:-50% 0;top:auto;bottom:152px}.ui[data-page=simulation] .mapkey{bottom:196px}.ui[data-page=practice] .traffickey{bottom:96px}}
+@media(max-width:480px){.topbar .brand .when b{display:none}}
+@media(max-width:899px){.ui[data-page=simulation] .traffickey,.ui[data-page=practice] .traffickey{top:auto;bottom:calc(var(--dock) + var(--sheet,0px) + 6px);padding:3px 9px;font-size:12px}.ui[data-page=simulation] .traffickey em,.ui[data-page=practice] .traffickey em{display:none}.ui[data-page=simulation]:has(.traffickey) .mapkey{display:none}}
+.app:has(>.demo) .turnbar{top:118px}
+@media(max-width:899px){.ui .demo span,.ui .mapcredit span{display:none}.ui .demo{font-size:12px;line-height:1.2;top:calc(68px + env(safe-area-inset-top));bottom:auto;left:12px;transform:none;padding:5px 11px}.app:has(>.demo) .turnbar{top:calc(100px + env(safe-area-inset-top))}}
+@media(max-width:480px){.ui .head .brand h1{font-size:17px}.ui .head .brand{gap:7px;padding-right:12px}}
+.side .seek{position:relative;display:block;flex:none!important}.side .seek .ic{position:absolute;left:14px;top:15px;width:20px;height:20px;color:var(--link);pointer-events:none}.ui .side .seek input{width:100%;padding-left:44px!important}

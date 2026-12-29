@@ -60,7 +60,7 @@ export function TransfersPage({ role }: { role: string }) {
       {error && <p className="banner" role="alert">{error}{cases && ' Showing the last update.'}</p>}
       {!error && cases && !live && <p className="banner" role="status">Live updates are reconnecting. The list still refreshes every 15 seconds.</p>}
       {keyed && <TrafficKey traffic={parts} simulated={seen.some(w => w.traffic?.simulated)} />}
-      {turns && <TurnBanner steps={way.steps} driven={drivenOn(way.line, at(place))} whole={lineLength(way.line) * 1000} />}
+      {turns && <TurnBanner staff steps={way.steps} driven={drivenOn(way.line, at(place))} whole={lineLength(way.line) * 1000} />}
       <Cols title={title} data-show={detail ? 'case' : 'list'} data-follow={follow ? 'yes' : undefined}>
         {!follow && <ListPanel side={side} cases={cases ? found : null} total={open.length} current={current?.id} error={error} updated={updated} live={live} fleet={role === 'ambulance_service' ? fleet : null} onPick={c => { if (c.id === current?.id && c.position) map.focus(at(c.position), 14.5); pick(c.id); }} onFollow={ready ? () => setFollow(true) : undefined} />}
         {current && <CasePanel key={current.id} c={current} role={role} follow={follow} onBack={() => { setOpened(false); setFollow(false); }} onFollow={ready ? () => setFollow(true) : undefined} onChange={replace} />}

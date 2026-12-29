@@ -7,6 +7,7 @@ import { AGE, HELP, KIT, stage, STEP, TYPE, type Case } from '../care';
 import { Dispatch, Receive, Send, type Act } from '../CaseForms';
 import { needs, Status, Urgent } from '../parts';
 import { arrived, arrivesAt, minutesOf } from './facts';
+import { AuditLog } from '../CaseRecord';
 import { Readiness } from './Readiness';
 
 interface Props { c: Case; role: string; follow: boolean; onBack(): void; onFollow?: () => void; onChange(c: Case): void }
@@ -46,7 +47,7 @@ export function CasePanel({ c, role, follow, onBack, onFollow, onChange }: Props
       {onFollow && <button className="link followlink" onClick={onFollow}>Follow {c.ambulance?.id}</button>}
       <Patient c={c} />
       {forms}
-      <Tabs tabs={[['Patient', <PatientFacts c={c} />], ['Ambulance', <Crew c={c} />], ['Times', <History steps={steps} error={line.error} />]]} />
+      <Tabs tabs={[['Patient', <PatientFacts c={c} />], ['Ambulance', <Crew c={c} />], ['History', <><History steps={steps} error={line.error} /><h3>Who did what</h3><AuditLog id={c.id} mark={c.updated_at} /></>]]} />
       {ready}
     </aside>
   );
